@@ -3,8 +3,12 @@ package com.travel.controller;
 import com.common.domain.R;
 import com.common.properties.AliOssProperties;
 import com.common.utils.AliOssUtil;
+import com.travel.service.CommonService;
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiOperation;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,10 +21,13 @@ import java.util.UUID;
 @RestController
 @RequiredArgsConstructor
 @Slf4j
+@Api(tags = "公共接口")
 public class CommonController {
 
     private final AliOssProperties aliOssProperties;
+    private final CommonService commonService;
 
+    @ApiOperation("文件上传")
     @PostMapping("/upload")
     public R<String> upload(MultipartFile file) {
         log.info("文件上传: {}", file);
@@ -44,5 +51,11 @@ public class CommonController {
             log.error("文件上传失败，{}", e.getMessage());
         }
         return R.error("文件上传失败");
+    }
+
+    @ApiOperation("获取用户所在城市")
+    @GetMapping("/ip/city")
+    public String getCity() {
+        return commonService.getCity();
     }
 }

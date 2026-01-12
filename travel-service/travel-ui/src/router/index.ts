@@ -1,8 +1,4 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import HomeView from '../views/HomeView.vue'
-import LoginView from '../views/LoginView.vue'
-import RegisterView from '../views/RegisterView.vue'
-import ResetPasswordView from '../views/ResetPasswordView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -13,7 +9,27 @@ const router = createRouter({
     component: () => import('../views/HomeView.vue')
   },
   {
-    path: '/login',
+      path: '/scenic',
+      name: 'scenic',
+      component: () => import('../views/ScenicView.vue')
+    },
+    {
+      path: '/hotel',
+      name: 'hotel',
+      component: () => import('../views/HotelView.vue')
+    },
+    {
+      path: '/food',
+      name: 'food',
+      component: () => import('../views/FoodView.vue')
+    },
+    {
+      path: '/points',
+      name: 'points',
+      component: () => import('../views/PointsView.vue')
+    },
+    {
+      path: '/login',
     name: 'login',
     component: () => import('../views/LoginView.vue')
   },
@@ -30,7 +46,7 @@ const router = createRouter({
     {
       path: '/reset-password',
       name: 'reset-password',
-      component: ResetPasswordView
+      component: () => import('../views/ResetPasswordView.vue')
     }
   ]
 })

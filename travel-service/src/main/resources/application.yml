@@ -24,4 +24,6 @@ travel:
     access-key-id: ${OSS_ACCESS_KEY_ID}
     access-key-secret: ${OSS_ACCESS_KEY_SECRET}
     bucket-name: travel-picture
+  map:
+    web-api-key: 0fdbc5ed97d509990abc7f1916789965  #高德地图web服务 api key
 

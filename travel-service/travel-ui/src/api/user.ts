@@ -96,3 +96,8 @@ export const uploadAvatar = async (file: File): Promise<ApiResponse> => {
     throw error;
   }
 };
+
+export const getUserCity = async (): Promise<string> => {
+  const response = await instance.get<string>('/ip/city');
+  return response.data;
+};

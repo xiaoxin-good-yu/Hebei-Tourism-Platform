@@ -1,172 +1,21 @@
 <script setup lang="ts">
-import { onMounted, ref, onUnmounted } from 'vue';
-import { Fold, User, Coin, SwitchButton } from '@element-plus/icons-vue';
-import { getUserInfo } from '@/api/user';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import { useRouter } from 'vue-router';
-
+import Map from './Map.vue';
+import HeaderBar from '@/components/HeaderBar.vue';
 const router = useRouter();
-
-const showMobileMenu = ref(false);
-
-const toggleMobileMenu = () => {
-  showMobileMenu.value = !showMobileMenu.value;
-};
-
-const goToLogin = () => {
-  router.push('/login');
-  showMobileMenu.value = false;
-};
-
-const goToRegister = () => {
-  router.push('/register');
-  showMobileMenu.value = false;
-};
-
-const goToMyOrders = () => {
-  router.push('/myorders');
-  showMobileMenu.value = false;
-};
-
-const logout = () => {
-  ElMessageBox.confirm('确定要退出登录吗?', '提示', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    type: 'warning',
-  }).then(() => {
-    localStorage.removeItem('token');
-    isLoggedIn.value = false;
-    userInfo.value.nickname = '游客';
-    userInfo.value.avatar = '@/assets/images/login.jpg';
-    ElMessage.success('退出成功');
-    showMobileMenu.value = false;
-  }).catch(() => {
-    // 取消退出
-  });
-};
-
-const isLoggedIn = ref(false);
-const userInfo = ref({
-  avatar: '@/assets/images/login.jpg', // 默认头像
-  nickname: '游客',
-});
-const points = ref(0); // 积分状态管理
-
-const checkLoginStatus = async () => {
-  const token = localStorage.getItem('token');
-  console.log('Token from localStorage:', token); // 确认token是否成功存储
-
-  if (!token) {
-    isLoggedIn.value = false;
-    localStorage.removeItem('token'); // 确保在没有token时清除可能存在的无效token
-    return;
-  }
-
-  isLoggedIn.value = true; // 假设token存在，先设置为已登录
-  try {
-    const res = await getUserInfo();
-    console.log('getUserInfo response:', res); // 添加日志
-    if (res.code === 200) {
-      userInfo.value.nickname = res.data.nickName || '用户';
-      userInfo.value.avatar = res.data.avatar || userInfo.value.avatar;
-      points.value = res.data.points || 0; // 读取用户积分
-    } else {
-      ElMessage.error(res.msg || '获取用户信息失败');
-      isLoggedIn.value = false;
-      localStorage.removeItem('token');
-    }
-  } catch (error: any) {
-    console.error('Error fetching user info:', error); // 添加日志
-    ElMessage.error(error.message || '获取用户信息失败');
-    isLoggedIn.value = false;
-    localStorage.removeItem('token');
-  }
-};
-
-onMounted(() => {
-  checkLoginStatus();
-  window.addEventListener('storage', checkLoginStatus);
-});
-
-onUnmounted(() => {
-  window.removeEventListener('storage', checkLoginStatus);
-});
 </script>
 
 <template>
   <div class="common-layout">
     <el-container>
-      <el-header class="header">
-        <div class="header-content">
-            <div class="mobile-menu-left">
-              <el-dropdown trigger="click" @command="handleCommand">
-                <el-button :icon="Fold" @click="toggleMobileMenu" />
-                <template #dropdown>
-                  <el-dropdown-menu>
-                    <template v-if="isLoggedIn">
-                      <el-dropdown-item command="myOrders">我的订单</el-dropdown-item>
-                      <el-dropdown-item command="logout">退出登录</el-dropdown-item>
-                    </template>
-                    <template v-else>
-                      <el-dropdown-item command="login">登录</el-dropdown-item>
-                      <el-dropdown-item command="register">注册</el-dropdown-item>
-                      <el-dropdown-item command="myOrders">我的订单</el-dropdown-item>
-                    </template>
-                  </el-dropdown-menu>
-                </template>
-              </el-dropdown>
-            </div>
-            <div class="logo">
-              <!-- <img src="@/assets/images/1.jpg" alt="travel.com Logo" style="height: 40px;" /> -->
-              <span style="font-size: 1.0em; color:rgb(207, 239, 139); text-shadow: 2px 2px 4px rgba(62, 234, 114, 0.51);">河北旅游</span>
-            </div>
-            <div class="nav">
-              <a href="#">首页</a>
-              <a href="#">景点</a>
-              <a href="#">酒店</a>
-              <a href="#">美食</a>
-              <a href="#">更多</a>
-            </div>
-            <div class="user-info">
-              <template v-if="isLoggedIn">
-                <el-dropdown trigger="hover">
-                  <div style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                    <el-avatar :src="userInfo.avatar" size="small"></el-avatar>
-                    <span>{{ userInfo.nickname }}</span>
-                  </div>
-                  <template #dropdown>
-                    <el-dropdown-menu>
-                      <el-dropdown-item @click="router.push('/personal-info')">
-                        <User size="14" />个人信息
-                      </el-dropdown-item>
-                      <el-dropdown-item disabled>
-                        <Coin size="14" />积分: {{ points }}
-                      </el-dropdown-item>
-                      <el-dropdown-item @click="logout">
-                        <SwitchButton size="14" />退出登录
-                      </el-dropdown-item>
-                    </el-dropdown-menu>
-                  </template>
-                </el-dropdown>
-                <a href="#" @click="goToMyOrders" class="pc-only">我的订单</a>
-                <a href="#" class="pc-only">手机版</a>
-              </template>
-              <template v-else>
-                <a href="#" @click="goToLogin" class="pc-only">登录</a>
-                <a href="#" @click="goToRegister" class="pc-only">注册</a>
-                <a href="#" @click="goToMyOrders" class="pc-only">我的订单</a>
-                <a href="#" class="pc-only">手机版</a>
-              </template>
-            </div>
-          </div>
-      </el-header>
+      <HeaderBar />
       <el-main class="main-content">
         <div class="search-section">
           <div class="search-box">
             <div class="search-tabs">
-              <span class="active">门票</span>
+              <span class="active">目的地</span>
               <span>酒店</span>
-              <span>景点</span>
+              <span @click="router.push('/scenic')" style="cursor: pointer;">景点</span>
               <span>机票</span>
               <span>火车票</span>
               <span>汽车票</span>
@@ -177,14 +26,13 @@ onUnmounted(() => {
             </div>
             <div class="hot-search">
               热门搜索：
-              <a href="#">上海</a>
-              <a href="#">北京</a>
-              <a href="#">广州</a>
-              <a href="#">深圳</a>
+              <a href="#">承德避暑山庄</a>
+              <a href="#">野三坡风景区百里峡景区</a>
+              <a href="#">山海关</a>
             </div>
           </div>
           <div class="banner">
-            <img src="@/assets/images/login.jpg" alt="10元度周末" style="object-fit: cover;" />
+            <Map />
           </div>
         </div>
 
