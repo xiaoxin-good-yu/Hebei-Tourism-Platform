@@ -1,0 +1,296 @@
+package com.travel.service.impl;
+
+import cn.hutool.core.collection.CollectionUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.common.constants.ApiConstants;
+import com.common.constants.ErrorInfo;
+import com.common.domain.dto.PageDTO;
+import com.common.enums.ViewDistanceTypeEnum;
+import com.common.enums.ViewSortTypeEnum;
+import com.common.enums.ViewThemeWithTypeEnum;
+import com.common.utils.DistanceUtils;
+import com.common.utils.JsonUtils;
+import com.common.utils.StringUtils;
+import com.esotericsoftware.minlog.Log;
+import com.pojo.domain.View;
+import com.pojo.vo.ViewListVO;
+import com.pojo.vo.poi.DriveRouteResponse;
+import com.travel.mapper.ViewMapper;
+import com.travel.service.ViewService;
+import okhttp3.HttpUrl;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.io.IOException;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Service
+public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements ViewService {
+
+    @Value("${travel.map.web-api-key}")
+    private String webApiKey;
+
+    @Override
+    public PageDTO<ViewListVO> viewListQuery(String name, Integer pageNum, String currentLocation, Integer type, Integer distanceType, Integer sortType) {
+
+        LambdaQueryWrapper<View> queryWrapper = new LambdaQueryWrapper<>();
+        if (StringUtils.isNotBlank(name)) {
+            queryWrapper
+                    .like(View::getName, name)
+                    .or()
+                    .like(View::getCityName, name)
+                    .or()
+                    .like(View::getAdName, name);
+        }
+
+        if (type != null) {
+            ViewThemeWithTypeEnum viewThemeWithTypeEnum = ViewThemeWithTypeEnum.of(type);
+            String desc = viewThemeWithTypeEnum.getDesc();
+            List<String> typeCodeList = Arrays.stream(desc.split(",")).toList();
+            if (CollectionUtil.isNotEmpty(typeCodeList)) {
+                queryWrapper.and(wrapper -> {
+                    for (String typeCode : typeCodeList) {
+                        wrapper.or().like(View::getType, typeCode);
+                    }
+                });
+            }
+        }
+
+        if (sortType != null && sortType.equals(ViewSortTypeEnum.HIGHEST_RATING.getValue())) {
+            queryWrapper.orderByDesc(View::getRating);
+        } else if (sortType != null && sortType.equals(ViewSortTypeEnum.LOWEST_PRICE.getValue())) {
+            queryWrapper.orderByAsc(View::getCost);
+        }
+
+        // 1. 如果需要按距离排序或筛选，或者需要全量计算距离，目前只能内存处理
+        // 但如果只是按评分或价格排序，且没有距离筛选，可以使用数据库分页优化
+        boolean needDistanceFilter = distanceType != null && !distanceType.equals(ViewDistanceTypeEnum.RADIUS_UNLIMITED.getValue());
+        boolean needDistanceSort = sortType != null && sortType.equals(ViewSortTypeEnum.NEAREST_DISTANCE.getValue());
+
+        if (!needDistanceFilter && !needDistanceSort) {
+            // 优化：数据库分页查询
+            Page<View> page = new Page<>(pageNum, 9);
+            this.page(page, queryWrapper);
+            
+            List<ViewListVO> viewListVOList = page.getRecords().stream().map(view -> {
+                Long distance = DistanceUtils.getDistance(currentLocation, view.getLocation());
+                if (distance == null) distance = -1L;
+                return ViewListVO.builder()
+                        .id(view.getViewId())
+                        .name(view.getName())
+                        .location(view.getLocation())
+                        .cityName(view.getCityName())
+                        .adName(view.getAdName())
+                        .openTimeToday(view.getOpenTimeToday())
+                        .openTimeWeek(view.getOpenTimeWeek())
+                        .rating(view.getRating())
+                        .cost(String.valueOf(view.getCost()))
+                        .distance(distance)
+                        .url(view.getImageUrl())
+                        .build();
+            }).collect(Collectors.toList());
+            
+            return PageDTO.of(page, viewListVOList);
+        }
+
+        // 2. 如果涉及距离逻辑，只能全量查出后内存处理 (现有逻辑)
+        List<View> list = this.list(queryWrapper);
+        if (CollectionUtil.isEmpty(list)) {
+            return PageDTO.empty(new Page<>(pageNum, 9));
+        }
+
+        // 优化：先计算距离并保留View对象，而不是先转成VO，减少对象创建开销
+        // 使用包装类暂存距离信息
+        class ViewWithDistance {
+            final View view;
+            final Long distance;
+            ViewWithDistance(View v, Long d) { this.view = v; this.distance = d; }
+        }
+
+        List<ViewWithDistance> viewWithDistances = new ArrayList<>(list.size());
+        for (View view : list) {
+             Long distance = DistanceUtils.getDistance(currentLocation, view.getLocation());
+             if (distance == null) {
+                 distance = -1L;
+             }
+
+             // 提前过滤：如果在循环中发现距离不满足，直接丢弃，不进行后续处理
+             if (needDistanceFilter) {
+                 long maxDistance = Long.parseLong(ViewDistanceTypeEnum.of(distanceType).getDesc());
+                 if (distance == -1L || distance > maxDistance) {
+                     continue;
+                 }
+             }
+             viewWithDistances.add(new ViewWithDistance(view, distance));
+        }
+
+        // 内存排序
+        if (sortType != null) {
+            if (sortType.equals(ViewSortTypeEnum.NEAREST_DISTANCE.getValue())) {
+                viewWithDistances.sort(Comparator.comparing(o -> o.distance));
+            } else if (sortType.equals(ViewSortTypeEnum.HIGHEST_RATING.getValue())) {
+                viewWithDistances.sort((o1, o2) -> {
+                    String r1 = o1.view.getRating();
+                    String r2 = o2.view.getRating();
+                    if (r1 == null && r2 == null) return 0;
+                    if (r1 == null) return 1;
+                    if (r2 == null) return -1;
+                    return r2.compareTo(r1); // 降序
+                });
+            } else if (sortType.equals(ViewSortTypeEnum.LOWEST_PRICE.getValue())) {
+                viewWithDistances.sort((o1, o2) -> {
+                    java.math.BigDecimal p1 = parsePrice(String.valueOf(o1.view.getCost()));
+                    java.math.BigDecimal p2 = parsePrice(String.valueOf(o2.view.getCost()));
+                    return p1.compareTo(p2);
+                });
+            }
+        }
+
+        // 内存分页
+        int pageSize = 9;
+        int total = viewWithDistances.size();
+        int fromIndex = (pageNum - 1) * pageSize;
+        
+        List<ViewListVO> pageList = new ArrayList<>();
+        if (fromIndex < total) {
+            int toIndex = Math.min(fromIndex + pageSize, total);
+            List<ViewWithDistance> subList = viewWithDistances.subList(fromIndex, toIndex);
+            
+            // 只转换当前页的数据
+            pageList = subList.stream().map(vd -> ViewListVO.builder()
+                    .id(vd.view.getViewId())
+                    .name(vd.view.getName())
+                    .location(vd.view.getLocation())
+                    .cityName(vd.view.getCityName())
+                    .adName(vd.view.getAdName())
+                    .openTimeToday(vd.view.getOpenTimeToday())
+                    .openTimeWeek(vd.view.getOpenTimeWeek())
+                    .rating(vd.view.getRating())
+                    .cost(String.valueOf(vd.view.getCost()))
+                    .distance(vd.distance)
+                    .url(vd.view.getImageUrl())
+                    .build()).collect(Collectors.toList());
+        }
+
+        PageDTO<ViewListVO> pageDTO = new PageDTO<>();
+        pageDTO.setTotal((long) total);
+        pageDTO.setPages((long) ((total + pageSize - 1) / pageSize));
+        pageDTO.setList(pageList);
+        
+        return pageDTO;
+    }
+    
+    private java.math.BigDecimal parsePrice(String priceStr) {
+        if (priceStr == null || priceStr.isEmpty()) {
+            return new java.math.BigDecimal("999999"); // 价格未知排最后
+        }
+        try {
+            return new java.math.BigDecimal(priceStr);
+        } catch (Exception e) {
+            return new java.math.BigDecimal("999999");
+        }
+    }
+
+    @Override
+    @Transactional
+    public void saveOrUpdateByViewId(List<View> viewList) {
+        if (CollectionUtil.isEmpty(viewList)) {
+            return;
+        }
+
+        // 1. 去重：确保输入的viewList中没有重复的viewId
+        Map<String, View> uniqueViewMap = viewList.stream()
+                .collect(Collectors.toMap(View::getViewId, view -> view, (oldVal, newVal) -> newVal));
+        
+        List<View> distinctViewList = new ArrayList<>(uniqueViewMap.values());
+
+        // 2. 查询数据库中已存在的所有数据
+        List<View> queryViewList = this.lambdaQuery().list();
+        Map<String, View> dbViewMap = queryViewList.stream()
+                .collect(Collectors.toMap(View::getViewId, view -> view));
+
+        List<View> insertViewList = new ArrayList<>();
+        List<View> updateViewList = new ArrayList<>();
+
+        // 3. 分类：新增或更新
+        for (View view : distinctViewList) {
+            View queryView = dbViewMap.get(view.getViewId());
+            if (queryView == null) {
+                insertViewList.add(view);
+            } else {
+                // 存在则更新，先设置ID
+                view.setId(queryView.getId());
+                if (!Objects.equals(queryView, view)) {
+                    updateViewList.add(view);
+                }
+            }
+        }
+
+        // 4. 执行批量操作
+        if (CollectionUtil.isNotEmpty(insertViewList)) {
+            this.saveBatch(insertViewList);
+        }
+        if (CollectionUtil.isNotEmpty(updateViewList)) {
+            this.updateBatchById(updateViewList);
+        }
+    }
+
+    private Long getDistance(OkHttpClient client, String remoteLocation, String type, String id, String currentLocation) {
+        HttpUrl httpUrl = HttpUrl.parse(ApiConstants.API_DRIVE_URL);
+        if (httpUrl == null) {
+            throw new IllegalArgumentException(ErrorInfo.Msg.URL_PARSE_ERROR);
+        }
+
+        HttpUrl url = httpUrl.newBuilder()
+                .addQueryParameter("key", webApiKey)
+                .addQueryParameter("origin", currentLocation)
+                .addQueryParameter("destination", remoteLocation)
+                .addQueryParameter("destination_type", type)
+                .addQueryParameter("destination_id", id)
+                .addQueryParameter("strategy", "2")
+                .build();
+
+        Request newRequest = new Request.Builder()
+                .url(url)
+                .get()
+                .build();
+
+        try {
+            try (Response response = client.newCall(newRequest).execute()) {
+                if (!response.isSuccessful() || response.body() == null) {
+                    // 接口调用失败，降级为直线距离
+                    return DistanceUtils.getDistance(currentLocation, remoteLocation);
+                }
+                String result = response.body().string();
+                DriveRouteResponse driveRouteResponse = JsonUtils.fromJson(result, DriveRouteResponse.class);
+                if (driveRouteResponse == null) {
+                    // 解析失败，降级
+                    return DistanceUtils.getDistance(currentLocation, remoteLocation);
+                }
+                DriveRouteResponse.Route route = driveRouteResponse.getRoute();
+                if (route == null) {
+                    // 无路由信息，降级
+                    return DistanceUtils.getDistance(currentLocation, remoteLocation);
+                }
+                List<DriveRouteResponse.Path> paths = route.getPaths();
+                if (CollectionUtil.isEmpty(paths)) {
+                    // 无路径信息，降级
+                    return DistanceUtils.getDistance(currentLocation, remoteLocation);
+                }
+                DriveRouteResponse.Path path = paths.get(0);
+                return Long.valueOf(path.getDistance());
+            }
+        } catch (IOException e) {
+            // 发生异常，降级
+            Log.error("获取驾车距离异常，降级为直线距离", e);
+            return DistanceUtils.getDistance(currentLocation, remoteLocation);
+        }
+    }
+}

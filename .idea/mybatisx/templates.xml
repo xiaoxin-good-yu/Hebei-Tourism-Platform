@@ -17,7 +17,7 @@
             <option name="ignoreTableSuffix" value="" />
             <option name="jsr310Support" value="true" />
             <option name="moduleName" value="travel-pojo" />
-            <option name="modulePath" value="$PROJECT_DIR$/travel-service" />
+            <option name="modulePath" value="$PROJECT_DIR$/travel-pojo" />
             <option name="moduleUIInfoList">
               <list>
                 <ModuleInfoGo>
@@ -27,7 +27,7 @@
                   <option name="encoding" value="${domain.encoding}" />
                   <option name="fileName" value="${domain.fileName}ServiceImpl" />
                   <option name="fileNameWithSuffix" value="${domain.fileName}ServiceImpl.java" />
-                  <option name="modulePath" value="$PROJECT_DIR$/travel-service" />
+                  <option name="modulePath" value="$PROJECT_DIR$/travel-pojo" />
                   <option name="packageName" value="${domain.basePackage}.service.impl" />
                 </ModuleInfoGo>
                 <ModuleInfoGo>
@@ -37,7 +37,7 @@
                   <option name="encoding" value="${domain.encoding}" />
                   <option name="fileName" value="${domain.fileName}Mapper" />
                   <option name="fileNameWithSuffix" value="${domain.fileName}Mapper.java" />
-                  <option name="modulePath" value="$PROJECT_DIR$/travel-service" />
+                  <option name="modulePath" value="$PROJECT_DIR$/travel-pojo" />
                   <option name="packageName" value="${domain.basePackage}.mapper" />
                 </ModuleInfoGo>
                 <ModuleInfoGo>
@@ -47,7 +47,7 @@
                   <option name="encoding" value="${domain.encoding}" />
                   <option name="fileName" value="${domain.fileName}Service" />
                   <option name="fileNameWithSuffix" value="${domain.fileName}Service.java" />
-                  <option name="modulePath" value="$PROJECT_DIR$/travel-service" />
+                  <option name="modulePath" value="$PROJECT_DIR$/travel-pojo" />
                   <option name="packageName" value="${domain.basePackage}.service" />
                 </ModuleInfoGo>
                 <ModuleInfoGo>
@@ -57,21 +57,21 @@
                   <option name="encoding" value="${domain.encoding}" />
                   <option name="fileName" value="${domain.fileName}Mapper" />
                   <option name="fileNameWithSuffix" value="${domain.fileName}Mapper.xml" />
-                  <option name="modulePath" value="$PROJECT_DIR$/travel-service" />
+                  <option name="modulePath" value="$PROJECT_DIR$/travel-pojo" />
                   <option name="packageName" value="${domain.basePackage}.mapper" />
                 </ModuleInfoGo>
               </list>
             </option>
             <option name="needToStringHashcodeEquals" value="true" />
             <option name="needsComment" value="true" />
-            <option name="needsModel" value="false" />
+            <option name="needsModel" value="true" />
             <option name="relativePackage" value="domain" />
             <option name="superClass" value="" />
             <option name="tableUIInfoList">
               <list>
                 <TableUIInfo>
-                  <option name="className" value="User" />
-                  <option name="tableName" value="user" />
+                  <option name="className" value="ViewDetail" />
+                  <option name="tableName" value="view_detail" />
                 </TableUIInfo>
               </list>
             </option>

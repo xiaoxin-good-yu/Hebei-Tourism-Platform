@@ -1,142 +1,142 @@
 <template>
   <div class="common-layout">
-    <el-container class="page-container">
+    <el-container class="page-container" direction="vertical">
       <HeaderBar />
       <el-main class="main-content">
         <div class="scenic-container">
+          <!-- 顶部搜索筛选面板 -->
           <div class="top-panel">
-            <div class="search-bar">
-              <div class="search-input-container">
-                <div class="location-selector" @click="detectLocation">
-                  <el-icon class="location-icon"><Location /></el-icon>
-                  <span class="location-text">{{ currentLocation }}</span>
-                  <div class="divider"></div>
-                </div>
-                <el-input 
-                  v-model="query" 
-                  placeholder="请输入景点名称" 
-                  class="custom-input"
-                  @keyup.enter="applyFilters"
-                />
-              </div>
-              <el-button type="primary" class="search-btn" @click="applyFilters">搜索</el-button>
-            </div>
-            <div class="filters">
-              <div class="filter-row">
-                <div class="filter-label">位置</div>
-                <div class="filter-options">
-                  <div 
-                    v-for="opt in distanceOptions" 
-                    :key="opt"
-                    class="filter-chip"
-                    :class="{ active: selectedDistance === opt }"
-                    @click="selectedDistance = opt; applyFilters()"
-                  >
-                    {{ opt }}
+            <div class="panel-content">
+              <!-- 左侧搜索区域 -->
+              <div class="search-section">
+                <div class="search-wrapper">
+                  <div class="location-selector" @click="detectLocation">
+                    <el-icon class="location-icon"><Location /></el-icon>
+                    <span class="location-text">{{ currentLocation }}</span>
+                    <el-icon class="arrow-icon"><ArrowDown /></el-icon>
+                    <div class="divider"></div>
                   </div>
-                  <div class="location-tip">承德市中心</div>
+                  <el-input 
+                    v-model="query" 
+                    placeholder="搜索景点名称、城市..." 
+                    class="custom-input"
+                    @keyup.enter="applyFilters"
+                  />
+                  <el-button type="primary" class="search-btn" @click="applyFilters">
+                    <el-icon class="search-icon"><Search /></el-icon>
+                  </el-button>
                 </div>
               </div>
-              <div class="filter-row">
-                <div class="filter-label">类型</div>
-                <div class="filter-options">
-                  <div 
-                    v-for="opt in typeOptions" 
-                    :key="opt"
-                    class="filter-chip"
-                    :class="{ active: selectedTypes.has(opt) }"
-                    @click="toggleType(opt)"
-                  >
-                    {{ opt }}
+
+              <!-- 右侧筛选区域 -->
+              <div class="filter-section">
+                <div class="filter-group">
+                  <div class="filter-row">
+                    <span class="label">距离</span>
+                    <div class="options">
+                      <span 
+                        v-for="opt in distanceOptions" 
+                        :key="opt"
+                        class="chip"
+                        :class="{ active: selectedDistance === opt }"
+                        @click="selectedDistance = opt; applyFilters()"
+                      >
+                        {{ opt }}
+                      </span>
+                    </div>
+                  </div>
+                  <div class="filter-row">
+                    <span class="label">主题</span>
+                    <div class="options">
+                      <span 
+                        v-for="opt in typeOptions" 
+                        :key="opt"
+                        class="chip"
+                        :class="{ active: selectedType === opt }"
+                        @click="toggleType(opt)"
+                      >
+                        {{ opt }}
+                      </span>
+                    </div>
+                  </div>
+                  <div class="filter-row">
+                    <span class="label">排序</span>
+                    <div class="options">
+                      <span 
+                        v-for="opt in rankingOptions" 
+                        :key="opt"
+                        class="chip"
+                        :class="{ active: selectedRanking === opt }"
+                        @click="selectedRanking = opt; applyFilters()"
+                      >
+                        {{ opt }}
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div class="filter-row">
-                <div class="filter-label">排序</div>
-                <div class="filter-options">
-                  <div 
-                    v-for="opt in rankingOptions" 
-                    :key="opt"
-                    class="filter-chip"
-                    :class="{ active: selectedRanking === opt }"
-                    @click="selectedRanking = opt; applyFilters()"
-                  >
-                    {{ opt }}
-                  </div>
-                </div>
-              </div>
-              <div class="filter-extra">
-                <el-checkbox v-model="onlyChengde" @change="applyFilters">只看承德</el-checkbox>
-                <el-checkbox v-model="todayAvailable" @change="applyFilters">可订今日</el-checkbox>
-                <el-checkbox v-model="is5A" @change="applyFilters">5A</el-checkbox>
-                <el-checkbox v-model="free" @change="applyFilters">免费票</el-checkbox>
               </div>
             </div>
           </div>
-          <div class="results">
-            <el-scrollbar height="65vh">
-              <transition-group name="list-fade" tag="div">
-                <div v-for="item in paged" :key="item.id" class="result-card">
-                  <div class="card-img-wrapper">
-                    <img class="cover" src="@/assets/images/login.jpg" alt="cover" />
-                    <div class="img-overlay" v-if="item.is5A">
-                      <span class="badge-5a">5A景区</span>
-                    </div>
-                  </div>
-                  <div class="info">
-                    <div class="info-header">
-                      <div class="title-row">
-                        <span class="title">{{ item.name }}</span>
+
+          <!-- 结果列表 -->
+          <div class="results-section">
+            <el-scrollbar>
+              <div class="results-content">
+                <transition-group name="list" tag="div" class="card-grid">
+                  <div v-for="item in data" :key="item.id" class="scenic-card" @click="goToDetail(item.id)">
+                    <div class="card-image">
+                      <img :src="item.image || defaultImage" alt="scenic" />
+                      <div class="card-badges">
+                        <span v-if="item.is5A" class="badge badge-5a">5A景区</span>
                       </div>
-                      <div class="price-box">
-                        <template v-if="!item.free">
-                          <span class="currency">¥</span>
-                          <span class="amount">{{ item.price }}</span>
-                          <span class="suffix">起</span>
-                        </template>
-                        <span class="amount free" v-else>免费</span>
-                      </div>
+                      <div class="image-overlay"></div>
                     </div>
                     
-                    <div class="meta-row">
-                      <div class="rating-box">
-                        <span class="score">{{ item.rating.toFixed(1) }}</span>
-                        <span class="score-label">分</span>
-                        <span class="comment-count">棒极了</span>
+                    <div class="card-content">
+                      <div class="card-header">
+                        <h3 class="card-title">{{ item.name }}</h3>
+                        <div class="card-rating">
+                          <span class="score">{{ item.rating.toFixed(1) }}</span>
+                          <span class="score-text">超赞</span>
+                        </div>
                       </div>
-                      <div class="divider-dot">·</div>
-                      <span>距离 {{ item.distance }}km</span>
-                      <div class="divider-dot">·</div>
-                      <span>{{ item.location }}</span>
-                    </div>
+                      
+                      <div class="card-meta">
+                        <span class="meta-item">{{ item.location }} · 距您 {{ item.distance }}km</span>
+                        <div class="tags">
+                          <span v-for="t in item.types.slice(0, 3)" :key="t" class="tag">{{ t }}</span>
+                        </div>
+                      </div>
 
-                    <div class="tags-row">
-                      <span v-for="t in item.types" :key="t" class="custom-tag">{{ t }}</span>
-                      <span v-if="item.todayAvailable" class="custom-tag green">今日可订</span>
-                    </div>
-
-                    <div class="action-row">
-                      <el-button class="book-btn" type="primary">立即预订</el-button>
+                      <div class="card-footer">
+                        <div class="price-info">
+                          <template v-if="!item.free">
+                            <span class="currency">¥</span>
+                            <span class="amount">{{ item.price }}</span>
+                            <span class="unit">起</span>
+                          </template>
+                          <span v-else class="free-badge">免费开放</span>
+                        </div>
+                        <el-button class="book-btn" round>查看详情</el-button>
+                      </div>
                     </div>
                   </div>
+                </transition-group>
+                
+                <div class="pagination-wrapper">
+                  <el-pagination
+                    background
+                    layout="prev, pager, next, jumper"
+                    :total="total"
+                    :page-size="pageSize"
+                    v-model:current-page="currentPage"
+                    @current-change="handlePageChange"
+                  />
                 </div>
-              </transition-group>
+
+                <el-empty v-if="data.length === 0" description="暂无符合条件的景点" :image-size="200" />
+              </div>
             </el-scrollbar>
-            <div class="pagination">
-              <el-pagination
-                background
-                layout="prev, pager, next, sizes, total"
-                :total="total"
-                :current-page="currentPage"
-                :page-size="pageSize"
-                :page-sizes="[5,10,20,50]"
-                @current-change="currentPage = $event"
-                @size-change="pageSize = $event; currentPage = 1"
-              />
-            </div>
-          </div>
-          <div v-if="filtered.length === 0" class="empty">
-            <el-empty description="未找到符合条件的景点" />
           </div>
         </div>
       </el-main>
@@ -145,14 +145,21 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
-import { Location } from '@element-plus/icons-vue'
+import { Location, Search, ArrowDown } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { getUserCity } from '@/api/user'
+import { getViewList } from '@/api/view'
+import type { ViewListVO } from '@/api/view'
+import defaultImage from '@/assets/images/login.jpg'
+
+const route = useRoute()
+const router = useRouter()
 
 type Scenic = {
-  id: number
+  id: string
   name: string
   location: string
   distance: number
@@ -162,453 +169,699 @@ type Scenic = {
   is5A: boolean
   free: boolean
   todayAvailable: boolean
+  image: string
 }
 
 const query = ref('')
 const currentLocation = ref('定位中')
-const distanceOptions = ['默认', '2km', '5km', '10km', '50km', '100km']
-const selectedDistance = ref('默认')
+const currentCoords = ref('') // 存储经纬度坐标 "经度,纬度"
+const distanceOptions = ['不限', '5km', '10km', '20km', '50km', '100km', '200km', '500km']
+const selectedDistance = ref('不限')
 const typeOptions = [
-  '亲子', '观光游', '夜游景点', '名胜古迹', '展览',
-  '主题乐园', '冬季滑雪', '户外活动', '动物园', '自然风光'
+  '公园广场', '动植物园', '风景名胜', '海滨浴场', '滑雪场', '展览馆'
 ]
-const selectedTypes = ref<Set<string>>(new Set())
-const rankingOptions = ['综合排序', '好评优先', '热度高→低', '热度低→高', '距离近→远']
+// 使用 string | null 表示单选，null 表示未选中
+const selectedType = ref<string | null>(null)
+const rankingOptions = ['综合排序', '评分最高', '价格最低', '距离最近']
 const selectedRanking = ref('综合排序')
-const onlyChengde = ref(false)
-const todayAvailable = ref(false)
-const is5A = ref(false)
-const free = ref(false)
 
-const data = ref<Scenic[]>([
-  { id: 1, name: '避暑山庄', location: '承德', distance: 3.2, rating: 4.8, price: 90, types: ['名胜古迹', '观光游'], is5A: true, free: false, todayAvailable: true },
-  { id: 2, name: '野三坡百里峡', location: '保定', distance: 78, rating: 4.6, price: 120, types: ['自然风光', '户外活动'], is5A: true, free: false, todayAvailable: true },
-  { id: 3, name: '动物园乐园', location: '承德', distance: 5.5, rating: 4.2, price: 40, types: ['动物园', '亲子'], is5A: false, free: false, todayAvailable: false },
-  { id: 4, name: '城市展览馆', location: '承德', distance: 2.1, rating: 4.1, price: 0, types: ['展览'], is5A: false, free: true, todayAvailable: true },
-  { id: 5, name: '主题乐园·奇幻岛', location: '唐山', distance: 120, rating: 4.5, price: 150, types: ['主题乐园', '夜游景点'], is5A: false, free: false, todayAvailable: true },
-  { id: 6, name: '滑雪小镇', location: '承德', distance: 36, rating: 4.7, price: 180, types: ['冬季滑雪', '户外活动'], is5A: false, free: false, todayAvailable: false },
-  // 新增上海数据以配合定位推荐
-  { id: 7, name: '东方明珠', location: '上海', distance: 5.0, rating: 4.9, price: 180, types: ['观光游'], is5A: true, free: false, todayAvailable: true },
-  { id: 8, name: '外滩', location: '上海', distance: 1.0, rating: 4.8, price: 0, types: ['观光游', '夜游景点'], is5A: true, free: true, todayAvailable: true },
-  { id: 9, name: '上海迪士尼乐园', location: '上海', distance: 25.0, rating: 4.8, price: 399, types: ['主题乐园', '亲子'], is5A: false, free: false, todayAvailable: true }
-])
+// 映射字典
+const distanceMap: Record<string, number> = {
+  '不限': 1,
+  '5km': 2,
+  '10km': 3,
+  '20km': 4,
+  '50km': 5,
+  '100km': 6,
+  '200km': 7,
+  '500km': 8
+}
 
-const filtered = computed(() => {
-  let list = data.value.slice()
-  const q = query.value.trim().toLowerCase()
-  if (q) list = list.filter(i => i.name.toLowerCase().includes(q))
-  if (onlyChengde.value) list = list.filter(i => i.location === '承德')
-  if (todayAvailable.value) list = list.filter(i => i.todayAvailable)
-  if (is5A.value) list = list.filter(i => i.is5A)
-  if (free.value) list = list.filter(i => i.free)
-  if (selectedTypes.value.size > 0) {
-    list = list.filter(i => [...selectedTypes.value].every(t => i.types.includes(t)))
+const sortMap: Record<string, number> = {
+  '综合排序': 1,
+  '评分最高': 2,
+  '价格最低': 3,
+  '距离最近': 4
+}
+
+const typeMap: Record<string, number> = {
+  '公园广场': 1,
+  '动植物园': 2,
+  '风景名胜': 3,
+  '海滨浴场': 4,
+  '滑雪场': 5,
+  '展览馆': 6
+}
+
+const data = ref<Scenic[]>([])
+const loading = ref(false)
+const currentPage = ref(1)
+const pageSize = ref(10)
+const total = ref(0)
+
+/**
+ * 加载景点数据
+ * 后端采用了双重保障策略计算距离：
+ * 1. 优先使用高德驾车路径规划接口（准确，考虑路况）
+ * 2. 若接口调用失败或无结果，降级使用 Haversine 公式计算直线距离（兜底，保证有数据）
+ */
+const loadData = async () => {
+  loading.value = true
+  try {
+    const keyword = query.value || ''
+    
+    // 构造位置参数：优先使用精确坐标，如果坐标为空且定位已完成，则尝试使用城市名
+    // 后端已支持自动将城市名转换为坐标进行计算
+    const locationParam = currentCoords.value || (currentLocation.value === '定位中' ? '' : currentLocation.value)
+    
+    // 参数映射
+    const typeParam = selectedType.value ? typeMap[selectedType.value] : undefined
+    const distanceTypeParam = distanceMap[selectedDistance.value] || 1 // 默认为1(不限)
+    const sortTypeParam = sortMap[selectedRanking.value] || 1 // 默认为1(综合排序)
+
+    const res = await getViewList(keyword, currentPage.value, locationParam, typeParam, distanceTypeParam, sortTypeParam)
+    if (res.code === 200) {
+      const records = res.data?.list || []
+      
+      // 注意：此处 total 暂时硬编码为 1000 以支持无限滚动体验，后续可对接真实 total
+      total.value = 1000
+      
+      data.value = records.map((item: ViewListVO) => {
+        // 拼接位置信息：市 · 县/区
+        let locationText = '未知'
+        if (item.cityName && item.adName) {
+          locationText = item.cityName === item.adName ? item.cityName : `${item.cityName} · ${item.adName}`
+        } else {
+          locationText = item.cityName || item.adName || '未知'
+        }
+
+        return {
+          id: item.id,
+          name: item.name,
+          location: locationText,
+          // 后端返回单位是米，转换为千米并保留1位小数
+          distance: item.distance ? parseFloat((item.distance / 1000).toFixed(1)) : 0,
+          rating: parseFloat(item.rating) || 4.5,
+          price: parseFloat(item.cost) || 0,
+          types: [], // 后端暂未返回类型标签
+          is5A: false, 
+          free: item.cost === '0' || !item.cost,
+          todayAvailable: true,
+          image: item.url || defaultImage
+        }
+      })
+    }
+  } catch (error) {
+    console.error('Failed to load scenic spots', error)
+    ElMessage.error('获取景点列表失败')
+  } finally {
+    loading.value = false
   }
-  const d = selectedDistance.value
-  if (d !== '默认') {
-    const n = parseInt(d.replace('km', ''))
-    list = list.filter(i => i.distance <= n)
-  }
+}
 
-  // 推荐附近热门景点逻辑：如果没有输入查询词且没有其他特定筛选，优先显示当前定位城市的景点
-  const isDefaultFilter = !q && !onlyChengde.value && !todayAvailable.value && !is5A.value && !free.value && selectedTypes.value.size === 0 && d === '默认'
-  
-  if (isDefaultFilter) {
-    list.sort((a, b) => {
-      // 优先显示当前定位城市的景点
-      const aIsLocal = a.location === currentLocation.value
-      const bIsLocal = b.location === currentLocation.value
-      if (aIsLocal && !bIsLocal) return -1
-      if (!aIsLocal && bIsLocal) return 1
-      return 0
-    })
-  }
-
-  switch (selectedRanking.value) {
-    case '好评优先':
-      list.sort((a, b) => b.rating - a.rating)
-      break
-    case '热度高→低':
-      list.sort((a, b) => b.price - a.price)
-      break
-    case '热度低→高':
-      list.sort((a, b) => a.price - b.price)
-      break
-    case '距离近→远':
-      list.sort((a, b) => a.distance - b.distance)
-      break
-    default:
-      break
-  }
-  return list
-})
-
+/**
+ * 获取用户当前城市/位置
+ * 尝试浏览器原生定位获取精确坐标，失败则回退到 IP 城市定位
+ */
 const fetchCity = async () => {
   try {
-    const city = await getUserCity()
-    currentLocation.value = city || '上海'
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        async (position) => {
+          // 成功获取经纬度
+          const { latitude, longitude } = position.coords
+          currentCoords.value = `${longitude.toFixed(6)},${latitude.toFixed(6)}`
+          
+          // 获取城市名称用于 UI 显示
+          const city = await getUserCity()
+          currentLocation.value = city || '定位中'
+          
+          // 携带坐标刷新数据
+          loadData()
+        },
+        async (error) => {
+          console.warn('Geolocation failed, falling back to IP location', error)
+          // 定位失败，使用 IP 城市作为兜底
+          const city = await getUserCity()
+          currentLocation.value = city || '上海'
+          // 即使只有城市名，后端现在也能通过地理编码计算距离
+          loadData()
+        },
+        { timeout: 5000 }
+      )
+    } else {
+      // 浏览器不支持定位
+      const city = await getUserCity()
+      currentLocation.value = city || '上海'
+      loadData()
+    }
   } catch {
     currentLocation.value = '上海'
+    loadData()
   }
 }
 
 const detectLocation = async () => {
-  ElMessage.info('正在获取您的位置...')
+  ElMessage.info('正在刷新位置...')
   await fetchCity()
-  ElMessage.success(`定位成功：${currentLocation.value}`)
+  ElMessage.success(`当前定位：${currentLocation.value}`)
+}
+
+const handleSearch = () => {
+  currentPage.value = 1
+  loadData()
+}
+
+const handlePageChange = (page: number) => {
+  currentPage.value = page
+  loadData()
+  document.querySelector('.results-section .el-scrollbar__wrap')?.scrollTo({ top: 0 })
 }
 
 onMounted(() => {
+  if (route.query.keyword) {
+    query.value = route.query.keyword as string
+  }
+  // 由 fetchCity 负责触发首次数据加载
   fetchCity()
 })
 
-const currentPage = ref(1)
-const pageSize = ref(10)
-const total = computed(() => filtered.value.length)
-const paged = computed(() => {
-  const start = (currentPage.value - 1) * pageSize.value
-  return filtered.value.slice(start, start + pageSize.value)
-})
-
-const applyFilters = () => { currentPage.value = 1 }
+const applyFilters = handleSearch
 const toggleType = (t: string) => {
-  const set = selectedTypes.value
-  if (set.has(t)) set.delete(t)
-  else set.add(t)
-  currentPage.value = 1
+  if (selectedType.value === t) {
+    selectedType.value = null
+  } else {
+    selectedType.value = t
+  }
+  applyFilters()
+}
+
+const goToDetail = (id: string) => {
+  router.push(`/scenic/${id}`)
 }
 </script>
 
 <style scoped>
 .common-layout {
-  width: 100%;
   min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+  background-color: #f6f9fc;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
-.page-container {
-  display: flex;
-  flex-direction: column;
-}
+
 .main-content {
-  flex-grow: 1;
-  padding: 2px 0 20px;
-  background-color: #f5f5f5;
+  padding: 24px 0;
+  display: flex;
+  justify-content: center;
+}
+
+.scenic-container {
+  width: 100%;
+  max-width: 1200px;
+  padding: 0 20px;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  height: calc(100vh - 60px); /* 减去 Header 高度 */
 }
-.scenic-container {
-  width: 85%;
-  max-width: 1400px; /* Slightly narrower for better focus */
-  margin: 0 auto;
-  padding: 2px 20px 20px;
-}
+
+/* Top Panel */
 .top-panel {
-  background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.04);
-  padding: 0;
-  overflow: hidden;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 16px 24px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.03);
   margin-bottom: 24px;
 }
-.search-bar {
+
+.panel-content {
   display: flex;
-  gap: 16px;
-  background: #fff;
-  padding: 20px 24px 10px;
-  align-items: center;
+  gap: 32px;
+  align-items: flex-start;
 }
-.search-input-container {
-  flex: 1;
-  background: #f2f4f7;
-  border-radius: 8px;
+
+.search-section {
+  flex-shrink: 0;
+  width: 260px;
+  padding-top: 4px; /* 微调对齐 */
+}
+
+.search-wrapper {
   display: flex;
   align-items: center;
-  min-height: 48px;
-  padding: 0 16px;
-  transition: all 0.2s;
+  background: #f7f9fc;
+  border-radius: 12px;
+  padding: 4px 4px 4px 12px;
+  transition: all 0.3s ease;
+  border: 1px solid transparent;
 }
-.search-input-container:hover,
-.search-input-container:focus-within {
-  background: #fff;
-  box-shadow: 0 0 0 2px #409eff;
+
+.search-wrapper:focus-within {
+  background: #ffffff;
+  border-color: #e4e7ed;
+  box-shadow: 0 0 0 3px rgba(64, 158, 255, 0.1);
 }
+
 .location-selector {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   cursor: pointer;
-  color: #303133;
+  color: #374151;
+  font-weight: 600;
   font-size: 14px;
-  font-weight: 500;
+  padding-right: 10px;
+  user-select: none;
   white-space: nowrap;
 }
-.location-icon {
-  font-size: 18px;
-  color: #606266;
-}
+
+.location-icon { font-size: 16px; color: #3b82f6; }
+.arrow-icon { font-size: 12px; color: #9ca3af; margin-left: 2px; }
+
 .divider {
   width: 1px;
-  height: 18px;
-  background: #dcdfe6;
-  margin: 0 16px;
-}
-.custom-input {
-  flex: 1;
-}
-.custom-input :deep(.el-input__wrapper) {
-  box-shadow: none !important;
-  padding: 0;
-  background: transparent;
-}
-.custom-input :deep(.el-input__inner) {
-  height: 48px;
-  line-height: 48px;
-  font-size: 15px;
-  color: #303133;
-}
-.search-btn {
-  padding: 0 36px;
-  font-size: 16px;
-  height: 48px;
-  border-radius: 8px;
-  font-weight: 500;
-  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
-  transition: transform 0.1s;
-}
-.search-btn:active {
-  transform: scale(0.98);
-}
-.filters {
-  padding: 0 24px 20px;
-}
-.filter-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  padding: 12px 0;
-  border-bottom: 1px dashed #e4e7ed;
-}
-.filter-row:last-child {
-  border-bottom: none;
-}
-.filter-label {
-  width: 60px;
-  color: #909399;
-  font-size: 14px;
-  line-height: 28px;
-  font-weight: 500;
-}
-.filter-options {
-  flex: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-}
-.filter-chip {
-  padding: 4px 12px;
-  border-radius: 4px;
-  font-size: 13px;
-  color: #606266;
-  cursor: pointer;
-  transition: all 0.2s;
-  background: transparent;
-}
-.filter-chip:hover {
-  color: #409eff;
-  background: #ecf5ff;
-}
-.filter-chip.active {
-  color: #fff;
-  background: #409eff;
-  font-weight: 500;
-  box-shadow: 0 2px 6px rgba(64, 158, 255, 0.25);
-}
-.location-tip {
-  margin-left: auto;
-  color: #909399;
-  font-size: 12px;
-}
-.filter-extra {
-  display: flex;
-  gap: 24px;
-  padding-top: 16px;
-  border-top: 1px solid #f0f2f5;
-  margin-top: 8px;
+  height: 14px;
+  background: #e5e7eb;
+  margin-left: 10px;
 }
 
-/* Results */
-.results {
-  margin-top: 0;
+.custom-input {
+  flex: 1;
+  min-width: 0;
 }
-.result-card {
-  display: flex;
-  gap: 24px;
-  background: #fff;
-  border-radius: 12px;
-  padding: 20px;
-  margin-bottom: 20px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  border: 1px solid transparent;
+
+.custom-input :deep(.el-input__wrapper) {
+  box-shadow: none !important;
+  background: transparent;
+  padding: 0 8px;
 }
-.result-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
-  border-color: #e4e7ed;
+
+.custom-input :deep(.el-input__inner) {
+  font-size: 14px;
+  height: 32px;
+  color: #374151;
 }
-.card-img-wrapper {
-  position: relative;
-  width: 260px;
-  height: 160px;
+
+.search-btn {
+  height: 32px;
+  width: 32px;
+  padding: 0;
   border-radius: 8px;
-  overflow: hidden;
+  font-size: 14px;
+  background: #3b82f6;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  transition: all 0.2s;
   flex-shrink: 0;
 }
-.cover {
+
+.search-btn:hover {
+  background: #2563eb;
+  transform: scale(1.05);
+}
+
+.search-btn:active {
+  transform: scale(0.95);
+}
+
+/* Filters */
+.filter-section {
+  flex: 1;
+  min-width: 0;
+  padding-left: 32px;
+  border-left: 1px solid #f0f2f5;
+}
+
+.results-section {
+  flex: 1;
+  min-height: 0;
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.filter-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.label {
+  width: 32px;
+  font-size: 13px;
+  color: #9ca3af;
+  font-weight: 500;
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1;
+}
+
+.chip {
+  padding: 4px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #4b5563;
+  cursor: pointer;
+  background: transparent;
+  transition: all 0.2s;
+  user-select: none;
+}
+
+.chip:hover {
+  color: #3b82f6;
+  background: rgba(59, 130, 246, 0.05);
+}
+
+.chip.active {
+  color: #3b82f6;
+  background: rgba(59, 130, 246, 0.1);
+  font-weight: 600;
+}
+
+.filter-extras {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #f3f4f6;
+}
+
+.custom-checkbox {
+  margin-right: 12px !important;
+  border-radius: 8px !important;
+  border-color: #e5e7eb !important;
+  background: #fff;
+}
+
+.custom-checkbox.is-checked {
+  border-color: #3b82f6 !important;
+  background-color: #eff6ff !important;
+}
+
+.results-content {
+  padding-bottom: 20px;
+}
+
+/* Cards */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); /* Responsive grid */
+  gap: 24px;
+  /* padding-bottom: 40px;  Removed */
+}
+
+.scenic-card {
+  background: #fff;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.02);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  border: 1px solid rgba(0,0,0,0.04);
+}
+
+.scenic-card:hover {
+  transform: translateY(-8px);
+  box-shadow: 0 20px 40px -4px rgba(0, 0, 0, 0.1);
+}
+
+.card-image {
+  position: relative;
+  height: 180px;
+  overflow: hidden;
+}
+
+.card-image img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.5s;
+  transition: transform 0.6s ease;
 }
-.result-card:hover .cover {
-  transform: scale(1.05);
+
+.scenic-card:hover .card-image img {
+  transform: scale(1.08);
 }
-.img-overlay {
+
+.card-badges {
   position: absolute;
-  top: 10px;
-  left: 10px;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  gap: 8px;
+  z-index: 2;
 }
-.badge-5a {
-  background: rgba(255, 87, 34, 0.9);
-  color: #fff;
+
+.badge {
+  padding: 4px 8px;
+  border-radius: 6px;
   font-size: 12px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-weight: bold;
+  font-weight: 700;
+  color: #fff;
   box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  backdrop-filter: blur(4px);
 }
-.info {
+
+.badge-5a {
+  background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%);
+}
+
+.badge-booking {
+  background: linear-gradient(135deg, #34d399 0%, #059669 100%);
+}
+
+.image-overlay {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 60px;
+  background: linear-gradient(to top, rgba(0,0,0,0.3), transparent);
+  pointer-events: none;
+}
+
+.card-content {
+  padding: 20px;
   flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
 }
-.info-header {
+
+.card-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  margin-bottom: 8px;
 }
-.title-row {
-  display: flex;
-  align-items: center;
-}
-.title {
-  font-size: 20px;
-  font-weight: 600;
-  color: #1f2f3d;
+
+.card-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #111827;
+  margin: 0;
   line-height: 1.4;
+  flex: 1;
 }
-.price-box {
+
+.card-rating {
   text-align: right;
+  flex-shrink: 0;
+  margin-left: 12px;
+}
+
+.score {
+  display: block;
+  font-size: 18px;
+  font-weight: 800;
+  color: #3b82f6;
   line-height: 1;
 }
-.currency {
-  font-size: 14px;
-  color: #ff5722;
-  font-weight: 600;
-  margin-right: 2px;
+
+.score-text {
+  font-size: 11px;
+  color: #6b7280;
 }
-.amount {
-  color: #ff5722;
-  font-weight: 700;
-  font-size: 24px;
+
+.card-meta {
+  margin-bottom: 16px;
+  flex: 1;
 }
-.amount.free {
-  color: #67c23a;
+
+.meta-item {
+  display: block;
+  font-size: 13px;
+  color: #6b7280;
+  margin-bottom: 8px;
 }
-.suffix {
-  font-size: 12px;
-  color: #909399;
-  margin-left: 2px;
-}
-.meta-row {
+
+.tags {
   display: flex;
-  align-items: center;
-  color: #606266;
-  font-size: 14px;
-  margin-top: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
-.rating-box {
-  display: flex;
-  align-items: baseline;
-  gap: 2px;
-}
-.score {
-  color: #409eff;
-  font-weight: 700;
-  font-size: 16px;
-}
-.score-label {
-  color: #409eff;
-  font-size: 12px;
-}
-.comment-count {
-  margin-left: 6px;
-  color: #303133;
-  font-weight: 500;
-}
-.divider-dot {
-  margin: 0 10px;
-  color: #dcdfe6;
-  font-weight: bold;
-}
-.tags-row {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
-}
-.custom-tag {
-  background: #f0f9eb;
-  color: #67c23a;
+
+.tag {
+  font-size: 11px;
   padding: 2px 8px;
   border-radius: 4px;
-  font-size: 12px;
+  background: #f3f4f6;
+  color: #4b5563;
 }
-.custom-tag.green {
-  background: #e1f3d8;
-  color: #67c23a;
-}
-/* Just make first few tags different color for variety if needed, or stick to one style */
-.custom-tag:nth-child(1) { background: #ecf5ff; color: #409eff; }
-.custom-tag:nth-child(2) { background: #fdf6ec; color: #e6a23c; }
 
-.action-row {
+.card-footer {
   display: flex;
-  justify-content: flex-end;
-  margin-top: auto;
-}
-.book-btn {
-  padding: 8px 24px;
-  border-radius: 6px;
-  font-weight: 500;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 16px;
+  border-top: 1px solid #f3f4f6;
 }
 
-.pagination {
+.price-info {
+  display: flex;
+  align-items: baseline;
+}
+
+.currency {
+  font-size: 14px;
+  color: #ef4444;
+  font-weight: 600;
+}
+
+.amount {
+  font-size: 22px;
+  color: #ef4444;
+  font-weight: 800;
+  margin: 0 2px;
+}
+
+.unit {
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+.free-badge {
+  font-size: 18px;
+  font-weight: 700;
+  color: #10b981;
+}
+
+.book-btn {
+  padding: 8px 20px;
+  height: 36px;
+  font-size: 13px;
+  font-weight: 600;
+  background: #3b82f6;
+  border-color: #3b82f6;
+  color: #fff;
+  transition: all 0.2s;
+}
+
+.book-btn:hover {
+  background: #2563eb;
+  border-color: #2563eb;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+}
+
+.pagination-wrapper {
   display: flex;
   justify-content: center;
-  margin-top: 32px;
+  margin-top: 20px;
 }
 
-/* Animations */
-.list-fade-enter-active,
-.list-fade-leave-active {
+/* Transitions */
+.list-move,
+.list-enter-active,
+.list-leave-active {
   transition: all 0.5s ease;
 }
-.list-fade-enter-from,
-.list-fade-leave-to {
+
+.list-enter-from,
+.list-leave-to {
   opacity: 0;
-  transform: translateY(20px);
+  transform: translateY(30px);
+}
+
+.list-leave-active {
+  position: absolute;
+}
+
+@media (max-width: 768px) {
+  .scenic-container {
+    padding: 0 10px;
+  }
+  
+  .top-panel {
+    padding: 16px;
+    border-radius: 16px;
+  }
+  
+  .search-wrapper {
+    flex-direction: column;
+    padding: 16px;
+    border-radius: 16px;
+    height: auto;
+    align-items: stretch;
+  }
+  
+  .location-selector {
+    padding-right: 0;
+    margin-bottom: 12px;
+    border-bottom: 1px solid #f0f0f0;
+    padding-bottom: 12px;
+  }
+  
+  .divider { display: none; }
+  
+  .custom-input :deep(.el-input__inner) {
+    height: 40px;
+  }
+  
+  .search-btn {
+    width: 100%;
+    margin-top: 12px;
+    height: 40px;
+  }
+  
+  .filter-row {
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 0;
+  }
+  
+  .label {
+    width: 100%;
+    line-height: 20px;
+    margin-bottom: 4px;
+  }
+  
+  .filter-extras :deep(.el-checkbox-group) {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  
+  .filter-extras .custom-checkbox {
+    margin-right: 0 !important;
+    width: 100%;
+  }
+  
+  .card-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  
+  .card-image {
+    height: 200px;
+  }
 }
 </style>

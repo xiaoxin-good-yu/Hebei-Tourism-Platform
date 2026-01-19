@@ -31,14 +31,19 @@
         <!-- 特色美食推荐 (横向滚动卡片) -->
         <div class="section featured-section">
           <div class="section-header">
-            <h2 class="section-title">河北必吃</h2>
+            <div class="header-left">
+              <h2 class="section-title">必吃榜单</h2>
+              <span class="section-desc">本地人推荐的地道风味</span>
+            </div>
             <a href="#" class="more-link">查看更多 <el-icon><ArrowRight /></el-icon></a>
           </div>
-          <div class="food-scroll-container">
+          <div class="food-grid">
             <div v-for="food in featuredFoods" :key="food.id" class="food-card">
-              <div class="food-img">
+              <div class="food-img-box">
                 <img :src="food.image" :alt="food.name" />
-                <div class="food-tag">特色</div>
+                <div class="food-overlay">
+                  <span class="food-tag">特色</span>
+                </div>
               </div>
               <div class="food-info">
                 <h3>{{ food.name }}</h3>
@@ -51,32 +56,47 @@
         <!-- 饭店列表 -->
         <div class="section restaurant-section">
           <div class="section-header">
-            <h2 class="section-title">热门餐厅推荐</h2>
-            <div class="filter-tabs">
-              <span 
-                v-for="tab in filterTabs" 
-                :key="tab"
-                :class="{ active: activeTab === tab }"
-                @click="activeTab = tab"
-              >
-                {{ tab }}
-              </span>
+            <div class="header-left">
+              <h2 class="section-title">热门餐厅</h2>
+              <span class="section-desc">探寻城市角落的美味惊喜</span>
             </div>
+          </div>
+          
+          <div class="filter-bar">
+            <span 
+              v-for="tab in filterTabs" 
+              :key="tab"
+              class="filter-chip"
+              :class="{ active: activeTab === tab }"
+              @click="activeTab = tab"
+            >
+              {{ tab }}
+            </span>
           </div>
 
           <div class="restaurant-list">
-            <div v-for="restaurant in filteredRestaurants" :key="restaurant.id" class="restaurant-item">
+            <div v-for="restaurant in filteredRestaurants" :key="restaurant.id" class="restaurant-card">
               <div class="res-img-wrapper">
                 <img :src="restaurant.image" :alt="restaurant.name" />
-                <div class="res-score">{{ restaurant.rating }}分</div>
+                <div class="res-rating-badge">{{ restaurant.rating }}分</div>
               </div>
-              <div class="res-details">
+              
+              <div class="res-content">
                 <div class="res-header">
-                  <h3>{{ restaurant.name }}</h3>
-                  <el-tag size="small" type="warning" effect="dark" v-if="restaurant.isTop">必吃榜</el-tag>
+                  <div class="res-title-row">
+                    <h3>{{ restaurant.name }}</h3>
+                    <el-tag size="small" type="danger" effect="dark" round v-if="restaurant.isTop" class="top-tag">
+                      <el-icon><Trophy /></el-icon> 必吃榜
+                    </el-tag>
+                  </div>
+                  <div class="res-price">
+                    <span class="currency">¥</span>
+                    <span class="amount">{{ restaurant.pricePerPerson }}</span>
+                    <span class="unit">/人</span>
+                  </div>
                 </div>
                 
-                <div class="res-meta">
+                <div class="res-meta-row">
                   <div class="res-stars">
                     <el-rate 
                       v-model="restaurant.rating" 
@@ -84,24 +104,31 @@
                       show-score 
                       text-color="#ff9900"
                       score-template="{value}"
+                      size="small"
                     />
                   </div>
-                  <span class="price-per">¥{{ restaurant.pricePerPerson }}/人</span>
+                  <span class="separator">|</span>
+                  <span class="meta-text">{{ restaurant.cuisine }}</span>
+                  <span class="separator">|</span>
+                  <span class="meta-text">{{ restaurant.area }}</span>
                 </div>
 
-                <div class="res-tags">
-                  <span class="res-tag">{{ restaurant.cuisine }}</span>
-                  <span class="res-tag location-tag">{{ restaurant.area }}</span>
-                  <span class="res-tag distance">{{ restaurant.distance }}km</span>
+                <div class="res-tags-row">
+                  <span class="feature-tag">味道赞</span>
+                  <span class="feature-tag">环境好</span>
+                  <span class="feature-tag" v-if="restaurant.pricePerPerson < 100">性价比高</span>
                 </div>
                 
-                <div class="res-address">
-                  <el-icon><LocationInformation /></el-icon>
-                  {{ restaurant.address }}
+                <div class="res-footer">
+                  <div class="res-address">
+                    <el-icon><LocationInformation /></el-icon>
+                    {{ restaurant.address }}
+                    <span class="distance">距您 {{ restaurant.distance }}km</span>
+                  </div>
+                  <button class="book-btn" @click="handleBooking(restaurant.name)">
+                    立即预订
+                  </button>
                 </div>
-              </div>
-              <div class="res-action">
-                <button class="book-btn" @click="handleBooking(restaurant.name)">预订座位</button>
               </div>
             </div>
           </div>
@@ -113,15 +140,18 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
-import { Search, Location, ArrowRight, LocationInformation } from '@element-plus/icons-vue'
+import { Search, Location, ArrowRight, LocationInformation, Trophy } from '@element-plus/icons-vue'
 import { getUserCity } from '@/api/user'
 import { ElMessage } from 'element-plus'
+
+const route = useRoute()
 
 const searchQuery = ref('')
 const currentLocation = ref('定位中')
 const activeTab = ref('全部')
-const filterTabs = ['全部', '本帮菜', '烧烤', '火锅', '小吃快餐']
+const filterTabs = ['全部', '本帮菜', '烧烤', '火锅', '小吃快餐', '创意菜', '自助餐']
 
 // Mock Data for Featured Food
 const featuredFoods = ref([
@@ -209,6 +239,10 @@ const filteredRestaurants = computed(() => {
 })
 
 const handleSearch = () => {
+  if (!searchQuery.value.trim()) {
+    ElMessage.warning('请输入搜索内容')
+    return
+  }
   ElMessage.success(`正在搜索：${searchQuery.value}`)
 }
 
@@ -232,6 +266,10 @@ const detectLocation = async () => {
 
 onMounted(() => {
   fetchCity()
+  if (route.query.keyword) {
+    searchQuery.value = route.query.keyword as string
+    handleSearch()
+  }
 })
 </script>
 
@@ -240,7 +278,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background-color: #f8f9fa;
+  background-color: #f5f7fa;
   font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
 
@@ -248,18 +286,20 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
+  padding-bottom: 60px;
 }
 
 /* Banner Section */
 .banner-section {
   width: 100%;
-  height: 360px;
-  background: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.5)), url('https://images.unsplash.com/photo-1504674900247-0877df9cc836?ixlib=rb-1.2.1&auto=format&fit=crop&w=1920&q=80') center/cover no-repeat;
+  height: 400px;
+  background: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.4)), url('https://images.unsplash.com/photo-1504674900247-0877df9cc836?ixlib=rb-1.2.1&auto=format&fit=crop&w=1920&q=80') center/cover no-repeat;
   display: flex;
   justify-content: center;
   align-items: center;
   position: relative;
-  margin-bottom: 40px;
+  margin-bottom: -40px; /* Overlap effect */
+  z-index: 1;
 }
 
 .banner-content {
@@ -268,33 +308,42 @@ onMounted(() => {
   width: 100%;
   max-width: 800px;
   padding: 0 20px;
+  transform: translateY(-20px);
 }
 
 .page-title {
-  font-size: 48px;
-  font-weight: bold;
-  margin-bottom: 10px;
-  text-shadow: 0 4px 8px rgba(0,0,0,0.3);
+  font-size: 56px;
+  font-weight: 800;
+  margin-bottom: 12px;
+  text-shadow: 0 4px 12px rgba(0,0,0,0.4);
   letter-spacing: 4px;
 }
 
 .page-subtitle {
-  font-size: 20px;
-  margin-bottom: 40px;
-  opacity: 0.9;
+  font-size: 22px;
+  margin-bottom: 48px;
+  opacity: 0.95;
   font-weight: 300;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.3);
 }
 
 .search-box-wrapper {
-  background: white;
-  height: 60px;
-  border-radius: 30px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  height: 64px;
+  border-radius: 32px;
   display: flex;
   align-items: center;
-  padding: 0 10px 0 24px;
-  box-shadow: 0 8px 20px rgba(0,0,0,0.15);
-  max-width: 700px;
+  padding: 0 8px 0 28px;
+  box-shadow: 0 12px 32px rgba(0,0,0,0.15);
+  max-width: 720px;
   margin: 0 auto;
+  transition: transform 0.3s;
+}
+
+.search-box-wrapper:hover {
+  transform: translateY(-2px);
+  background: #fff;
 }
 
 .location-trigger {
@@ -303,21 +352,21 @@ onMounted(() => {
   gap: 6px;
   cursor: pointer;
   color: #333;
-  font-weight: 500;
+  font-weight: 600;
   font-size: 15px;
   white-space: nowrap;
 }
 
 .divider {
   width: 1px;
-  height: 20px;
-  background: #eee;
-  margin: 0 16px;
+  height: 24px;
+  background: #e0e0e0;
+  margin: 0 20px;
 }
 
 .search-icon {
   font-size: 20px;
-  color: #999;
+  color: #909399;
   margin-right: 12px;
 }
 
@@ -328,202 +377,244 @@ onMounted(() => {
   font-size: 16px;
   color: #333;
   height: 100%;
+  background: transparent;
 }
 
 .search-btn {
-  background: #ff5722;
+  background: linear-gradient(135deg, #ff7e5f 0%, #feb47b 100%);
   color: white;
   border: none;
-  height: 44px;
-  padding: 0 32px;
-  border-radius: 22px;
+  height: 48px;
+  padding: 0 36px;
+  border-radius: 24px;
   font-size: 16px;
-  font-weight: bold;
+  font-weight: 700;
   cursor: pointer;
   transition: all 0.3s;
+  box-shadow: 0 4px 12px rgba(255, 126, 95, 0.3);
 }
 
 .search-btn:hover {
-  background: #e64a19;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 10px rgba(230, 74, 25, 0.3);
+  transform: scale(1.02);
+  box-shadow: 0 6px 16px rgba(255, 126, 95, 0.4);
 }
 
 /* Main Content */
 .main-content-area {
   width: 100%;
   max-width: 1200px;
-  padding: 0 20px 60px;
+  padding: 0 24px 60px;
+  position: relative;
+  z-index: 2;
 }
 
 .section {
-  margin-bottom: 60px;
+  margin-bottom: 40px;
+  background: #fff;
+  border-radius: 24px;
+  padding: 32px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.02);
 }
 
 .section-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
-  margin-bottom: 24px;
+  align-items: center;
+  margin-bottom: 28px;
+}
+
+.header-left {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
 }
 
 .section-title {
-  font-size: 28px;
-  font-weight: 700;
-  color: #2c3e50;
-  position: relative;
-  padding-left: 16px;
+  font-size: 24px;
+  font-weight: 800;
+  color: #1a1a1a;
+  line-height: 1.2;
+  margin-bottom: 0;
+  padding-left: 0;
 }
 
 .section-title::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 6px;
-  height: 24px;
-  background: #ff5722;
-  border-radius: 3px;
+  display: none;
+}
+
+.section-desc {
+  font-size: 13px;
+  color: #ff7e5f;
+  font-weight: 600;
+  background: #fff5f2;
+  padding: 4px 10px;
+  border-radius: 20px;
+  display: inline-block;
+  line-height: 1;
 }
 
 .more-link {
-  color: #909399;
+  color: #606266;
   text-decoration: none;
   display: flex;
   align-items: center;
   gap: 4px;
   font-size: 14px;
-  transition: color 0.3s;
+  transition: all 0.3s;
+  font-weight: 600;
+  padding: 6px 12px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.05);
 }
 
 .more-link:hover {
-  color: #ff5722;
+  color: #ff7e5f;
+  box-shadow: 0 4px 10px rgba(255, 126, 95, 0.15);
+  transform: translateX(2px);
 }
 
-/* Featured Food Scroll */
-.food-scroll-container {
+/* Featured Food Grid */
+.food-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 24px;
 }
 
 .food-card {
-  background: white;
-  border-radius: 12px;
+  background: #fff;
+  border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-  transition: all 0.3s;
+  box-shadow: none;
+  border: 1px solid #ebeef5;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: pointer;
 }
 
 .food-card:hover {
-  transform: translateY(-6px);
-  box-shadow: 0 12px 24px rgba(0,0,0,0.1);
+  transform: translateY(-8px);
+  box-shadow: 0 16px 32px rgba(0,0,0,0.08);
+  border-color: transparent;
 }
 
-.food-img {
+.food-img-box {
   width: 100%;
-  height: 180px;
+  height: 200px;
   position: relative;
+  overflow: hidden;
 }
 
-.food-img img {
+.food-img-box img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 0.6s ease;
+}
+
+.food-card:hover .food-img-box img {
+  transform: scale(1.08);
+}
+
+.food-overlay {
+  position: absolute;
+  top: 12px;
+  left: 12px;
 }
 
 .food-tag {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  background: rgba(0,0,0,0.6);
-  color: #fff;
-  padding: 2px 8px;
-  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #1a1a1a;
+  padding: 4px 10px;
+  border-radius: 6px;
   font-size: 12px;
-  backdrop-filter: blur(4px);
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
 }
 
 .food-info {
-  padding: 16px;
+  padding: 20px;
 }
 
 .food-info h3 {
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 700;
   margin-bottom: 8px;
-  color: #333;
+  color: #1a1a1a;
 }
 
 .food-info p {
   font-size: 13px;
-  color: #666;
-  line-height: 1.5;
+  color: #606266;
+  line-height: 1.6;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
-/* Restaurant List */
-.filter-tabs {
+/* Filter Bar */
+.filter-bar {
   display: flex;
-  gap: 20px;
+  gap: 12px;
+  margin-bottom: 24px;
+  overflow-x: auto;
+  padding-bottom: 4px;
 }
 
-.filter-tabs span {
-  font-size: 15px;
+.filter-chip {
+  padding: 8px 20px;
+  background: #fff;
+  border: 1px solid #ebeef5;
+  border-radius: 20px;
+  font-size: 14px;
   color: #606266;
   cursor: pointer;
-  padding-bottom: 6px;
-  position: relative;
   transition: all 0.3s;
+  white-space: nowrap;
 }
 
-.filter-tabs span.active {
-  color: #ff5722;
+.filter-chip:hover {
+  color: #ff7e5f;
+  border-color: #ff7e5f;
+}
+
+.filter-chip.active {
+  background: linear-gradient(135deg, #ff7e5f 0%, #feb47b 100%);
+  color: white;
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(255, 126, 95, 0.2);
   font-weight: 600;
 }
 
-.filter-tabs span.active::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 2px;
-  background: #ff5722;
-  border-radius: 2px;
-}
-
+/* Restaurant List */
 .restaurant-list {
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
 
-.restaurant-item {
+.restaurant-card {
   display: flex;
-  background: white;
-  border-radius: 12px;
+  background: #fff;
+  border-radius: 16px;
   padding: 20px;
   gap: 24px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+  box-shadow: none;
+  border: 1px solid #ebeef5;
   transition: all 0.3s;
-  border: 1px solid transparent;
 }
 
-.restaurant-item:hover {
-  box-shadow: 0 8px 24px rgba(0,0,0,0.08);
-  border-color: #f0f0f0;
+.restaurant-card:hover {
+  box-shadow: 0 12px 24px rgba(0,0,0,0.06);
+  border-color: transparent;
+  transform: translateY(-2px);
 }
 
 .res-img-wrapper {
-  width: 200px;
-  height: 140px;
-  border-radius: 8px;
+  width: 220px;
+  height: 160px;
+  border-radius: 12px;
   overflow: hidden;
   position: relative;
   flex-shrink: 0;
@@ -536,23 +627,24 @@ onMounted(() => {
   transition: transform 0.5s;
 }
 
-.restaurant-item:hover .res-img-wrapper img {
+.restaurant-card:hover .res-img-wrapper img {
   transform: scale(1.05);
 }
 
-.res-score {
+.res-rating-badge {
   position: absolute;
-  bottom: 0;
-  right: 0;
-  background: rgba(255, 87, 34, 0.9);
-  color: white;
+  top: 10px;
+  right: 10px;
+  background: white;
+  color: #ff7e5f;
   padding: 4px 8px;
-  border-top-left-radius: 8px;
-  font-weight: bold;
+  border-radius: 8px;
+  font-weight: 800;
   font-size: 14px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
 }
 
-.res-details {
+.res-content {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -561,97 +653,128 @@ onMounted(() => {
 
 .res-header {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  align-items: flex-start;
   margin-bottom: 8px;
 }
 
-.res-header h3 {
-  font-size: 20px;
-  font-weight: 700;
-  color: #333;
-}
-
-.res-meta {
+.res-title-row {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.res-title-row h3 {
+  font-size: 20px;
+  font-weight: 700;
+  color: #1a1a1a;
+  margin: 0;
+}
+
+.top-tag {
+  font-weight: 600;
+}
+
+.res-price {
+  color: #ff5722;
+}
+
+.currency { font-size: 14px; font-weight: 600; }
+.amount { font-size: 24px; font-weight: 800; }
+.unit { font-size: 12px; color: #909399; }
+
+.res-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin-bottom: 12px;
 }
 
-.price-per {
-  font-size: 15px;
-  color: #666;
-  font-weight: 500;
+.separator {
+  color: #e4e7ed;
+  font-size: 12px;
 }
 
-.res-tags {
+.meta-text {
+  font-size: 14px;
+  color: #606266;
+}
+
+.res-tags-row {
   display: flex;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
 }
 
-.res-tag {
+.feature-tag {
   font-size: 12px;
-  padding: 2px 6px;
+  padding: 2px 8px;
   border-radius: 4px;
-  background: #f5f7fa;
-  color: #606266;
-  border: 1px solid #e4e7ed;
+  background: #fff5f2;
+  color: #ff7e5f;
 }
 
-.res-tag.distance {
-  margin-left: auto;
-  background: transparent;
-  border: none;
-  color: #909399;
+.res-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px dashed #ebeef5;
+  padding-top: 16px;
 }
 
 .res-address {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   color: #909399;
   font-size: 13px;
 }
 
-.res-action {
-  display: flex;
-  align-items: center;
+.distance {
+  margin-left: 8px;
+  padding-left: 8px;
+  border-left: 1px solid #e4e7ed;
 }
 
 .book-btn {
-  background: linear-gradient(135deg, #ff8a65 0%, #ff5722 100%);
+  background: #3b82f6;
   color: white;
   border: none;
-  padding: 0 24px;
-  height: 40px;
-  border-radius: 20px;
+  padding: 0 20px;
+  height: 36px;
+  border-radius: 18px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 4px 10px rgba(255, 87, 34, 0.2);
-  transition: all 0.3s;
+  transition: all 0.2s;
+  font-size: 13px;
 }
 
 .book-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 14px rgba(255, 87, 34, 0.3);
+  background: #2563eb;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(59, 130, 246, 0.3);
+}
+
+@media (max-width: 992px) {
+  .page-title { font-size: 42px; }
+  .food-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 768px) {
-  .food-scroll-container {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .restaurant-item {
-    flex-direction: column;
-  }
-  .res-img-wrapper {
-    width: 100%;
-    height: 180px;
-  }
-  .res-action {
-    margin-top: 16px;
-    justify-content: flex-end;
-  }
+  .banner-section { height: 320px; }
+  .page-title { font-size: 32px; letter-spacing: 2px; }
+  .page-subtitle { font-size: 16px; margin-bottom: 24px; }
+  .search-box-wrapper { height: 52px; padding: 0 12px; }
+  .divider { display: none; }
+  .search-btn { padding: 0 20px; height: 36px; font-size: 14px; }
+  
+  .section-title { font-size: 24px; }
+  .food-grid { grid-template-columns: 1fr; gap: 16px; }
+  
+  .restaurant-card { flex-direction: column; padding: 16px; gap: 16px; }
+  .res-img-wrapper { width: 100%; height: 180px; }
+  .res-footer { flex-direction: column; gap: 12px; align-items: flex-start; }
+  .res-address { width: 100%; justify-content: space-between; }
+  .book-btn { width: 100%; }
 }
 </style>

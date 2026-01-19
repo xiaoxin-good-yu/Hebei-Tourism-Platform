@@ -1,0 +1,861 @@
+<template>
+  <div class="common-layout">
+    <el-container class="page-container" direction="vertical">
+      <HeaderBar />
+      <el-main class="main-content">
+        <div class="detail-container" v-loading="loading">
+          <!-- 顶部 Hero 区域 -->
+          <div class="hero-container">
+            <el-carousel trigger="click" height="400px" :interval="5000" arrow="hover" class="hero-carousel">
+              <el-carousel-item v-for="(img, index) in bannerImages" :key="index">
+                <el-image 
+                  :src="img" 
+                  fit="cover" 
+                  class="banner-image"
+                  loading="lazy"
+                >
+                  <template #placeholder>
+                    <div class="image-placeholder">
+                      <el-icon class="is-loading"><Loading /></el-icon>
+                    </div>
+                  </template>
+                  <template #error>
+                    <div class="image-error">
+                      <el-icon><Picture /></el-icon>
+                    </div>
+                  </template>
+                </el-image>
+              </el-carousel-item>
+            </el-carousel>
+
+            <div class="hero-overlay"></div>
+            
+            <!-- 返回按钮 -->
+            <div class="back-nav" @click="router.back()">
+              <el-icon><ArrowLeft /></el-icon>
+              <span>返回列表</span>
+            </div>
+
+            <div class="hero-content">
+              <div class="hero-badges">
+                <!-- <span v-if="scenicData.is5A" class="badge badge-5a">5A景区</span> -->
+                <span class="badge badge-type">风景名胜</span>
+              </div>
+              <h1 class="hero-title">{{ scenicData.name }}</h1>
+              <div class="hero-meta">
+                <div class="meta-item">
+                  <el-icon><Location /></el-icon>
+                  <span>{{ scenicData.location }}</span>
+                </div>
+                <!-- <div class="meta-item">
+                  <el-icon><StarFilled /></el-icon>
+                  <span>{{ scenicData.rating }}分 超赞</span>
+                </div> -->
+              </div>
+            </div>
+          </div>
+
+          <div class="content-wrapper">
+            <div class="left-column">
+              <!-- 基本信息卡片 -->
+              <div class="info-card section-card">
+                <div class="card-header-row">
+                  <h2 class="section-title mb-0">基本信息</h2>
+                  <div class="price-badge">
+                    <template v-if="scenicData.cost && scenicData.cost > 0">
+                      <span class="currency">¥</span>
+                      <span class="amount">{{ scenicData.cost }}</span>
+                      <span class="unit">起</span>
+                    </template>
+                    <span v-else class="free-text">免费开放</span>
+                  </div>
+                </div>
+
+                <div class="info-list">
+                  <div class="info-list-item">
+                    <div class="item-icon">
+                      <el-icon><Timer /></el-icon>
+                    </div>
+                    <div class="item-content">
+                      <span class="label">开放时间</span>
+                      <div class="value">{{ scenicData.openTimeWeek || '暂无时间信息' }}</div>
+                    </div>
+                  </div>
+
+                  <div class="info-list-item">
+                    <div class="item-icon">
+                      <el-icon><Phone /></el-icon>
+                    </div>
+                    <div class="item-content">
+                      <span class="label">联系电话</span>
+                      <div class="value">{{ scenicData.phone || '暂无' }}</div>
+                    </div>
+                  </div>
+
+                  <div class="info-list-item">
+                    <div class="item-icon">
+                      <el-icon><Location /></el-icon>
+                    </div>
+                    <div class="item-content">
+                      <span class="label">详细地址</span>
+                      <div class="value">{{ scenicData.address || scenicData.location }}</div>
+                    </div>
+                  </div>
+                </div>
+                
+                <!-- 操作按钮组 -->
+                <div class="action-bar">
+                  <div class="interactive-btns">
+                    <el-button 
+                      :type="isCollected ? 'warning' : 'default'" 
+                      :icon="isCollected ? StarFilled : Star" 
+                      circle 
+                      size="large"
+                      @click="toggleCollection"
+                    />
+                    <span class="action-label">{{ isCollected ? '已收藏' : '收藏' }}</span>
+                    
+                    <el-button 
+                      :type="isLiked ? 'danger' : 'default'" 
+                      class="ml-4"
+                      :icon="isLiked ? HeartWithType : Heart" 
+                      circle 
+                      size="large"
+                      @click="toggleLike"
+                    />
+                    <span class="action-label">{{ isLiked ? '已点赞' : '点赞' }}</span>
+                  </div>
+
+                  <el-button 
+                    v-if="scenicData.cost && scenicData.cost > 0"
+                    type="primary" 
+                    size="large" 
+                    class="buy-btn"
+                    @click="handleBuyTicket"
+                  >
+                    立即购票
+                  </el-button>
+                </div>
+              </div>
+
+              <!-- 景点介绍 -->
+              <div class="intro-card section-card">
+                <h2 class="section-title">景点介绍</h2>
+                <div class="intro-content">
+                  <p>{{ scenicData.description || '暂无详细介绍，欢迎实地探索这个美丽的地方。' }}</p>
+                  <!-- <div class="tags-container">
+                    <el-tag v-for="tag in scenicData.tags" :key="tag" effect="plain" round>{{ tag }}</el-tag>
+                  </div> -->
+                </div>
+              </div>
+
+              <!-- 评论区 -->
+              <div class="comments-card section-card" id="comments">
+                <div class="section-header">
+                  <h2 class="section-title">游客评价 ({{ comments.length }})</h2>
+                  <el-button type="primary" link @click="showCommentDialog = true">写评价</el-button>
+                </div>
+                
+                <div class="comment-list">
+                  <div v-for="(comment, index) in comments" :key="index" class="comment-item">
+                    <el-avatar :size="40" :src="comment.avatar">{{ comment.nickName ? comment.nickName.charAt(0) : 'U' }}</el-avatar>
+                    <div class="comment-body">
+                      <div class="comment-header">
+                        <span class="username">{{ comment.nickName }}</span>
+                        <!-- <el-rate v-model="comment.rating" disabled size="small" /> -->
+                        <span class="date">{{ new Date(comment.commentTime * 1000).toLocaleDateString() }}</span>
+                      </div>
+                      <p class="comment-text">{{ comment.content }}</p>
+                      <div class="comment-actions">
+                        <span class="like-action">
+                          <el-icon><Pointer /></el-icon> {{ comment.likeCount }}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 右侧侧边栏 -->
+            <div class="right-column">
+              <div class="map-preview-card section-card">
+                <h3 class="card-title">位置地图</h3>
+                <div class="map-placeholder">
+                  <el-icon class="map-icon"><MapLocation /></el-icon>
+                  <span>地图加载中...</span>
+                </div>
+                <el-button class="nav-btn" type="primary" plain round>
+                  <el-icon><Position /></el-icon> 导航去这里
+                </el-button>
+              </div>
+
+              <div class="weather-card section-card">
+                <div class="weather-bg-shape shape-1"></div>
+                <div class="weather-bg-shape shape-2"></div>
+                <h3 class="card-title text-white relative z-10">当地天气</h3>
+                <div class="weather-content relative z-10">
+                  <div class="weather-main-row">
+                    <div class="temp-display">
+                      <span class="temp-num">{{ scenicData.temperature || '--' }}</span>
+                      <span class="degree">°</span>
+                    </div>
+                    <div class="weather-icon-wrapper">
+                      <el-icon :size="56" class="weather-icon"><component :is="weatherIcon" /></el-icon>
+                      <span class="weather-text">{{ scenicData.weather || '晴' }}</span>
+                    </div>
+                  </div>
+                  
+                  <div class="weather-details-row">
+                    <div class="weather-item">
+                      <span class="w-label">风力</span>
+                      <span class="w-value">{{ scenicData.windPower || '3级' }}</span>
+                    </div>
+                    <div class="weather-divider"></div>
+                    <div class="weather-item">
+                      <span class="w-label">湿度</span>
+                      <span class="w-value">{{ scenicData.humidity || '45%' }}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </el-main>
+    </el-container>
+
+    <!-- 评价弹窗 -->
+    <el-dialog v-model="showCommentDialog" title="发表评价" width="500px">
+      <el-form :model="commentForm">
+        <el-form-item label="评分">
+          <el-rate v-model="commentForm.rating" />
+        </el-form-item>
+        <el-form-item label="内容">
+          <el-input 
+            v-model="commentForm.content" 
+            type="textarea" 
+            :rows="4" 
+            placeholder="分享您的游玩体验..." 
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="showCommentDialog = false">取消</el-button>
+          <el-button type="primary" @click="submitComment">提交</el-button>
+        </span>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, onMounted, computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import HeaderBar from '@/components/HeaderBar.vue'
+import { Location, Star, StarFilled, Position, MapLocation, Pointer, ArrowLeft, Timer, Phone, Ticket, Picture, Loading, Sunny, Cloudy, Pouring, Lightning, PartlyCloudy } from '@element-plus/icons-vue'
+// 由于 Element Plus 没有 Heart 图标，这里用 Star 代替或需要自行引入
+// 为了演示，假设已存在 Heart 图标，实际代码中使用 Star 替代 Like 的心形
+const Heart = Star
+const HeartWithType = StarFilled
+
+import defaultImage from '@/assets/images/login.jpg'
+import { ElMessage } from 'element-plus'
+import { getViewDetail, type ViewDetailVO, type Comment } from '@/api/view'
+
+const route = useRoute()
+const router = useRouter()
+const loading = ref(true)
+
+// 数据
+const scenicData = ref<Partial<ViewDetailVO>>({})
+const isCollected = ref(false)
+const isLiked = ref(false)
+const showCommentDialog = ref(false)
+
+const bannerImages = computed(() => {
+  if (scenicData.value.url) {
+    return scenicData.value.url.split(',').filter(url => url && url.trim() !== '')
+  }
+  return [defaultImage]
+})
+
+const weatherIcon = computed(() => {
+  const weather = scenicData.value.weather || ''
+  if (weather.includes('晴')) return Sunny
+  if (weather.includes('多云') || weather.includes('阴')) return Cloudy
+  if (weather.includes('雨')) return Pouring
+  if (weather.includes('雷')) return Lightning
+  return PartlyCloudy
+})
+
+const commentForm = ref({
+  rating: 5,
+  content: ''
+})
+
+const comments = ref<Comment[]>([])
+
+onMounted(async () => {
+  const id = route.params.id as string
+  loading.value = true
+  try {
+    const res = await getViewDetail(id)
+    if (res.data) {
+      scenicData.value = res.data
+      if (res.data.commentList) {
+        comments.value = res.data.commentList
+      }
+    }
+  } catch (error) {
+    console.error(error)
+    ElMessage.error('获取详情失败')
+  } finally {
+    loading.value = false
+  }
+})
+
+const toggleCollection = () => {
+  isCollected.value = !isCollected.value
+  ElMessage.success(isCollected.value ? '收藏成功' : '已取消收藏')
+}
+
+const toggleLike = () => {
+  isLiked.value = !isLiked.value
+  ElMessage.success(isLiked.value ? '点赞成功' : '已取消点赞')
+}
+
+const handleBuyTicket = () => {
+  ElMessage.success('正在跳转购票页面...')
+  // router.push({ name: 'booking', query: { scenicId: scenicData.value.id } })
+}
+
+const submitComment = () => {
+  if (!commentForm.value.content) {
+    ElMessage.warning('请输入评价内容')
+    return
+  }
+  
+  comments.value.unshift({
+    nickName: '当前用户',
+    avatar: '',
+    imageUrl: '',
+    commentTime: Math.floor(Date.now() / 1000),
+    content: commentForm.value.content,
+    likeCount: 0
+  })
+  
+  showCommentDialog.value = false
+  commentForm.value.content = ''
+  commentForm.value.rating = 5
+  ElMessage.success('评价发表成功')
+}
+</script>
+
+<style scoped>
+.common-layout {
+  min-height: 100vh;
+  background-color: #f6f9fc;
+}
+
+.main-content {
+  padding: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.detail-container {
+  width: 100%;
+  background: #f6f9fc;
+}
+
+/* Hero Section */
+.hero-container {
+  height: 400px;
+  position: relative;
+  background-color: #f0f2f5;
+}
+
+.hero-carousel {
+  width: 100%;
+  height: 100%;
+}
+
+.banner-image {
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+}
+
+.hero-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(to bottom, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.3) 50%, rgba(0,0,0,0.8) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.back-nav {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #fff;
+  cursor: pointer;
+  padding: 8px 16px;
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(8px);
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.back-nav:hover {
+  background: rgba(0, 0, 0, 0.6);
+  transform: translateX(-2px);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.hero-content {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 0 20px 40px;
+}
+
+.hero-badges {
+  margin-bottom: 12px;
+  display: flex;
+  gap: 10px;
+}
+
+.badge {
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  backdrop-filter: blur(4px);
+  color: #fff;
+}
+
+.badge-5a {
+  background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.badge-type {
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.hero-title {
+  font-size: 42px;
+  font-weight: 800;
+  margin: 0 0 16px;
+  color: #fff;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.6);
+  letter-spacing: 1px;
+}
+
+.hero-meta {
+  display: flex;
+  gap: 24px;
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.95);
+  text-shadow: 0 1px 4px rgba(0,0,0,0.6);
+}
+
+.meta-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Content Layout */
+.content-wrapper {
+  max-width: 1200px;
+  margin: -60px auto 40px;
+  padding: 0 20px;
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 24px;
+}
+
+.section-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 24px;
+  margin-bottom: 24px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+}
+
+.section-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #111827;
+  margin: 0 0 20px;
+  padding-left: 12px;
+  border-left: 4px solid #3b82f6;
+  line-height: 1;
+}
+
+.section-title.mb-0 {
+  margin-bottom: 0;
+}
+
+.card-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+/* Info List Layout */
+.info-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.info-list-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.item-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: #eff6ff;
+  color: #3b82f6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.item-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+
+.label {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.value {
+  font-size: 16px;
+  color: #111827;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.price-badge {
+  display: flex;
+  align-items: baseline;
+  color: #ef4444;
+}
+
+.currency { font-size: 16px; font-weight: 600; margin-right: 2px; }
+.amount { font-size: 32px; font-weight: 800; line-height: 1; }
+.unit { font-size: 13px; color: #6b7280; margin-left: 4px; }
+.free-text { color: #10b981; font-weight: 700; font-size: 24px; }
+
+/* Action Bar */
+.action-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 20px;
+  border-top: 1px solid #f3f4f6;
+}
+
+.interactive-btns {
+  display: flex;
+  align-items: center;
+}
+
+.action-label {
+  font-size: 12px;
+  color: #6b7280;
+  margin-left: 8px;
+  margin-right: 24px;
+}
+
+.buy-btn {
+  padding: 0 40px;
+  font-weight: 600;
+  font-size: 16px;
+  border-radius: 50px;
+}
+
+/* Intro & Tags */
+.intro-content p {
+  color: #4b5563;
+  line-height: 1.8;
+  margin-bottom: 16px;
+}
+
+.tags-container {
+  display: flex;
+  gap: 8px;
+}
+
+/* Comments */
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.comment-item {
+  display: flex;
+  gap: 16px;
+  padding: 20px 0;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.comment-item:last-child {
+  border-bottom: none;
+}
+
+.comment-body {
+  flex: 1;
+}
+
+.comment-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.username {
+  font-weight: 600;
+  color: #111827;
+}
+
+.date {
+  font-size: 12px;
+  color: #9ca3af;
+  margin-left: auto;
+}
+
+.comment-text {
+  color: #4b5563;
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 8px;
+}
+
+.comment-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.like-action {
+  font-size: 12px;
+  color: #9ca3af;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.like-action:hover {
+  color: #3b82f6;
+}
+
+/* Right Column */
+.map-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.map-placeholder {
+  background: #e5e7eb;
+  height: 180px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #9ca3af;
+  gap: 8px;
+}
+
+.map-icon { font-size: 32px; }
+
+.nav-btn {
+  width: 100%;
+}
+
+.weather-card {
+  background: linear-gradient(135deg, #60a5fa 0%, #2563eb 100%);
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+  border: none;
+  box-shadow: 0 10px 30px -10px rgba(37, 99, 235, 0.4);
+}
+
+.weather-bg-shape {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.shape-1 {
+  top: -30px;
+  right: -30px;
+  width: 140px;
+  height: 140px;
+}
+
+.shape-2 {
+  bottom: -40px;
+  left: -20px;
+  width: 100px;
+  height: 100px;
+  opacity: 0.6;
+}
+
+.card-title.text-white {
+  color: #fff;
+  border-left-color: rgba(255, 255, 255, 0.6);
+  margin-bottom: 20px;
+  font-size: 18px;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.weather-content {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 0 8px;
+}
+
+.weather-main-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.temp-display {
+  display: flex;
+  align-items: flex-start;
+  line-height: 1;
+}
+
+.temp-num {
+  font-size: 56px;
+  font-weight: 700;
+  letter-spacing: -2px;
+  text-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+.degree {
+  font-size: 28px;
+  font-weight: 500;
+  margin-top: 6px;
+  opacity: 0.9;
+}
+
+.weather-icon-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.weather-icon {
+  filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1));
+}
+
+.weather-text {
+  font-size: 15px;
+  font-weight: 500;
+  opacity: 0.95;
+}
+
+.weather-details-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  padding: 16px 24px;
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  margin-bottom: 8px;
+}
+
+.weather-divider {
+  width: 1px;
+  height: 24px;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.weather-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+}
+
+.w-label {
+  font-size: 12px;
+  opacity: 0.8;
+  letter-spacing: 0.5px;
+}
+
+.w-value {
+  font-size: 16px;
+  font-weight: 600;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+
+@media (max-width: 768px) {
+  .content-wrapper {
+    grid-template-columns: 1fr;
+    margin-top: -40px;
+  }
+  
+  .hero-section {
+    height: 300px;
+  }
+  
+  .hero-title {
+    font-size: 28px;
+  }
+}
+</style>

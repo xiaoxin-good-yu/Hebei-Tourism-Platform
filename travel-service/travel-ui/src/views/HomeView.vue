@@ -1,8 +1,87 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import Map from './Map.vue';
 import HeaderBar from '@/components/HeaderBar.vue';
+import DestinationOverlay from '@/components/DestinationOverlay.vue';
+import { ElMessage } from 'element-plus';
+import { getUserCity } from '@/api/user';
+
 const router = useRouter();
+
+const activeTab = ref('destination');
+const searchKeyword = ref('');
+const showDestinationOverlay = ref(false);
+const currentDestination = ref('');
+const currentFromCity = ref('定位中');
+
+const tabs = [
+  { label: '目的地', value: 'destination' },
+  { label: '酒店', value: 'hotel' },
+  { label: '景点', value: 'scenic' },
+  { label: '美食', value: 'food' },
+  { label: '机票', value: 'flight' },
+  { label: '火车票', value: 'train' },
+  { label: '汽车票', value: 'bus' }
+];
+
+const handleTabClick = (value: string) => {
+  activeTab.value = value;
+};
+
+const handleSearch = () => {
+  const keyword = searchKeyword.value.trim();
+  
+  if (!keyword && activeTab.value !== 'destination') {
+     ElMessage.warning('请输入搜索关键词');
+     return;
+  }
+
+  // 根据不同的 Tab 跳转到不同的页面
+  switch (activeTab.value) {
+    case 'destination':
+      if (!keyword) {
+        ElMessage.warning('请输入目的地');
+        return;
+      }
+      currentDestination.value = keyword;
+      showDestinationOverlay.value = true;
+      break;
+    case 'scenic':
+      router.push({ path: '/scenic', query: { keyword } });
+      break;
+    case 'hotel':
+      router.push({ path: '/hotel', query: { keyword } });
+      break;
+    case 'food':
+      router.push({ path: '/food', query: { keyword } });
+      break;
+    case 'flight':
+    case 'train':
+    case 'bus':
+      ElMessage.info('票务预订功能正在开发中，敬请期待！');
+      break;
+    default:
+      router.push({ path: '/scenic', query: { keyword } });
+  }
+};
+
+const fetchCity = async () => {
+  try {
+    const city = await getUserCity()
+    currentFromCity.value = city || '上海'
+  } catch {
+    currentFromCity.value = '上海'
+  }
+}
+
+// 监听弹窗显示，获取当前位置
+import { watch } from 'vue';
+watch(showDestinationOverlay, (newVal) => {
+  if (newVal) {
+    fetchCity();
+  }
+});
 </script>
 
 <template>
@@ -13,22 +92,29 @@ const router = useRouter();
         <div class="search-section">
           <div class="search-box">
             <div class="search-tabs">
-              <span class="active">目的地</span>
-              <span>酒店</span>
-              <span @click="router.push('/scenic')" style="cursor: pointer;">景点</span>
-              <span>机票</span>
-              <span>火车票</span>
-              <span>汽车票</span>
+              <span 
+                v-for="tab in tabs" 
+                :key="tab.value"
+                :class="{ active: activeTab === tab.value }"
+                @click="handleTabClick(tab.value)"
+              >
+                {{ tab.label }}
+              </span>
             </div>
             <div class="search-input">
-              <input type="text" placeholder="请输入目的地、景点、酒店等" />
-              <button>搜索</button>
+              <input 
+                v-model="searchKeyword"
+                type="text" 
+                :placeholder="`请输入${tabs.find(t => t.value === activeTab)?.label || ''}名称`" 
+                @keyup.enter="handleSearch"
+              />
+              <button @click="handleSearch">搜索</button>
             </div>
             <div class="hot-search">
               热门搜索：
-              <a href="#">承德避暑山庄</a>
-              <a href="#">野三坡风景区百里峡景区</a>
-              <a href="#">山海关</a>
+              <a href="javascript:void(0)" @click="searchKeyword = '承德避暑山庄'; activeTab = 'scenic'; handleSearch()">承德避暑山庄</a>
+              <a href="javascript:void(0)" @click="searchKeyword = '野三坡'; activeTab = 'scenic'; handleSearch()">野三坡</a>
+              <a href="javascript:void(0)" @click="searchKeyword = '山海关'; activeTab = 'scenic'; handleSearch()">山海关</a>
             </div>
           </div>
           <div class="banner">
@@ -155,6 +241,12 @@ const router = useRouter();
         </div>
       </el-footer>
     </el-container>
+    
+    <DestinationOverlay 
+      v-model:visible="showDestinationOverlay"
+      :destination="currentDestination"
+      :from-city="currentFromCity"
+    />
   </div>
 </template>
 
@@ -164,89 +256,6 @@ const router = useRouter();
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-}
-
-.header {
-  background-color: #333;
-  color: white;
-  padding: 10px 20px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.header-content {
-  width: 100%;
-  max-width: 1200px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap; /* 允许内容换行 */
-  padding: 0 20px; /* 添加内边距 */
-  box-sizing: border-box; /* 包含padding在内的宽度 */
-}
-
-.mobile-menu-left {
-  display: none; /* 默认隐藏 */
-}
-
-.logo img {
-  height: 40px;
-}
-
-.nav {
-  display: flex;
-  gap: 40px; /* 增加导航项之间的间距 */
-}
-
-.nav a {
-  color: white;
-  text-decoration: none;
-  font-size: 16px;
-  white-space: nowrap; /* 防止导航项文字换行 */
-}
-
-.user-info {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-}
-
-.user-info .el-dropdown {
-  border: none !important;
-  outline: none !important;
-  box-shadow: none !important;
-}
-.user-info .el-dropdown:focus-visible {
-  border: none !important;
-  outline: none !important;
-  box-shadow: none !important;
-}
-.user-info .el-dropdown .el-tooltip__trigger {
-  border: none !important;
-  outline: none !important;
-  box-shadow: none !important;
-}
-.user-info .el-dropdown span {
-  color: white !important;
-}
-.el-dropdown-menu .el-dropdown-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.user-info a {
-  color: white;
-  text-decoration: none;
-  margin-left: 15px;
-  font-size: 14px;
-  white-space: nowrap;
-}
-
-.mobile-menu-dropdown {
-  display: none; /* 默认隐藏 */
 }
 
 .main-content {
@@ -486,7 +495,6 @@ const router = useRouter();
 
 /* 响应式设计 */
 @media (max-width: 1200px) {
-  .header-content,
   .search-section,
   .section,
   .footer-content {
@@ -514,64 +522,6 @@ const router = useRouter();
 }
 
 @media (max-width: 768px) {
-  .header-content {
-    flex-direction: row; /* 调整为行布局 */
-    justify-content: space-between; /* 两端对齐 */
-    flex-wrap: nowrap; /* 不换行 */
-    align-items: center; /* 垂直居中 */
-  }
-
-  .user-info .pc-only {
-    display: none; /* 隐藏PC端导航和特定元素 */
-  }
-
-  .nav {
-    display: flex; /* 在移动端显示导航 */
-    order: 2; /* 导航放到下方 */
-    width: 100%;
-    margin-top: 10px;
-    flex-wrap: nowrap; /* 防止导航项换行 */
-    overflow-x: auto; /* 允许水平滚动 */
-    justify-content: flex-start; /* 左对齐 */
-  }
-
-  .nav a {
-    flex-shrink: 0; /* 防止导航项缩小 */
-    padding: 5px 10px; /* 调整内边距 */
-  }
-
-  .user-info {
-    margin-top: 0; /* 移除顶部边距 */
-    flex-wrap: nowrap; /* 不换行 */
-  }
-
-  .mobile-menu-left {
-    display: flex; /* 显示移动端菜单按钮容器 */
-    align-items: center;
-    order: 3; /* 移动端菜单按钮在右侧 */
-  }
-
-  .mobile-menu-dropdown {
-    display: block; /* 显示移动端菜单按钮 */
-  }
-
-  .mobile-menu-left .el-button {
-    background-color: transparent;
-    border: none;
-    color: white !important;
-
-  }
-
-  .logo {
-    order: 1; /* logo 在左侧 */
-  }
-
-  .nav {
-    order: 2; /* 导航标题在中间 */
-    flex-grow: 1; /* 允许导航占据剩余空间 */
-    justify-content: center; /* 导航内容居中 */
-  }
-
   .search-input {
     flex-direction: column;
   }
@@ -614,13 +564,6 @@ const router = useRouter();
   .theme-item span,
   .cruise-item span {
     font-size: 16px;
-  }
-}
-
-@media (min-width: 769px) {
-  .mobile-menu-left,
-  .mobile-menu-dropdown {
-    display: none; /* PC端隐藏移动端菜单按钮 */
   }
 }
 

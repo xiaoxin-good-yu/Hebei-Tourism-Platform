@@ -111,9 +111,14 @@ onUnmounted(() => {
     <div class="header-content">
       <div class="mobile-menu-left">
         <el-dropdown trigger="click" @command="handleCommand">
-          <el-button :icon="Fold" @click="toggleMobileMenu" />
+          <el-button :icon="Fold" text class="mobile-menu-btn" />
           <template #dropdown>
             <el-dropdown-menu>
+              <el-dropdown-item command="home" @click="router.push('/')">首页</el-dropdown-item>
+              <el-dropdown-item command="scenic" @click="router.push('/scenic')">景点</el-dropdown-item>
+              <el-dropdown-item command="hotel" @click="router.push('/hotel')">酒店</el-dropdown-item>
+              <el-dropdown-item command="food" @click="router.push('/food')">美食</el-dropdown-item>
+              <el-dropdown-item divided />
               <template v-if="isLoggedIn">
                 <el-dropdown-item command="myOrders">我的订单</el-dropdown-item>
                 <el-dropdown-item command="logout">退出登录</el-dropdown-item>
@@ -121,52 +126,69 @@ onUnmounted(() => {
               <template v-else>
                 <el-dropdown-item command="login">登录</el-dropdown-item>
                 <el-dropdown-item command="register">注册</el-dropdown-item>
-                <el-dropdown-item command="myOrders">我的订单</el-dropdown-item>
               </template>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
       </div>
-      <div class="logo">
-        <span style="font-size: 1.0em; color:rgb(207, 239, 139); text-shadow: 2px 2px 4px rgba(62, 234, 114, 0.51);">河北旅游</span>
+      
+      <div class="logo-wrapper" @click="router.push('/')">
+        <span class="logo-text">河北旅游</span>
       </div>
-      <div class="nav">
-        <a href="#" @click="router.push('/')">首页</a>
-        <a href="#" @click="router.push('/scenic')">景点</a>
-        <a href="#" @click="router.push('/hotel')">酒店</a>
-        <a href="#" @click="router.push('/food')">美食</a>
-        <a href="#">更多</a>
-      </div>
-      <div class="user-info">
-        <template v-if="isLoggedIn">
-          <el-dropdown trigger="hover">
-            <div style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-              <el-avatar :src="userInfo.avatar" size="small"></el-avatar>
-              <span>{{ userInfo.nickname }}</span>
-            </div>
+
+      <div class="nav-wrapper">
+        <div class="nav-items">
+          <a href="javascript:void(0)" @click="router.push('/')" :class="{ active: router.currentRoute.value.path === '/' }">首页</a>
+          <a href="javascript:void(0)" @click="router.push('/scenic')" :class="{ active: router.currentRoute.value.path.includes('/scenic') }">景点</a>
+          <a href="javascript:void(0)" @click="router.push('/hotel')" :class="{ active: router.currentRoute.value.path.includes('/hotel') }">酒店</a>
+          <a href="javascript:void(0)" @click="router.push('/food')" :class="{ active: router.currentRoute.value.path.includes('/food') }">美食</a>
+          <el-dropdown trigger="hover" popper-class="more-dropdown">
+            <a href="javascript:void(0)" class="more-link">更多 <el-icon class="el-icon--right"><ArrowDown /></el-icon></a>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item @click="router.push('/personal-info')">
-                  <User size="14" />个人信息
-                </el-dropdown-item>
-                <el-dropdown-item disabled>
-                  <Coin size="14" />积分: {{ points }}
-                </el-dropdown-item>
-                <el-dropdown-item @click="logout">
-                  <SwitchButton size="14" />退出登录
-                </el-dropdown-item>
+                <el-dropdown-item>旅游攻略</el-dropdown-item>
+                <el-dropdown-item>景点地图</el-dropdown-item>
+                <el-dropdown-item>关于我们</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
-          <a href="#" @click="goToMyOrders" class="pc-only">我的订单</a>
-          <a href="#" class="pc-only">手机版</a>
-        </template>
-        <template v-else>
-          <a href="#" @click="goToLogin" class="pc-only">登录</a>
-          <a href="#" @click="goToRegister" class="pc-only">注册</a>
-          <a href="#" @click="goToMyOrders" class="pc-only">我的订单</a>
-          <a href="#" class="pc-only">手机版</a>
-        </template>
+        </div>
+      </div>
+
+      <div class="user-info">
+        <div class="user-actions">
+          <a href="javascript:void(0)" class="action-link"><el-icon><Cellphone /></el-icon> 手机版</a>
+          <div class="vertical-divider"></div>
+          <template v-if="isLoggedIn">
+            <a href="javascript:void(0)" @click="goToMyOrders" class="action-link">我的订单</a>
+            <div class="vertical-divider"></div>
+            <el-dropdown trigger="hover" popper-class="user-dropdown">
+              <div class="user-profile">
+                <el-avatar :src="userInfo.avatar" :size="32" class="user-avatar"></el-avatar>
+                <span class="username">{{ userInfo.nickname }}</span>
+              </div>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item @click="router.push('/personal-info')">
+                    <el-icon><User /></el-icon>个人信息
+                  </el-dropdown-item>
+                  <el-dropdown-item disabled>
+                    <el-icon><Coin /></el-icon>积分: {{ points }}
+                  </el-dropdown-item>
+                  <el-dropdown-item divided @click="logout">
+                    <el-icon><SwitchButton /></el-icon>退出登录
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </template>
+          <template v-else>
+            <a href="javascript:void(0)" class="action-link">我的订单</a>
+            <div class="vertical-divider"></div>
+            <a href="javascript:void(0)" @click="goToLogin" class="auth-link login-link">登录</a>
+            <a href="javascript:void(0)" @click="goToRegister" class="auth-btn register-btn">注册</a>
+          </template>
+        </div>
       </div>
     </div>
   </el-header>
@@ -174,70 +196,220 @@ onUnmounted(() => {
 
 <style scoped>
 .header {
-  background-color: #333;
-  color: white;
-  padding: 10px 20px;
+  background-color: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  color: #333;
+  height: 64px;
+  padding: 0;
   display: flex;
   justify-content: center;
   align-items: center;
+  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
+  position: sticky;
+  top: 0;
+  z-index: 1000;
 }
+
 .header-content {
   width: 100%;
   max-width: 1200px;
+  height: 100%;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  flex-wrap: wrap;
-  padding: 0 20px;
+  padding: 0 24px;
   box-sizing: border-box;
 }
+
+/* Mobile Menu */
 .mobile-menu-left { display: none; }
-.logo img { height: 40px; }
-.nav { display: flex; gap: 40px; }
-.nav a {
-  color: white;
-  text-decoration: none;
-  font-size: 16px;
-  white-space: nowrap;
-}
-.user-info {
+.mobile-menu-btn { font-size: 20px; color: #333; }
+
+/* Logo */
+.logo-wrapper {
+  cursor: pointer;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
   align-items: center;
+  margin-right: 48px;
+  flex-shrink: 0;
 }
-.user-info .el-dropdown,
-.user-info .el-dropdown:focus-visible,
-.user-info .el-dropdown .el-tooltip__trigger {
-  border: none !important;
-  outline: none !important;
-  box-shadow: none !important;
+
+.logo-text {
+  font-family: "STXingkai", "Huawen Xingkai", "Xingkai SC", "KaiTi", "Ma Shan Zheng", cursive, serif;
+  font-size: 32px;
+  background: linear-gradient(135deg, #1890ff 0%, #36cfc9 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  font-weight: bold;
+  letter-spacing: 2px;
+  transition: all 0.3s ease;
+  text-shadow: 0 2px 4px rgba(24, 144, 255, 0.1);
 }
-.user-info .el-dropdown span { color: white !important; }
-.el-dropdown-menu .el-dropdown-item {
+
+.logo-wrapper:hover .logo-text {
+  transform: scale(1.02);
+  filter: brightness(1.1);
+}
+
+/* Navigation */
+.nav-wrapper {
+  flex: 1;
+  display: flex;
+  justify-content: center; /* Center navigation */
+  margin: 0 20px;
+}
+
+.nav-items {
   display: flex;
   align-items: center;
   gap: 8px;
+  background: rgba(243, 244, 246, 0.6);
+  padding: 4px;
+  border-radius: 24px;
 }
-.user-info a,
-.user-info a:link,
-.user-info a:visited,
-.user-info a:hover,
-.user-info a:active {
-  color: white;
+
+.nav-items a:not(.more-link) {
+  color: #606266;
   text-decoration: none;
-  margin-left: 15px;
-  font-size: 14px;
+  font-size: 15px;
+  padding: 6px 20px;
+  border-radius: 20px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  font-weight: 500;
   white-space: nowrap;
 }
-.nav a:link,
-.nav a:visited,
-.nav a:hover,
-.nav a:active {
-  color: white;
-  text-decoration: none;
+
+.nav-items a:not(.more-link):hover {
+  color: #1890ff;
+  background: rgba(255, 255, 255, 0.8);
 }
-@media (min-width: 769px) {
-  .mobile-menu-left { display: none; }
+
+.nav-items a.active {
+  color: #fff;
+  background: #1890ff;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(24, 144, 255, 0.25);
+}
+
+.more-link {
+  color: #606266;
+  text-decoration: none;
+  font-size: 14px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  transition: all 0.3s;
+}
+
+.more-link:hover {
+  color: #1890ff;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+/* User Info */
+.user-info {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.user-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.action-link {
+  color: #606266;
+  text-decoration: none;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transition: color 0.3s;
+}
+
+.action-link:hover {
+  color: #1890ff;
+}
+
+.vertical-divider {
+  width: 1px;
+  height: 14px;
+  background: #e4e7ed;
+}
+
+.user-profile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 20px;
+  transition: background 0.3s;
+}
+
+.user-profile:hover {
+  background: #f5f7fa;
+}
+
+.username {
+  color: #333;
+  font-size: 14px;
+  font-weight: 500;
+  max-width: 100px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Auth Buttons */
+.auth-link {
+  color: #606266;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  transition: color 0.3s;
+  padding: 0 4px;
+}
+
+.auth-link:hover {
+  color: #1890ff;
+}
+
+.login-link {
+  margin-right: 8px;
+}
+
+.register-btn {
+  text-decoration: none;
+  font-size: 14px;
+  padding: 6px 20px;
+  border-radius: 18px;
+  transition: all 0.3s;
+  font-weight: 500;
+  background: #1890ff;
+  color: white;
+  box-shadow: 0 2px 6px rgba(24, 144, 255, 0.2);
+}
+
+.register-btn:hover {
+  background: #40a9ff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(24, 144, 255, 0.3);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .header-content { padding: 0 16px; justify-content: space-between; }
+  .mobile-menu-left { display: block; }
+  .nav-wrapper { display: none; }
+  .logo-wrapper { margin-right: 0; }
+  .logo-text { font-size: 24px; }
+  .pc-only { display: none; }
+  .user-info { gap: 8px; }
+  .username { display: none; }
 }
 </style>

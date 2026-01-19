@@ -48,7 +48,7 @@ const login = async () => {
       if (response.code === 200) {
         ElMessage.success('登录成功');
         console.log('Received token:', response.data); // 打印从后端接收到的token
-        if (response.data) {
+        if (response.data && typeof response.data === 'string') {
           localStorage.setItem('token', response.data); // 存储token
         } else {
           ElMessage.error('登录成功，但未获取到有效的token');

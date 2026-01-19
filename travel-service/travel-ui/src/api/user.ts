@@ -1,32 +1,4 @@
-import axios from 'axios';
-
-const API_BASE_URL = '/api/travel';
-
-const instance = axios.create({
-  baseURL: API_BASE_URL,
-  timeout: 10000,
-});
-
-instance.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('token');
-    // 对于OPTIONS请求，不发送Authorization头部，因为预检请求不需要认证信息
-    if (token && config.method !== 'options' && token !== 'undefined') { // 增加了 token !== 'undefined' 的判断
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => {
-    return Promise.reject(error);
-  }
-);
-
-
-interface ApiResponse {
-  code: number;
-  msg: string;
-  data?: any;
-}
+import instance, { type ApiResponse } from './request';
 
 export const login = async (userMobile: string, password: string): Promise<ApiResponse> => {
   try {

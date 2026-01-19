@@ -14,6 +14,11 @@ const router = createRouter({
       component: () => import('../views/ScenicView.vue')
     },
     {
+      path: '/scenic/:id',
+      name: 'scenic-detail',
+      component: () => import('../views/ScenicDetailView.vue')
+    },
+    {
       path: '/hotel',
       name: 'hotel',
       component: () => import('../views/HotelView.vue')
@@ -49,6 +54,32 @@ const router = createRouter({
       component: () => import('../views/ResetPasswordView.vue')
     }
   ]
+})
+
+// 路由白名单（无需登录即可访问的页面）
+const whiteList = ['home', 'login', 'register', 'scenic', 'scenic-detail', 'hotel', 'food', 'points', 'reset-password']
+
+router.beforeEach((to, from, next) => {
+  const token = localStorage.getItem('token')
+  
+  // 如果已登录
+  if (token) {
+    if (to.name === 'login' || to.name === 'register') {
+      // 已登录状态下访问登录/注册页，重定向到首页
+      next('/')
+    } else {
+      next()
+    }
+  } else {
+    // 未登录
+    if (to.name && whiteList.includes(to.name as string)) {
+      // 在白名单内，直接放行
+      next()
+    } else {
+      // 不在白名单内，重定向到登录页
+      next('/login')
+    }
+  }
 })
 
 export default router

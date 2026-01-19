@@ -1,13 +1,211 @@
+<template>
+  <div class="common-layout">
+    <el-container class="page-container" direction="vertical">
+      <HeaderBar />
+      
+      <el-main class="main-content-wrapper">
+        <div class="hotel-page-container">
+          <!-- 顶部搜索栏 - 悬浮胶囊样式 -->
+          <div class="search-banner">
+            <div class="search-box">
+              <div class="search-field city-field" @click="fetchCity">
+                <div class="label">目的地</div>
+                <div class="value">
+                  <el-icon class="icon"><MapLocation /></el-icon>
+                  <span>{{ searchForm.city }}</span>
+                </div>
+              </div>
+              <div class="divider"></div>
+              
+              <div class="search-field date-field">
+                <div class="label">入住退房日期</div>
+                <div class="value">
+                  <el-icon class="icon"><Calendar /></el-icon>
+                  <span>1月8日 - 1月9日</span>
+                  <span class="tag">1晚</span>
+                </div>
+              </div>
+              <div class="divider"></div>
+
+              <div class="search-field people-field">
+                <div class="label">入住人数</div>
+                <div class="value">
+                  <el-icon class="icon"><User /></el-icon>
+                  <el-input v-model="searchForm.people" class="transparent-input" placeholder="人数" />
+                </div>
+              </div>
+              <div class="divider"></div>
+
+              <div class="search-field keyword-field">
+                <div class="label">关键词</div>
+                <div class="value">
+                  <el-input v-model="searchForm.keyword" class="transparent-input" placeholder="位置 / 品牌 / 酒店" />
+                </div>
+              </div>
+
+              <el-button type="primary" class="search-btn" round>
+                <el-icon class="search-icon"><Search /></el-icon>
+                搜索
+              </el-button>
+            </div>
+          </div>
+
+          <!-- 主体内容区域 -->
+          <div class="content-body">
+            <!-- 左侧筛选栏 -->
+            <aside class="filters-sidebar">
+              <!-- 地图入口 -->
+              <div class="map-card">
+                <div class="map-content">
+                  <el-icon class="map-icon"><MapLocation /></el-icon>
+                  <span>地图找房</span>
+                </div>
+              </div>
+
+              <!-- 价格筛选 -->
+              <div class="filter-group">
+                <div class="group-title">价格范围</div>
+                <div class="price-slider">
+                  <el-slider v-model="priceRange" range :max="3000" :step="100" />
+                  <div class="price-range-text">¥{{ priceRange[0] }} - ¥{{ priceRange[1] }}+</div>
+                </div>
+              </div>
+
+              <!-- 热门筛选 -->
+              <div class="filter-group">
+                <div class="group-title">热门筛选</div>
+                <div class="checkbox-grid">
+                  <el-checkbox-group v-model="selectedFilters">
+                    <el-checkbox label="免费取消" class="custom-checkbox" />
+                    <el-checkbox label="立即确认" class="custom-checkbox" />
+                    <el-checkbox label="含早餐" class="custom-checkbox" />
+                    <el-checkbox label="免费停车" class="custom-checkbox" />
+                    <el-checkbox label="游泳池" class="custom-checkbox" />
+                    <el-checkbox label="健身房" class="custom-checkbox" />
+                  </el-checkbox-group>
+                </div>
+              </div>
+
+              <!-- 住宿类型 -->
+              <div class="filter-group">
+                <div class="group-title">住宿类型</div>
+                <div class="checkbox-grid">
+                  <el-checkbox-group v-model="selectedFilters">
+                    <el-checkbox label="豪华酒店" class="custom-checkbox" />
+                    <el-checkbox label="经济型" class="custom-checkbox" />
+                    <el-checkbox label="民宿公寓" class="custom-checkbox" />
+                    <el-checkbox label="度假村" class="custom-checkbox" />
+                  </el-checkbox-group>
+                </div>
+              </div>
+              
+               <!-- 品牌 -->
+               <div class="filter-group">
+                <div class="group-title">品牌连锁</div>
+                <div class="checkbox-grid">
+                  <el-checkbox-group v-model="selectedFilters">
+                    <el-checkbox label="喜来登" class="custom-checkbox" />
+                    <el-checkbox label="希尔顿" class="custom-checkbox" />
+                    <el-checkbox label="万豪" class="custom-checkbox" />
+                    <el-checkbox label="全季" class="custom-checkbox" />
+                    <el-checkbox label="亚朵" class="custom-checkbox" />
+                  </el-checkbox-group>
+                </div>
+              </div>
+            </aside>
+
+            <!-- 右侧酒店列表 -->
+            <main class="hotel-list-section">
+              <!-- 顶部工具条 -->
+              <div class="list-toolbar">
+                <div class="result-count">
+                  共找到 <span>{{ hotels.length }}</span> 家好评酒店
+                </div>
+                <div class="sort-tabs">
+                  <span class="sort-item active">推荐排序</span>
+                  <span class="sort-item">评分最高</span>
+                  <span class="sort-item">价格最低</span>
+                  <span class="sort-item">距离最近</span>
+                </div>
+              </div>
+
+              <!-- 酒店列表 -->
+              <div class="hotel-list">
+                <div class="hotel-card" v-for="hotel in hotels" :key="hotel.id">
+                  <div class="card-left">
+                    <img :src="hotel.image" :alt="hotel.name" class="hotel-img" />
+                    <div class="favorite-btn">
+                      <el-icon><Star /></el-icon>
+                    </div>
+                  </div>
+                  
+                  <div class="card-middle">
+                    <div class="hotel-header">
+                      <h3 class="hotel-name">{{ hotel.name }}</h3>
+                      <div class="hotel-badges">
+                        <span class="badge diamond" v-if="hotel.level.includes('豪华')">
+                          <el-icon><Trophy /></el-icon> {{ hotel.level }}
+                        </span>
+                        <span class="badge" v-else>{{ hotel.level }}</span>
+                      </div>
+                    </div>
+
+                    <div class="hotel-rating-row">
+                      <div class="score-badge">{{ hotel.rating }}</div>
+                      <div class="rating-info">
+                        <span class="rating-text">超棒</span>
+                        <span class="review-count">{{ hotel.reviews }}条点评</span>
+                      </div>
+                    </div>
+
+                    <div class="hotel-location">
+                      <el-icon><MapLocation /></el-icon>
+                      {{ hotel.location }}
+                      <span class="map-link">查看地图</span>
+                    </div>
+
+                    <div class="hotel-tags">
+                      <span class="tag" v-for="tag in hotel.tags" :key="tag">{{ tag }}</span>
+                    </div>
+                  </div>
+
+                  <div class="card-right">
+                    <div class="price-section">
+                      <div class="original-price" v-if="hotel.originalPrice > hotel.price">¥{{ hotel.originalPrice }}</div>
+                      <div class="current-price">
+                        <span class="symbol">¥</span>
+                        <span class="num">{{ hotel.price }}</span>
+                        <span class="unit">起</span>
+                      </div>
+                      <div class="tax-info">已含税费</div>
+                    </div>
+                    <div class="action-section">
+                      <el-button type="primary" class="book-btn" round>查看详情</el-button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </main>
+          </div>
+        </div>
+      </el-main>
+    </el-container>
+  </div>
+</template>
+
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
-import { Search, MapLocation, User, Calendar } from '@element-plus/icons-vue'
+import { Search, MapLocation, User, Calendar, Star, Trophy } from '@element-plus/icons-vue'
 import { getUserCity } from '@/api/user'
+
+const route = useRoute()
 
 const searchForm = ref({
   city: '定位中',
   dates: '',
-  people: '1间, 1成人, 0儿童',
+  people: '2成人',
   keyword: ''
 })
 
@@ -22,11 +220,13 @@ const fetchCity = async () => {
 
 onMounted(() => {
   fetchCity()
+  if (route.query.keyword) {
+    searchForm.value.keyword = route.query.keyword as string
+  }
 })
 
-const priceRange = ref([0, 2200])
+const priceRange = ref([0, 3000])
 const selectedFilters = ref<string[]>([])
-const sortOption = ref('welcome')
 
 // Mock Data
 const hotels = ref([
@@ -34,11 +234,11 @@ const hotels = ref([
     id: 1,
     name: '上海浦东喜来登由由大酒店',
     image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80',
-    rating: 4.6,
+    rating: 4.8,
     reviews: 2883,
     level: '豪华型',
-    location: '近陆家嘴滨江中心 · 新国际博览中心',
-    tags: ['环境优雅舒服', '服务热情款待'],
+    location: '浦东新区 · 距离市中心 4.5km',
+    tags: ['环境优雅', '服务周到', 'SPA', '泳池'],
     roomType: '高级大床房',
     capacity: '2人',
     price: 850,
@@ -48,11 +248,11 @@ const hotels = ref([
     id: 2,
     name: '上海静安瑞吉酒店',
     image: 'https://images.unsplash.com/photo-1582719508461-905c673771fd?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80',
-    rating: 4.7,
+    rating: 4.9,
     reviews: 6614,
     level: '豪华型',
-    location: '近静安寺 · 静安寺/南京西路',
-    tags: ['传承经典管家服务', '缔造海派摩登居停'],
+    location: '静安区 · 距离市中心 1.2km',
+    tags: ['管家服务', '海派摩登', '行政酒廊'],
     roomType: '豪华双床房',
     capacity: '2人',
     price: 1200,
@@ -62,11 +262,11 @@ const hotels = ref([
     id: 3,
     name: '上海外滩W酒店',
     image: 'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80',
-    rating: 4.8,
+    rating: 4.7,
     reviews: 3200,
     level: '豪华型',
-    location: '北外滩 · 黄浦江景',
-    tags: ['时尚设计', '网红打卡'],
+    location: '虹口区 · 距离外滩 0.5km',
+    tags: ['时尚设计', '网红打卡', '江景房'],
     roomType: '奇妙客房',
     capacity: '2人',
     price: 2100,
@@ -79,8 +279,8 @@ const hotels = ref([
     rating: 4.9,
     reviews: 1500,
     level: '历史经典',
-    location: '外滩 · 南京路步行街',
-    tags: ['历史悠久', '奢华体验'],
+    location: '黄浦区 · 外滩核心区',
+    tags: ['历史悠久', '奢华体验', '爵士乐'],
     roomType: '费尔蒙大床房',
     capacity: '2人',
     price: 2800,
@@ -90,11 +290,11 @@ const hotels = ref([
     id: 5,
     name: '上海迪士尼乐园酒店',
     image: 'https://images.unsplash.com/photo-1560624052-449f5ddf0c31?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80',
-    rating: 4.7,
+    rating: 4.8,
     reviews: 5000,
     level: '主题乐园',
-    location: '迪士尼度假区',
-    tags: ['亲子首选', '童话世界'],
+    location: '浦东新区 · 迪士尼度假区',
+    tags: ['亲子首选', '童话世界', '接驳车'],
     roomType: '豪华花园景观房',
     capacity: '2大1小',
     price: 3500,
@@ -103,563 +303,616 @@ const hotels = ref([
 ])
 </script>
 
-<template>
-  <div class="common-layout">
-    <HeaderBar />
-    
-    <div class="hotel-page-container">
-      <!-- 顶部搜索栏 -->
-      <div class="search-section-wrapper">
-        <div class="search-section">
-          <div class="search-input-group city-group">
-            <el-icon class="search-icon"><MapLocation /></el-icon>
-            <el-input v-model="searchForm.city" placeholder="城市" class="no-border-input" />
-            <span class="separator"></span>
-          </div>
-          
-          <div class="search-input-group date-group">
-            <el-icon class="search-icon"><Calendar /></el-icon>
-            <div class="date-display">
-              <span class="date-text">1月8日(周四)</span>
-              <span class="divider">-</span>
-              <span class="date-text">1月9日(周五)</span>
-              <span class="nights-tag">1晚</span>
-            </div>
-            <span class="separator"></span>
-          </div>
-
-          <div class="search-input-group people-group">
-            <el-icon class="search-icon"><User /></el-icon>
-            <el-input v-model="searchForm.people" placeholder="人数" class="no-border-input" />
-            <span class="separator"></span>
-          </div>
-
-          <div class="search-input-group keyword-group">
-            <el-input v-model="searchForm.keyword" placeholder="位置/品牌/酒店 (选填)" class="no-border-input" />
-          </div>
-
-          <el-button type="primary" class="search-btn" :icon="Search">搜索</el-button>
-        </div>
-      </div>
-
-      <!-- 主体内容区域 -->
-      <div class="main-content">
-        <!-- 左侧筛选栏 -->
-        <aside class="filters-sidebar custom-scrollbar">
-          <!-- 地图入口 -->
-          <div class="map-entry">
-            <div class="map-preview">
-              <el-icon><MapLocation /></el-icon>
-              <span>在地图上展示</span>
-            </div>
-          </div>
-
-          <!-- 价格筛选 -->
-          <div class="filter-section">
-            <div class="section-header">
-              <span class="title">价格(¥0 - ¥2,200+)</span>
-            </div>
-            <div class="price-slider">
-              <el-slider v-model="priceRange" range :max="2200" :step="100" />
-            </div>
-            <div class="price-tags">
-              <el-tag effect="plain" class="price-tag">¥0 - ¥200</el-tag>
-              <el-tag effect="plain" class="price-tag">¥200 - ¥350</el-tag>
-              <el-tag effect="plain" class="price-tag">¥350 - ¥450</el-tag>
-              <el-tag effect="plain" class="price-tag">¥450 - ¥550</el-tag>
-              <el-tag effect="plain" class="price-tag">¥550 - ¥950</el-tag>
-              <el-tag effect="plain" class="price-tag">¥950 - ¥1,600</el-tag>
-              <el-tag effect="plain" class="price-tag">¥1,600 - ¥2,200</el-tag>
-              <el-tag effect="plain" class="price-tag">> ¥2,200</el-tag>
-            </div>
-          </div>
-
-          <!-- 热门筛选 -->
-          <div class="filter-section">
-            <div class="section-header"><span class="title">热门筛选</span></div>
-            <el-checkbox-group v-model="selectedFilters" class="filter-checkbox-group">
-              <el-checkbox label="上榜酒店" />
-              <el-checkbox label="全季" />
-              <el-checkbox label="酒店" />
-              <el-checkbox label="免费停车" />
-              <el-checkbox label="健身房" />
-              <el-checkbox label="游泳池" />
-              <el-checkbox label="商务中心" />
-              <el-checkbox label="会议室" />
-              <el-checkbox label="洗衣服务" />
-              <el-checkbox label="接送机" />
-            </el-checkbox-group>
-            <div class="more-link">更多</div>
-          </div>
-
-          <!-- 星级/钻级 -->
-          <div class="filter-section">
-            <div class="section-header"><span class="title">星级/钻级</span></div>
-            <el-checkbox-group v-model="selectedFilters" class="filter-checkbox-group">
-              <el-checkbox label="二星级及以下/经济" />
-              <el-checkbox label="三星级/舒适" />
-              <el-checkbox label="四星级/高档" />
-              <el-checkbox label="五星级/豪华" />
-            </el-checkbox-group>
-          </div>
-
-          <!-- 住宿类型 -->
-          <div class="filter-section">
-            <div class="section-header"><span class="title">住宿类型</span></div>
-            <el-checkbox-group v-model="selectedFilters" class="filter-checkbox-group">
-              <el-checkbox label="酒店" />
-              <el-checkbox label="民宿" />
-              <el-checkbox label="公寓" />
-              <el-checkbox label="客栈" />
-            </el-checkbox-group>
-          </div>
-          
-           <!-- 品牌 -->
-           <div class="filter-section">
-            <div class="section-header"><span class="title">品牌</span></div>
-            <el-checkbox-group v-model="selectedFilters" class="filter-checkbox-group">
-              <el-checkbox label="喜来登" />
-              <el-checkbox label="希尔顿" />
-              <el-checkbox label="万豪" />
-              <el-checkbox label="全季" />
-              <el-checkbox label="汉庭" />
-              <el-checkbox label="如家" />
-            </el-checkbox-group>
-          </div>
-        </aside>
-
-        <!-- 右侧酒店列表 -->
-        <main class="hotel-list-container">
-          <!-- 顶部提示 -->
-          <div class="list-header">
-            <h3>找到 {{ hotels.length }} 家酒店</h3>
-            <div class="sort-wrapper">
-              <el-dropdown>
-                <span class="el-dropdown-link">
-                  欢迎度排序<el-icon class="el-icon--right"><arrow-down /></el-icon>
-                </span>
-                <template #dropdown>
-                  <el-dropdown-menu>
-                    <el-dropdown-item>欢迎度排序</el-dropdown-item>
-                    <el-dropdown-item>好评优先</el-dropdown-item>
-                    <el-dropdown-item>低价优先</el-dropdown-item>
-                    <el-dropdown-item>高价优先</el-dropdown-item>
-                  </el-dropdown-menu>
-                </template>
-              </el-dropdown>
-            </div>
-          </div>
-
-          <!-- 登录提示条 -->
-          <div class="login-banner">
-            <div class="banner-left">
-              <img src="@/assets/logo.svg" alt="VIP" class="vip-icon" v-if="false"/> 
-              <!-- 使用简单的图标替代 -->
-              <el-icon color="#ff9900" size="20"><User /></el-icon>
-              <span class="banner-text">登录解锁低价 享最高85折 · 4项免费权益</span>
-            </div>
-            <el-button type="primary" size="small" round>立即登录</el-button>
-          </div>
-
-          <!-- 酒店卡片 -->
-          <div class="hotel-card" v-for="hotel in hotels" :key="hotel.id">
-            <div class="card-image">
-              <img :src="hotel.image" :alt="hotel.name" />
-            </div>
-            <div class="card-info">
-              <div class="info-header">
-                <h3 class="hotel-name">{{ hotel.name }}</h3>
-                <div class="rating-box">
-                  <span class="rating-score">{{ hotel.rating }}</span>
-                  <span class="rating-text">很好</span>
-                  <span class="review-count">{{ hotel.reviews }}条点评</span>
-                  <span class="hotel-tags">"{{ hotel.tags[0] }}"</span>
-                </div>
-                <div class="location-row">
-                  <el-icon><MapLocation /></el-icon>
-                  <span>{{ hotel.location }}</span>
-                  <a href="#" class="map-link">查看地图</a>
-                </div>
-              </div>
-              
-              <div class="room-preview">
-                <div class="room-name">{{ hotel.roomType }} <el-icon><User /></el-icon></div>
-                <div class="booking-info">19分钟前有人预订</div>
-              </div>
-
-              <div class="card-footer">
-                <div class="price-box">
-                  <div class="price-row">
-                    <span class="currency">¥</span>
-                    <span class="price">{{ hotel.price }}</span>
-                    <span class="price-suffix">起</span>
-                  </div>
-                  <div class="login-price-tip">登录以查看会员价</div>
-                </div>
-                <div class="action-box">
-                   <el-button type="primary" class="view-btn">查看详情</el-button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </main>
-      </div>
-    </div>
-  </div>
-</template>
-
 <style scoped>
 .common-layout {
-  display: flex;
-  flex-direction: column;
   min-height: 100vh;
-  background-color: #f4f6f9;
+  background-color: #f6f9fc;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.main-content-wrapper {
+  padding: 0;
+  overflow: visible;
 }
 
 .hotel-page-container {
   display: flex;
   flex-direction: column;
   align-items: center;
+  padding-bottom: 60px;
 }
 
-/* 顶部搜索栏样式 */
-.search-section-wrapper {
+/* 顶部搜索栏 - 悬浮胶囊 */
+.search-banner {
   width: 100%;
-  background-color: #fff;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
-  padding: 15px 0;
+  background: #fff;
+  padding: 24px 0;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.03);
   display: flex;
   justify-content: center;
+  position: sticky;
+  top: 0;
+  z-index: 100;
 }
 
-.search-section {
-  width: 1200px;
+.search-box {
+  background: #fff;
+  border: 1px solid #e4e7ed;
+  border-radius: 50px;
   display: flex;
   align-items: center;
-  border: 1px solid #287dfa;
-  border-radius: 4px;
-  padding: 5px;
-  background-color: #fff;
+  padding: 8px;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.06);
+  transition: all 0.3s ease;
 }
 
-.search-input-group {
+.search-box:hover {
+  box-shadow: 0 12px 40px rgba(0,0,0,0.1);
+  transform: translateY(-2px);
+}
+
+.search-field {
+  padding: 4px 24px;
   display: flex;
-  align-items: center;
-  padding: 0 10px;
-  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s;
+  border-radius: 32px;
 }
 
-.city-group { width: 150px; }
-.date-group { width: 280px; cursor: pointer; }
-.people-group { width: 200px; }
-.keyword-group { flex: 1; }
-
-.no-border-input :deep(.el-input__wrapper) {
-  box-shadow: none !important;
-}
-.search-icon {
-  font-size: 18px;
-  color: #666;
-  margin-right: 5px;
-}
-.separator {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  height: 20px;
-  width: 1px;
-  background-color: #ddd;
+.search-field:hover {
+  background: #f5f7fa;
 }
 
-.date-display {
+.label {
+  font-size: 12px;
+  color: #909399;
+  font-weight: 500;
+  margin-bottom: 2px;
+}
+
+.value {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
-  color: #333;
+  font-size: 15px;
+  font-weight: 600;
+  color: #303133;
 }
-.nights-tag {
-  background-color: #eef4fe;
-  color: #287dfa;
-  padding: 1px 6px;
-  border-radius: 10px;
+
+.icon {
+  font-size: 16px;
+  color: #409eff;
+}
+
+.tag {
+  background: #ecf5ff;
+  color: #409eff;
   font-size: 12px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  margin-left: 4px;
+}
+
+.divider {
+  width: 1px;
+  height: 32px;
+  background: #ebeef5;
+}
+
+.transparent-input {
+  width: 140px;
+}
+
+.transparent-input :deep(.el-input__wrapper) {
+  box-shadow: none !important;
+  background: transparent;
+  padding: 0;
+}
+
+.transparent-input :deep(.el-input__inner) {
+  font-weight: 600;
+  color: #303133;
 }
 
 .search-btn {
-  height: 48px;
-  width: 100px;
-  border-radius: 0 4px 4px 0;
+  height: 52px;
+  border-radius: 40px;
+  padding: 0 32px;
   font-size: 16px;
-  margin-right: -5px; /* 紧贴右侧 */
-  margin-top: -5px;
-  margin-bottom: -5px;
+  font-weight: 600;
+  margin-left: 12px;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  border: none;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
 }
 
-/* 主体布局 */
-.main-content {
+.search-btn:hover {
+  transform: scale(1.02);
+}
+
+/* 主体内容 */
+.content-body {
   width: 1200px;
-  margin-top: 20px;
+  margin-top: 32px;
   display: flex;
-  gap: 20px;
-  align-items: flex-start;
+  gap: 32px;
+  padding: 0 20px;
 }
 
-/* 左侧筛选栏 */
+/* 侧边栏 */
 .filters-sidebar {
   width: 280px;
-  background-color: #fff;
-  border-radius: 4px;
-  padding: 16px;
-  /* 滚动效果关键样式 */
-  position: sticky;
-  top: 20px;
-  max-height: calc(100vh - 40px);
-  overflow-y: auto;
+  flex-shrink: 0;
 }
 
-/* 自定义滚动条 */
-.custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #ccc;
-  border-radius: 3px;
-}
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.map-entry {
-  height: 100px;
-  background-image: url('https://a.map.qq.com/google_cn/static/img/default.png'); /* 简易地图背景 */
+.map-card {
+  height: 120px;
+  background-image: url('@/assets/images/login.jpg'); /* 可以换成地图背景图 */
   background-size: cover;
-  border-radius: 4px;
+  background-position: center;
+  border-radius: 16px;
+  margin-bottom: 24px;
   display: flex;
+  align-items: center;
   justify-content: center;
-  align-items: center;
-  margin-bottom: 20px;
   cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  transition: all 0.3s;
+  position: relative;
+  overflow: hidden;
 }
-.map-preview {
-  background-color: #287dfa;
-  color: white;
-  padding: 8px 16px;
-  border-radius: 4px;
+
+.map-card::before {
+  content: '';
+  position: absolute;
+  top:0; left:0; right:0; bottom:0;
+  background: rgba(0,0,0,0.2);
+}
+
+.map-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+}
+
+.map-content {
+  position: relative;
+  background: #fff;
+  padding: 8px 20px;
+  border-radius: 20px;
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+  font-weight: 600;
+  color: #303133;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+}
+
+.filter-group {
+  margin-bottom: 32px;
+}
+
+.group-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #1a1a1a;
+  margin-bottom: 16px;
+}
+
+.price-range-text {
+  text-align: right;
   font-size: 14px;
+  color: #606266;
+  margin-top: 8px;
+  font-weight: 500;
 }
 
-.filter-section {
-  margin-bottom: 25px;
-  border-bottom: 1px solid #eee;
-  padding-bottom: 15px;
-}
-.filter-section:last-child {
-  border-bottom: none;
-}
-
-.section-header {
-  margin-bottom: 10px;
-  display: flex;
-  justify-content: space-between;
-}
-.section-header .title {
-  font-weight: bold;
-  font-size: 14px;
-  color: #333;
-}
-
-.price-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
-}
-.price-tag {
-  cursor: pointer;
-  background-color: #f5f7fa;
-  border: none;
-  color: #333;
-}
-.price-tag:hover {
-  background-color: #eef4fe;
-  color: #287dfa;
-}
-
-.filter-checkbox-group {
+.checkbox-grid {
   display: flex;
   flex-direction: column;
 }
-.more-link {
-  color: #287dfa;
-  font-size: 12px;
-  cursor: pointer;
-  margin-top: 5px;
+
+.checkbox-grid :deep(.el-checkbox-group) {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px 8px;
 }
 
-/* 右侧列表 */
-.hotel-list-container {
+.custom-checkbox {
+  margin-right: 0;
+  height: auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  justify-content: flex-start;
+}
+
+/* 列表区域 */
+.hotel-list-section {
   flex: 1;
 }
 
-.list-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 15px;
-}
-.list-header h3 {
-  font-size: 18px;
-  color: #333;
-}
-
-.login-banner {
-  background: linear-gradient(90deg, #0086f6 0%, #28a0f5 100%);
-  border-radius: 4px;
-  padding: 10px 20px;
+.list-toolbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 20px;
-  color: white;
+  background: #fff;
+  padding: 16px 24px;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.02);
 }
-.banner-left {
+
+.result-count {
+  font-size: 14px;
+  color: #606266;
+}
+
+.result-count span {
+  font-weight: 700;
+  color: #303133;
+  font-size: 16px;
+}
+
+.sort-tabs {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  gap: 24px;
+}
+
+.sort-item {
+  font-size: 14px;
+  color: #606266;
+  cursor: pointer;
+  position: relative;
+  padding-bottom: 4px;
+  transition: all 0.2s;
+}
+
+.sort-item:hover {
+  color: #409eff;
+}
+
+.sort-item.active {
+  color: #409eff;
+  font-weight: 600;
+}
+
+.sort-item.active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #409eff;
+  border-radius: 2px;
 }
 
 /* 酒店卡片 */
-.hotel-card {
-  background-color: #fff;
-  border-radius: 4px;
-  padding: 16px;
+.hotel-list {
   display: flex;
+  flex-direction: column;
   gap: 20px;
-  margin-bottom: 20px;
-  transition: box-shadow 0.3s;
-}
-.hotel-card:hover {
-  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
 }
 
-.card-image {
-  width: 240px;
-  height: 180px;
-  border-radius: 4px;
-  overflow: hidden;
-  flex-shrink: 0;
+.hotel-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  gap: 24px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+  transition: all 0.3s ease;
+  border: 1px solid transparent;
 }
-.card-image img {
+
+.hotel-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 32px rgba(0,0,0,0.08);
+  border-color: #e4e7ed;
+}
+
+.card-left {
+  position: relative;
+  width: 260px;
+  height: 190px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.hotel-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 0.5s;
 }
 
-.card-info {
+.hotel-card:hover .hotel-img {
+  transform: scale(1.05);
+}
+
+.favorite-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  background: rgba(255,255,255,0.9);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #909399;
+  transition: all 0.2s;
+}
+
+.favorite-btn:hover {
+  color: #ff9900;
+  transform: scale(1.1);
+}
+
+.card-middle {
   flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+}
+
+.hotel-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
 }
 
 .hotel-name {
-  font-size: 18px;
-  font-weight: bold;
-  color: #333;
-  margin-bottom: 8px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #1f2f3d;
+  margin: 0;
 }
 
-.rating-box {
+.hotel-badges {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-.rating-score {
-  background-color: #287dfa;
-  color: white;
-  padding: 0 4px;
-  border-radius: 2px;
-  font-weight: bold;
-}
-.rating-text {
-  color: #287dfa;
-  font-weight: bold;
-}
-.review-count {
-  color: #999;
-  font-size: 13px;
-}
-.hotel-tags {
-  color: #287dfa;
-  font-size: 13px;
+  gap: 6px;
 }
 
-.location-row {
+.badge {
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #f4f4f5;
+  color: #909399;
+}
+
+.badge.diamond {
+  background: linear-gradient(135deg, #303133 0%, #606266 100%);
+  color: #ffd700;
   display: flex;
   align-items: center;
-  gap: 5px;
-  color: #666;
-  font-size: 13px;
-  margin-bottom: 15px;
-}
-.map-link {
-  color: #287dfa;
-  text-decoration: none;
+  gap: 2px;
 }
 
-.room-preview {
+.hotel-rating-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.score-badge {
+  background: #409eff;
+  color: #fff;
+  font-weight: 800;
+  font-size: 16px;
+  padding: 4px 8px;
+  border-radius: 8px 8px 8px 2px;
+}
+
+.rating-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.rating-text {
+  font-weight: 600;
+  color: #409eff;
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+.review-count {
+  font-size: 12px;
+  color: #909399;
+}
+
+.hotel-location {
+  font-size: 14px;
+  color: #606266;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+.map-link {
+  color: #409eff;
+  margin-left: 8px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.hotel-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: auto;
 }
-.room-name {
-  font-weight: bold;
-  font-size: 14px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.booking-info {
-  color: #999;
+
+.tag {
   font-size: 12px;
-  margin-top: 5px;
+  color: #606266;
+  border: 1px solid #dcdfe6;
+  padding: 2px 8px;
+  border-radius: 4px;
 }
 
-.card-footer {
+.card-right {
+  width: 160px;
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+  justify-content: flex-end;
   align-items: flex-end;
-  margin-top: 15px;
-  border-top: 1px dashed #eee;
-  padding-top: 15px;
+  border-left: 1px dashed #ebeef5;
+  padding-left: 20px;
 }
 
-.price-box {
+.price-section {
   text-align: right;
-  margin-left: auto;
-  margin-right: 20px;
+  margin-bottom: 12px;
 }
-.price-row {
-  color: #ff5500;
+
+.original-price {
+  text-decoration: line-through;
+  color: #c0c4cc;
+  font-size: 13px;
+}
+
+.current-price {
+  color: #f56c6c;
   display: flex;
   align-items: baseline;
   justify-content: flex-end;
 }
-.currency { font-size: 14px; }
-.price { font-size: 24px; font-weight: bold; }
-.price-suffix { font-size: 12px; color: #999; margin-left: 2px; }
-.login-price-tip {
-  color: #287dfa;
+
+.symbol {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.num {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  margin: 0 2px;
+}
+
+.unit {
   font-size: 12px;
+  color: #909399;
+}
+
+.tax-info {
+  font-size: 12px;
+  color: #909399;
   margin-top: 4px;
 }
 
-.view-btn {
+.book-btn {
+  width: 100%;
+  font-weight: 600;
+  background: #409eff;
+  border: none;
   height: 40px;
-  font-size: 14px;
+  transition: all 0.2s;
+}
+
+.book-btn:hover {
+  background: #66b1ff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.4);
+}
+
+@media (max-width: 1200px) {
+  .content-body {
+    width: 100%;
+    padding: 0 16px;
+  }
+}
+
+@media (max-width: 992px) {
+  .search-box {
+    flex-wrap: wrap;
+    border-radius: 24px;
+    padding: 16px;
+    justify-content: center;
+    gap: 8px;
+  }
+  
+  .search-field {
+    padding: 8px 16px;
+    width: calc(50% - 12px);
+  }
+  
+  .divider { display: none; }
+  
+  .search-btn {
+    width: 100%;
+    margin-left: 0;
+    margin-top: 12px;
+  }
+
+  .content-body {
+    flex-direction: column;
+  }
+
+  .filters-sidebar {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+  }
+
+  .map-card {
+    width: 100%;
+  }
+
+  .filter-group {
+    flex: 1;
+    min-width: 200px;
+    margin-bottom: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  .search-field {
+    width: 100%;
+  }
+
+  .hotel-card {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .card-left {
+    width: 100%;
+    height: 220px;
+  }
+
+  .card-right {
+    width: 100%;
+    border-left: none;
+    border-top: 1px dashed #ebeef5;
+    padding-left: 0;
+    padding-top: 16px;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .price-section {
+    margin-bottom: 0;
+    text-align: left;
+  }
+
+  .current-price {
+    justify-content: flex-start;
+  }
+
+  .action-section {
+    width: 120px;
+  }
 }
 </style>

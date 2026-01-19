@@ -1,9 +1,9 @@
-package com.pojo.vo;
+package com.pojo.vo.poi;
 
 import lombok.Data;
 
 @Data
-public class WebIpVO {
+public class WebIpPlusResponse {
 
     private Integer status;
 
@@ -11,11 +11,19 @@ public class WebIpVO {
 
     private Integer infocode;
 
+    private String county;
+
     private String province;
 
     private String city;
 
+    private String district;
+
     private Integer adcode;
 
-    private String rectangle;
+    private String location;
+
+    private String ips;
+
+    private Integer ip;
 }

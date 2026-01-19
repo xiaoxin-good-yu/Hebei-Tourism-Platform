@@ -1,7 +1,7 @@
 package com.travel.service.impl;
 
 import com.common.utils.JsonUtils;
-import com.pojo.vo.WebIpVO;
+import com.pojo.vo.poi.WebIpResponse;
 import com.travel.service.CommonService;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -34,10 +34,10 @@ public class CommonServiceImpl implements CommonService {
                 }
 
                 String result = response.body().string();
-                WebIpVO webIpVO = JsonUtils.fromJson(result, WebIpVO.class);
+                WebIpResponse webIpResponse = JsonUtils.fromJson(result, WebIpResponse.class);
 
-                if (webIpVO != null && webIpVO.getStatus() == 1) {
-                    return webIpVO.getCity();
+                if (webIpResponse != null && webIpResponse.getStatus() == 1) {
+                    return webIpResponse.getCity();
                 }
             }
         } catch (IOException e) {
