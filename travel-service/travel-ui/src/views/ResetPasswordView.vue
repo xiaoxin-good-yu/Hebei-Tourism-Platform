@@ -1,53 +1,14 @@
-<template>
-  <div class="reset-password-container">
-    <div class="reset-password-box">
-      <div class="reset-password-header">
-        <h2>重置密码</h2>
-      </div>
-      <div class="reset-password-form">
-        <div class="form-group">
-          <span class="country-code">+86</span>
-          <input type="text" placeholder="请输入手机号" v-model="resetPasswordForm.phoneNumber" @blur="validatePhoneNumber" />
-        </div>
-        <div v-if="errors.phoneNumber" class="error-message">{{ errors.phoneNumber }}</div>
-        <div class="form-group">
-          <input type="password" placeholder="请设置新密码" v-model="resetPasswordForm.newPassword" @blur="validateNewPassword" />
-        </div>
-        <div v-if="errors.newPassword" class="error-message">{{ errors.newPassword }}</div>
-        <div class="form-group">
-          <input type="password" placeholder="请确认新密码" v-model="resetPasswordForm.confirmNewPassword" @blur="validateConfirmNewPassword" />
-        </div>
-        <div v-if="errors.confirmNewPassword" class="error-message">{{ errors.confirmNewPassword }}</div>
-        <div class="form-group captcha-group">
-          <input type="text" placeholder="请输入验证码" v-model="resetPasswordForm.captcha" @blur="validateCaptcha" />
-          <div class="captcha" @click="refreshCaptcha">{{ captchaText }}</div>
-        </div>
-        <div v-if="errors.captcha" class="error-message">{{ errors.captcha }}</div>
-        <button class="reset-password-button" @click="resetPassword">确认重置</button>
-        <div class="login-link">
-          想起密码了？<router-link to="/login">立即登录</router-link>
-        </div>
-      </div>
-    </div>
-  </div>
-</template>
-
 <script setup>
-import { ref, reactive, onMounted } from 'vue';
+import { reactive, ref, onMounted } from 'vue';
 import { ElMessage } from 'element-plus';
 import { resetPassword as userResetPassword } from '@/api/user.ts';
 import { useRouter } from 'vue-router';
+import { Lock, Iphone, Key } from '@element-plus/icons-vue';
 
 const router = useRouter();
+const resetPasswordFormRef = ref();
 
 const resetPasswordForm = reactive({
-  phoneNumber: '',
-  newPassword: '',
-  confirmNewPassword: '',
-  captcha: '',
-});
-
-const errors = reactive({
   phoneNumber: '',
   newPassword: '',
   confirmNewPassword: '',
@@ -69,73 +30,84 @@ const refreshCaptcha = () => {
   generateCaptcha();
 };
 
-const validatePhoneNumber = () => {
-  const phoneRegex = /^(?:\+86)?\d{11}$/;
-  if (!resetPasswordForm.phoneNumber) {
-    errors.phoneNumber = '手机号不能为空';
-  } else if (!phoneRegex.test(resetPasswordForm.phoneNumber)) {
-    errors.phoneNumber = '手机号格式不正确，必须是11位数字，或以+86开头后跟11位数字';
+const validatePhoneNumber = (rule, value, callback) => {
+  const phoneRegex = /^1\d{10}$/;
+  if (!value) {
+    callback(new Error('请输入手机号'));
+  } else if (!phoneRegex.test(value)) {
+    callback(new Error('手机号格式不正确，需为11位数字且以1开头'));
   } else {
-    errors.phoneNumber = '';
+    callback();
   }
 };
 
-const validateNewPassword = () => {
+const validateNewPassword = (rule, value, callback) => {
   const passwordRegex = /^(?=.*[a-zA-Z])(?=.*\d)[a-zA-Z\d]{6,20}$/;
-  if (!resetPasswordForm.newPassword) {
-    errors.newPassword = '新密码不能为空';
-  } else if (!passwordRegex.test(resetPasswordForm.newPassword)) {
-    errors.newPassword = '密码必须是6-20位字母和数字的组合';
+  if (!value) {
+    callback(new Error('请输入新密码'));
+  } else if (!passwordRegex.test(value)) {
+    callback(new Error('密码必须是6-20位字母和数字的组合'));
   } else {
-    errors.newPassword = '';
+    callback();
   }
 };
 
-const validateConfirmNewPassword = () => {
-  if (!resetPasswordForm.confirmNewPassword) {
-    errors.confirmNewPassword = '请确认新密码';
-  } else if (resetPasswordForm.confirmNewPassword !== resetPasswordForm.newPassword) {
-    errors.confirmNewPassword = '两次输入的密码不一致';
+const validateConfirmNewPassword = (rule, value, callback) => {
+  if (!value) {
+    callback(new Error('请确认新密码'));
+  } else if (value !== resetPasswordForm.newPassword) {
+    callback(new Error('两次输入的密码不一致'));
   } else {
-    errors.confirmNewPassword = '';
+    callback();
   }
 };
 
-const validateCaptcha = () => {
-  if (!resetPasswordForm.captcha) {
-    errors.captcha = '验证码不能为空';
-  } else if (resetPasswordForm.captcha.toLowerCase() !== captchaText.value.toLowerCase()) {
-    errors.captcha = '验证码不正确';
+const validateCaptcha = (rule, value, callback) => {
+  if (!value) {
+    callback(new Error('请输入验证码'));
+  } else if (value.toLowerCase() !== captchaText.value.toLowerCase()) {
+    callback(new Error('验证码不正确'));
   } else {
-    errors.captcha = '';
+    callback();
   }
 };
+
+const rules = {
+  phoneNumber: [{ validator: validatePhoneNumber, trigger: 'blur' }],
+  newPassword: [{ validator: validateNewPassword, trigger: 'blur' }],
+  confirmNewPassword: [{ validator: validateConfirmNewPassword, trigger: 'blur' }],
+  captcha: [{ validator: validateCaptcha, trigger: 'blur' }],
+};
+
+const loading = ref(false);
 
 const resetPassword = async () => {
-  validatePhoneNumber();
-  validateNewPassword();
-  validateConfirmNewPassword();
-  validateCaptcha();
-
-  if (!errors.phoneNumber && !errors.newPassword && !errors.confirmNewPassword && !errors.captcha) {
-    try {
-      const response = await userResetPassword(resetPasswordForm.phoneNumber, resetPasswordForm.newPassword);
-      if (response.code === 200) {
-        ElMessage.success('密码重置成功');
-        router.push('/login');
-      } else {
-        ElMessage.error(response.msg || '密码重置失败');
-      }
-    } catch (error) {
-      if (error.response) {
-        ElMessage.error(error.response.data.msg || '密码重置失败');
-      } else if (error.request) {
-        ElMessage.error('服务器无响应');
-      } else {
-        ElMessage.error('网络错误或请求失败');
+  if (!resetPasswordFormRef.value) return;
+  
+  await resetPasswordFormRef.value.validate(async (valid) => {
+    if (valid) {
+      loading.value = true;
+      try {
+        const response = await userResetPassword(resetPasswordForm.phoneNumber, resetPasswordForm.newPassword);
+        if (response.code === 200) {
+          ElMessage.success('密码重置成功');
+          router.push('/login');
+        } else {
+          ElMessage.error(response.msg || '密码重置失败');
+          refreshCaptcha(); // Refresh captcha on failure
+        }
+      } catch (error) {
+        if (error.response) {
+          ElMessage.error(error.response.data.msg || '密码重置失败');
+        } else {
+          ElMessage.error('网络错误或请求失败');
+        }
+        refreshCaptcha();
+      } finally {
+        loading.value = false;
       }
     }
-  }
+  });
 };
 
 onMounted(() => {
@@ -143,131 +115,233 @@ onMounted(() => {
 });
 </script>
 
+<template>
+  <div class="reset-container">
+    <div class="reset-overlay">
+      <el-card class="reset-card">
+        <div class="reset-header">
+          <h2>重置密码</h2>
+          <p>找回您的账号访问权限</p>
+        </div>
+        
+        <el-form
+          ref="resetPasswordFormRef"
+          :model="resetPasswordForm"
+          :rules="rules"
+          class="reset-form"
+          size="large"
+        >
+          <el-form-item prop="phoneNumber">
+            <el-input 
+              v-model="resetPasswordForm.phoneNumber" 
+              placeholder="请输入手机号" 
+              :prefix-icon="Iphone"
+            >
+              <template #prepend>+86</template>
+            </el-input>
+          </el-form-item>
+          
+          <el-form-item prop="newPassword">
+            <el-input 
+              v-model="resetPasswordForm.newPassword" 
+              type="password" 
+              placeholder="请设置新密码 (6-20位字母和数字)" 
+              :prefix-icon="Lock"
+              show-password
+            />
+          </el-form-item>
+          
+          <el-form-item prop="confirmNewPassword">
+            <el-input 
+              v-model="resetPasswordForm.confirmNewPassword" 
+              type="password" 
+              placeholder="请确认新密码" 
+              :prefix-icon="Lock"
+              show-password
+            />
+          </el-form-item>
+          
+          <el-form-item prop="captcha">
+            <div class="captcha-wrapper">
+              <el-input 
+                v-model="resetPasswordForm.captcha" 
+                placeholder="验证码" 
+                :prefix-icon="Key"
+                class="captcha-input"
+                @keyup.enter="resetPassword"
+              />
+              <div class="captcha-box" @click="refreshCaptcha" title="点击刷新">
+                {{ captchaText }}
+              </div>
+            </div>
+          </el-form-item>
+          
+          <el-form-item>
+            <el-button 
+              type="primary" 
+              class="reset-button" 
+              :loading="loading" 
+              @click="resetPassword" 
+              round
+            >
+              确认重置
+            </el-button>
+          </el-form-item>
+          
+          <div class="login-prompt">
+            想起密码了？
+            <router-link to="/login" class="login-link">立即登录</router-link>
+          </div>
+        </el-form>
+      </el-card>
+    </div>
+  </div>
+</template>
+
 <style scoped>
-.reset-password-container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 100vh;
-  background-color: #f0f2f5;
+.reset-container {
+  height: 100vh;
+  width: 100vw;
   background-image: url('../assets/images/login.jpg');
   background-size: cover;
   background-position: center;
-}
-
-.reset-password-box {
-  background-color: #fff;
-  padding: 40px;
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  width: 400px;
-  text-align: center;
-}
-
-.reset-password-header h2 {
-  font-size: 28px;
-  color: #333;
-  margin-bottom: 30px;
-}
-
-.form-group {
+  position: relative;
   display: flex;
-  margin-bottom: 20px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.country-code {
-  background-color: #eee;
-  padding: 10px 15px;
-  border-right: 1px solid #ddd;
-  color: #555;
-  font-size: 16px;
-  display: flex;
+  justify-content: center;
   align-items: center;
 }
 
-.form-group input {
-  flex-grow: 1;
+.reset-container::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(2px);
+}
+
+.reset-overlay {
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  padding: 20px;
+}
+
+.reset-card {
+  width: 420px;
+  max-width: 95%;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
   border: none;
-  padding: 10px 15px;
-  font-size: 16px;
-  outline: none;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
 }
 
-.captcha-group {
-  display: flex;
-  align-items: center;
-}
-
-.captcha {
-  width: 100px;
-  height: 40px;
-  line-height: 40px;
-  background-color: #eee;
-  color: #333;
-  font-size: 20px;
-  font-weight: bold;
+.reset-header {
   text-align: center;
+  margin-bottom: 30px;
+  margin-top: 10px;
+}
+
+.reset-header h2 {
+  font-size: 28px;
+  color: #303133;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.reset-header p {
+  color: #909399;
+  font-size: 14px;
+}
+
+.reset-form {
+  padding: 0 10px;
+}
+
+.captcha-wrapper {
+  display: flex;
+  width: 100%;
+  gap: 10px;
+}
+
+.captcha-input {
+  flex: 1;
+}
+
+.captcha-box {
+  width: 100px;
+  height: 40px; /* Match input height roughly */
+  background-color: #f2f6fc;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 18px;
+  font-weight: bold;
+  color: #409eff;
+  letter-spacing: 3px;
   cursor: pointer;
   user-select: none;
-  border-left: 1px solid #ddd;
+  transition: all 0.3s;
 }
 
-.reset-password-button {
+.captcha-box:hover {
+  background-color: #e6eefb;
+  border-color: #c6e2ff;
+}
+
+.reset-button {
   width: 100%;
-  padding: 12px;
-  background-color: #ff8c00;
-  color: white;
+  font-size: 16px;
+  padding: 22px 0;
+  font-weight: bold;
+  letter-spacing: 1px;
+  background: linear-gradient(90deg, #ff8c00, #ff5e00);
   border: none;
-  border-radius: 4px;
-  font-size: 18px;
-  cursor: pointer;
-  transition: background-color 0.3s ease;
+  transition: transform 0.2s, box-shadow 0.2s;
+  margin-top: 10px;
 }
 
-.reset-password-button:hover {
-  background-color: #e07b00;
+.reset-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(255, 94, 0, 0.3);
+  background: linear-gradient(90deg, #ff9d2e, #ff701a);
+}
+
+.reset-button:active {
+  transform: translateY(0);
+}
+
+.login-prompt {
+  text-align: center;
+  margin-top: 10px;
+  font-size: 14px;
+  color: #606266;
 }
 
 .login-link {
-  margin-top: 20px;
-  font-size: 14px;
-  color: #666;
-}
-
-.login-link a {
-  color: #409eff;
+  color: #ff8c00;
+  font-weight: 600;
   text-decoration: none;
+  margin-left: 5px;
 }
 
-@media (max-width: 768px) {
-  .reset-password-box {
-    width: 90%;
-    padding: 20px;
-  }
-
-  .reset-password-header h2 {
-    font-size: 24px;
-  }
-
-  .form-group input,
-  .country-code,
-  .reset-password-button,
-  .captcha {
-    font-size: 14px;
-  }
-
-  .login-link {
-    font-size: 12px;
-  }
+.login-link:hover {
+  text-decoration: underline;
 }
-.error-message {
-  color: red;
-  font-size: 12px;
-  margin-top: -15px;
-  margin-bottom: 10px;
-  text-align: left;
+
+:deep(.el-input__wrapper) {
+  box-shadow: 0 0 0 1px #dcdfe6 inset;
+  border-radius: 8px;
+  padding: 8px 15px;
+}
+
+:deep(.el-input__wrapper:hover), :deep(.el-input__wrapper.is-focus) {
+  box-shadow: 0 0 0 1px #ff8c00 inset;
 }
 </style>

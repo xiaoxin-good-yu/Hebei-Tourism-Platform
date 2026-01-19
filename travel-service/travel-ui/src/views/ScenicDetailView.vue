@@ -181,11 +181,13 @@
             <div class="right-column">
               <div class="map-preview-card section-card">
                 <h3 class="card-title">位置地图</h3>
-                <div class="map-placeholder">
-                  <el-icon class="map-icon"><MapLocation /></el-icon>
-                  <span>地图加载中...</span>
+                <div id="scenic-map" class="map-container">
+                  <div class="map-placeholder" v-if="!mapLoaded">
+                    <el-icon class="map-icon is-loading"><Loading /></el-icon>
+                    <span>地图加载中...</span>
+                  </div>
                 </div>
-                <el-button class="nav-btn" type="primary" plain round>
+                <el-button class="nav-btn" type="primary" plain round @click="openNavigation">
                   <el-icon><Position /></el-icon> 导航去这里
                 </el-button>
               </div>
@@ -251,7 +253,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
 import { Location, Star, StarFilled, Position, MapLocation, Pointer, ArrowLeft, Timer, Phone, Ticket, Picture, Loading, Sunny, Cloudy, Pouring, Lightning, PartlyCloudy } from '@element-plus/icons-vue'
@@ -263,10 +265,28 @@ const HeartWithType = StarFilled
 import defaultImage from '@/assets/images/login.jpg'
 import { ElMessage } from 'element-plus'
 import { getViewDetail, type ViewDetailVO, type Comment } from '@/api/view'
+import AMapLoader from '@amap/amap-jsapi-loader'
+
+// 声明 window 上的 AMapSecurityConfig 属性
+declare global {
+  interface Window {
+    _AMapSecurityConfig: any
+  }
+}
+
+// 设置安全密钥
+window._AMapSecurityConfig = {
+  securityJsCode: '1fbe261cba5f2b12ed91f037ec003898',
+}
 
 const route = useRoute()
 const router = useRouter()
 const loading = ref(true)
+
+// 地图相关
+const mapLoaded = ref(false)
+let mapInstance: any = null
+let markerInstance: any = null
 
 // 数据
 const scenicData = ref<Partial<ViewDetailVO>>({})
@@ -297,6 +317,48 @@ const commentForm = ref({
 
 const comments = ref<Comment[]>([])
 
+const initMap = () => {
+  if (!scenicData.value.location) return
+
+  const [lng, lat] = scenicData.value.location.split(',').map(Number)
+  
+  AMapLoader.load({
+    key: "93d4ac7c4786553142265cc79021f942", 
+    version: "2.0", 
+    plugins: ['AMap.ToolBar', 'AMap.Scale'],
+  }).then((AMap) => {
+    mapInstance = new AMap.Map("scenic-map", {
+      viewMode: '2D',
+      zoom: 15,
+      center: [lng, lat],
+      mapStyle: "amap://styles/normal",
+    })
+    
+    // 添加标记
+    markerInstance = new AMap.Marker({
+      position: [lng, lat],
+      title: scenicData.value.name
+    })
+    mapInstance.add(markerInstance)
+    
+    // 添加工具条
+    mapInstance.addControl(new AMap.ToolBar())
+    mapInstance.addControl(new AMap.Scale())
+    
+    mapLoaded.value = true
+  }).catch((e) => {
+    console.error(e)
+    ElMessage.error('地图加载失败')
+  })
+}
+
+const openNavigation = () => {
+  if (!scenicData.value.location) return
+  const [lng, lat] = scenicData.value.location.split(',')
+  // 跳转到高德地图Web版导航
+  window.open(`https://uri.amap.com/marker?position=${lng},${lat}&name=${scenicData.value.name}`)
+}
+
 onMounted(async () => {
   const id = route.params.id as string
   loading.value = true
@@ -307,12 +369,22 @@ onMounted(async () => {
       if (res.data.commentList) {
         comments.value = res.data.commentList
       }
+      // 初始化地图
+      if (res.data.location) {
+        initMap()
+      }
     }
   } catch (error) {
     console.error(error)
     ElMessage.error('获取详情失败')
   } finally {
     loading.value = false
+  }
+})
+
+onUnmounted(() => {
+  if (mapInstance) {
+    mapInstance.destroy()
   }
 })
 
@@ -699,10 +771,18 @@ const submitComment = () => {
   gap: 16px;
 }
 
+.map-container {
+  height: 200px;
+  width: 100%;
+  border-radius: 8px;
+  overflow: hidden;
+  position: relative;
+}
+
 .map-placeholder {
   background: #e5e7eb;
-  height: 180px;
-  border-radius: 8px;
+  height: 100%;
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
