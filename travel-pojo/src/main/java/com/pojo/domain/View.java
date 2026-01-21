@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import lombok.Data;
 
 /**
@@ -86,6 +87,18 @@ public class View {
     @TableField(value = "type")
     private String type;
 
+    /**
+     * 
+     */
+    @TableField(value = "create_time")
+    private LocalDateTime createTime;
+
+    /**
+     * 
+     */
+    @TableField(value = "update_time")
+    private LocalDateTime updateTime;
+
     @Override
     public boolean equals(Object that) {
         if (this == that) {
@@ -109,7 +122,9 @@ public class View {
             && (this.getRating() == null ? other.getRating() == null : this.getRating().equals(other.getRating()))
             && (this.getCost() == null ? other.getCost() == null : this.getCost().equals(other.getCost()))
             && (this.getImageUrl() == null ? other.getImageUrl() == null : this.getImageUrl().equals(other.getImageUrl()))
-            && (this.getType() == null ? other.getType() == null : this.getType().equals(other.getType()));
+            && (this.getType() == null ? other.getType() == null : this.getType().equals(other.getType()))
+            && (this.getCreateTime() == null ? other.getCreateTime() == null : this.getCreateTime().equals(other.getCreateTime()))
+            && (this.getUpdateTime() == null ? other.getUpdateTime() == null : this.getUpdateTime().equals(other.getUpdateTime()));
     }
 
     @Override
@@ -128,6 +143,8 @@ public class View {
         result = prime * result + ((getCost() == null) ? 0 : getCost().hashCode());
         result = prime * result + ((getImageUrl() == null) ? 0 : getImageUrl().hashCode());
         result = prime * result + ((getType() == null) ? 0 : getType().hashCode());
+        result = prime * result + ((getCreateTime() == null) ? 0 : getCreateTime().hashCode());
+        result = prime * result + ((getUpdateTime() == null) ? 0 : getUpdateTime().hashCode());
         return result;
     }
 
@@ -149,6 +166,8 @@ public class View {
         sb.append(", cost=").append(cost);
         sb.append(", imageUrl=").append(imageUrl);
         sb.append(", type=").append(type);
+        sb.append(", createTime=").append(createTime);
+        sb.append(", updateTime=").append(updateTime);
         sb.append("]");
         return sb.toString();
     }

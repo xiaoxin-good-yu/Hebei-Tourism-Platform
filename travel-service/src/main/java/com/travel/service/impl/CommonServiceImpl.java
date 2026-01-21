@@ -1,6 +1,7 @@
 package com.travel.service.impl;
 
 import com.common.utils.JsonUtils;
+import com.pojo.vo.CityVO;
 import com.pojo.vo.poi.WebIpResponse;
 import com.travel.service.CommonService;
 import okhttp3.OkHttpClient;
@@ -18,7 +19,7 @@ public class CommonServiceImpl implements CommonService {
     private String webApiKey;
 
     @Override
-    public String getCity() {
+    public CityVO getCity() {
 
         String url = "https://restapi.amap.com/v3/ip?key=" + webApiKey;
 
@@ -37,7 +38,10 @@ public class CommonServiceImpl implements CommonService {
                 WebIpResponse webIpResponse = JsonUtils.fromJson(result, WebIpResponse.class);
 
                 if (webIpResponse != null && webIpResponse.getStatus() == 1) {
-                    return webIpResponse.getCity();
+                    CityVO cityVO = new CityVO();
+                    cityVO.setCity(webIpResponse.getCity());
+                    cityVO.setAdcode(webIpResponse.getAdcode().toString());
+                    return cityVO;
                 }
             }
         } catch (IOException e) {

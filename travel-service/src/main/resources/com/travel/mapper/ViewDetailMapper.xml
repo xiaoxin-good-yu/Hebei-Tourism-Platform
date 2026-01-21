@@ -21,11 +21,14 @@
             <result property="url" column="url" />
             <result property="description" column="description" />
             <result property="type" column="type" />
+            <result property="createTime" column="create_time" />
+            <result property="updateTime" column="update_time" />
     </resultMap>
 
     <sql id="Base_Column_List">
         id,view_id,name,address,location,cityname,
         citycode,adname,adcode,tel,rating,
-        cost,navi_poiid,url,description,type
+        cost,navi_poiid,url,description,type,
+        create_time,update_time
     </sql>
 </mapper>

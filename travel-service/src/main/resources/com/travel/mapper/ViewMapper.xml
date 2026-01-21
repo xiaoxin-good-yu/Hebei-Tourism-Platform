@@ -17,11 +17,13 @@
             <result property="cost" column="cost" />
             <result property="imageUrl" column="image_url" />
             <result property="type" column="type" />
+            <result property="createTime" column="create_time" />
+            <result property="updateTime" column="update_time" />
     </resultMap>
 
     <sql id="Base_Column_List">
         id,view_id,name,location,city_name,ad_name,
         open_time_today,open_time_week,rating,cost,image_url,
-        type
+        type,create_time,update_time
     </sql>
 </mapper>

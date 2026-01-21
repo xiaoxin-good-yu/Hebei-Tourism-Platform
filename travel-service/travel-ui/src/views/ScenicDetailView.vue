@@ -270,7 +270,7 @@ import AMapLoader from '@amap/amap-jsapi-loader'
 // 声明 window 上的 AMapSecurityConfig 属性
 declare global {
   interface Window {
-    _AMapSecurityConfig: any
+    _AMapSecurityConfig: { securityJsCode: string }
   }
 }
 

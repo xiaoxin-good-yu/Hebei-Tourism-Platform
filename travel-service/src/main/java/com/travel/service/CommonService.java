@@ -1,6 +1,8 @@
 package com.travel.service;
 
+import com.pojo.vo.CityVO;
+
 public interface CommonService {
 
-    String getCity();
+    CityVO getCity();
 }

@@ -68,7 +68,7 @@ const handleSearch = () => {
 
 const fetchCity = async () => {
   try {
-    const city = await getUserCity()
+    const { city } = await getUserCity()
     currentFromCity.value = city || '上海'
   } catch {
     currentFromCity.value = '上海'

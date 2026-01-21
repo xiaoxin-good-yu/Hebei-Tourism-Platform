@@ -28,6 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -212,7 +213,12 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
         List<View> distinctViewList = new ArrayList<>(uniqueViewMap.values());
 
         // 2. 查询数据库中已存在的所有数据
-        List<View> queryViewList = this.lambdaQuery().list();
+        List<String> viewIds = distinctViewList.stream().map(View::getViewId).collect(Collectors.toList());
+        List<View> queryViewList = this.lambdaQuery().in(View::getViewId, viewIds).list();
+        if (CollectionUtil.isEmpty(queryViewList)) {
+            this.saveBatch(distinctViewList);
+            return;
+        }
         Map<String, View> dbViewMap = queryViewList.stream()
                 .collect(Collectors.toMap(View::getViewId, view -> view));
 
@@ -223,12 +229,62 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
         for (View view : distinctViewList) {
             View queryView = dbViewMap.get(view.getViewId());
             if (queryView == null) {
-                insertViewList.add(view);
+                // 只有当传入的关键数据不为空时才新增
+                if (view.getName() != null && !view.getName().trim().isEmpty()) {
+                    view.setCreateTime(LocalDateTime.now());
+                    view.setUpdateTime(LocalDateTime.now());
+                    insertViewList.add(view);
+                }
             } else {
-                // 存在则更新，先设置ID
-                view.setId(queryView.getId());
-                if (!Objects.equals(queryView, view)) {
-                    updateViewList.add(view);
+                boolean needUpdate = false;
+                View updateView = new View();
+                updateView.setId(queryView.getId());
+                
+                // 逐个字段比对，只更新有变化且不为空的字段
+                if (view.getName() != null && !Objects.equals(queryView.getName(), view.getName())) {
+                    updateView.setName(view.getName());
+                    needUpdate = true;
+                }
+                if (view.getLocation() != null && !Objects.equals(queryView.getLocation(), view.getLocation())) {
+                    updateView.setLocation(view.getLocation());
+                    needUpdate = true;
+                }
+                if (view.getCityName() != null && !Objects.equals(queryView.getCityName(), view.getCityName())) {
+                    updateView.setCityName(view.getCityName());
+                    needUpdate = true;
+                }
+                if (view.getAdName() != null && !Objects.equals(queryView.getAdName(), view.getAdName())) {
+                    updateView.setAdName(view.getAdName());
+                    needUpdate = true;
+                }
+                if (view.getOpenTimeToday() != null && !Objects.equals(queryView.getOpenTimeToday(), view.getOpenTimeToday())) {
+                    updateView.setOpenTimeToday(view.getOpenTimeToday());
+                    needUpdate = true;
+                }
+                if (view.getOpenTimeWeek() != null && !Objects.equals(queryView.getOpenTimeWeek(), view.getOpenTimeWeek())) {
+                    updateView.setOpenTimeWeek(view.getOpenTimeWeek());
+                    needUpdate = true;
+                }
+                if (view.getRating() != null && !Objects.equals(queryView.getRating(), view.getRating())) {
+                    updateView.setRating(view.getRating());
+                    needUpdate = true;
+                }
+                if (view.getCost() != null && !Objects.equals(queryView.getCost(), view.getCost())) {
+                    updateView.setCost(view.getCost());
+                    needUpdate = true;
+                }
+                if (view.getImageUrl() != null && !Objects.equals(queryView.getImageUrl(), view.getImageUrl())) {
+                    updateView.setImageUrl(view.getImageUrl());
+                    needUpdate = true;
+                }
+                if (view.getType() != null && !Objects.equals(queryView.getType(), view.getType())) {
+                    updateView.setType(view.getType());
+                    needUpdate = true;
+                }
+                
+                if (needUpdate) {
+                    updateView.setUpdateTime(LocalDateTime.now());
+                    updateViewList.add(updateView);
                 }
             }
         }

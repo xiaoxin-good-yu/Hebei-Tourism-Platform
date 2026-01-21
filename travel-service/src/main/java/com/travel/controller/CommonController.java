@@ -3,6 +3,7 @@ package com.travel.controller;
 import com.common.domain.R;
 import com.common.properties.AliOssProperties;
 import com.common.utils.AliOssUtil;
+import com.pojo.vo.CityVO;
 import com.travel.service.CommonService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
@@ -55,7 +56,7 @@ public class CommonController {
 
     @ApiOperation("获取用户所在城市")
     @GetMapping("/ip/city")
-    public String getCity() {
+    public CityVO getCity() {
         return commonService.getCity();
     }
 }

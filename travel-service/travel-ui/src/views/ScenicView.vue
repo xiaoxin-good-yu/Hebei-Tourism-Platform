@@ -293,7 +293,7 @@ const fetchCity = async () => {
           currentCoords.value = `${longitude.toFixed(6)},${latitude.toFixed(6)}`
           
           // 获取城市名称用于 UI 显示
-          const city = await getUserCity()
+          const { city } = await getUserCity()
           currentLocation.value = city || '定位中'
           
           // 携带坐标刷新数据
@@ -302,7 +302,7 @@ const fetchCity = async () => {
         async (error) => {
           console.warn('Geolocation failed, falling back to IP location', error)
           // 定位失败，使用 IP 城市作为兜底
-          const city = await getUserCity()
+          const { city } = await getUserCity()
           currentLocation.value = city || '上海'
           // 即使只有城市名，后端现在也能通过地理编码计算距离
           loadData()
@@ -311,7 +311,7 @@ const fetchCity = async () => {
       )
     } else {
       // 浏览器不支持定位
-      const city = await getUserCity()
+      const { city } = await getUserCity()
       currentLocation.value = city || '上海'
       loadData()
     }

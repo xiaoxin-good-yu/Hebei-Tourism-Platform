@@ -17,7 +17,20 @@ public interface ApiConstants {
 
     //指定搜索区域
     String API_REGION = "130000"; // 河北
+    String API_REGION_SHIJIAZHUANG = "130100"; // 河北石家庄
+    String API_REGION_TANGSHAN = "130200"; // 河北唐山
+    String API_REGION_QINHUANGDAO = "130300"; // 河北秦皇岛
+    String API_REGION_HANDAN = "130400"; // 河北邯郸
+    String API_REGION_XINGTAI = "130500"; // 河北邢台
+    String API_REGION_BAODING = "130600"; // 河北保定
+    String API_REGION_ZHANGJIAKOU = "130700"; // 河北张家口
+    String API_REGION_CHENGDE = "130800"; // 河北承德
+    String API_REGION_CANGZHOU = "130900"; // 河北沧州
+    String API_REGION_LANGFANG = "131000"; // 河北廊坊
+    String API_REGION_HENGSHUI = "131100"; // 河北衡水
 
-    //指定地点类型
+    //景点页面指定地点类型
     String API_TYPE = "110100|110101|110102|110103|110104|110105|110201|110202|110203|110204|110205|110206|110207|110208|110209|110210|080501|080106|140100|140200|140400|140600";
+    //酒店页面指定地点类型
+    String API_HOTEL_TYPE = "100100|100101|100102|100103|100104|100105|100200|100201";
 }

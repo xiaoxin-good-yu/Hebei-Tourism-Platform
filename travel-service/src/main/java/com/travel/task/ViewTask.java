@@ -32,7 +32,7 @@ public class ViewTask {
 
     private final ViewService viewService;
 
-    @Scheduled(cron = "0 0 1 1/3 * ?")
+    @Scheduled(cron = "0 0 1 1/1 * ?")
     public void viewListUpdate() {
         log.info("开始更新景点列表到数据库");
         // 调用API查询所有景点列表

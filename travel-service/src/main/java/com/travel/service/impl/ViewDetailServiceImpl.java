@@ -115,7 +115,7 @@ public class ViewDetailServiceImpl extends ServiceImpl<ViewDetailMapper, ViewDet
         viewDetailVO.setLocation(viewDetail.getLocation());
         viewDetailVO.setAddress(viewDetail.getAddress());
         viewDetailVO.setPhone(viewDetail.getTel());
-        viewDetailVO.setCost(viewDetail.getCost());
+        viewDetailVO.setCost(view.getCost());
         viewDetailVO.setOpenTimeWeek(view.getOpenTimeWeek());
         viewDetailVO.setUrl(viewDetail.getUrl());
         viewDetailVO.setDescription(viewDetail.getDescription());

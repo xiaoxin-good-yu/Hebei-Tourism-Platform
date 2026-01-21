@@ -211,7 +211,7 @@ const searchForm = ref({
 
 const fetchCity = async () => {
   try {
-    const city = await getUserCity()
+    const { city } = await getUserCity()
     searchForm.value.city = city || '上海'
   } catch {
     searchForm.value.city = '上海'

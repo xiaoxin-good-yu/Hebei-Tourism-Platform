@@ -252,7 +252,7 @@ const handleBooking = (name: string) => {
 
 const fetchCity = async () => {
   try {
-    const city = await getUserCity()
+    const { city } = await getUserCity()
     currentLocation.value = city || '上海'
   } catch {
     currentLocation.value = '上海'
