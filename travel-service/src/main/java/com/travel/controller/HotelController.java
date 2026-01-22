@@ -24,8 +24,9 @@ public class HotelController {
 
     @ApiOperation("查询酒店列表")
     @GetMapping("/list")
-    public R<PageDTO<HotelListVO>> hotelListQuery(@RequestParam(value = "cityCode", required = false) String cityCode,
+    public R<PageDTO<HotelListVO>> hotelListQuery(@RequestParam(value = "cityName") String cityName,
                                                   @RequestParam("pageNum") Integer pageNum,
+                                                  @RequestParam(value = "currentLocation") String currentLocation,
                                                   @RequestParam(value = "startHousingTime", required = false) String startHousingTime,
                                                   @RequestParam(value = "endHousingTime", required = false) String endHousingTime,
                                                   @RequestParam(value = "peopleNum", required = false) Integer peopleNum,
@@ -36,6 +37,6 @@ public class HotelController {
                                                   @RequestParam(value = "typeCode", required = false) String typeCode,
                                                   @RequestParam(value = "brand", required = false) Integer brand,
                                                   @RequestParam(value = "sortType", required = false) Integer sortType) {
-        return R.ok(hotelService.hotelListQuery(cityCode, pageNum, startHousingTime, endHousingTime, peopleNum, name, minPrice, maxPrice, characteristic, typeCode, brand, sortType));
+        return R.ok(hotelService.hotelListQuery(cityName, pageNum, currentLocation, startHousingTime, endHousingTime, peopleNum, name, minPrice, maxPrice, characteristic, typeCode, brand, sortType));
     }
 }

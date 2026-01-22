@@ -10,9 +10,7 @@
             <result property="name" column="name" />
             <result property="location" column="location" />
             <result property="cityName" column="city_name" />
-            <result property="cityCode" column="city_code" />
             <result property="adName" column="ad_name" />
-            <result property="adCode" column="ad_code" />
             <result property="address" column="address" />
             <result property="brand" column="brand" />
             <result property="characteristic" column="characteristic" />
@@ -29,9 +27,9 @@
     </resultMap>
 
     <sql id="Base_Column_List">
-        id,hotel_id,name,location,city_name,city_code,
-        ad_name,ad_code,address,brand,characteristic,
-        opentime_today,opentime_week,typeCode,rating,cost,
-        image_url,description,min_price,create_time,update_time
+        id,hotel_id,name,location,city_name,ad_name,
+        address,brand,characteristic,opentime_today,opentime_week,
+        typeCode,rating,cost,image_url,description,
+        min_price,create_time,update_time
     </sql>
 </mapper>

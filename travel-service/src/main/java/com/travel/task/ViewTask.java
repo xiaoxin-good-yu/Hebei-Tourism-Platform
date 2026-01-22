@@ -7,6 +7,7 @@ import com.common.utils.JsonUtils;
 import com.pojo.domain.View;
 import com.pojo.vo.poi.PoiResponse;
 import com.travel.service.ViewService;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import okhttp3.HttpUrl;
@@ -32,6 +33,7 @@ public class ViewTask {
 
     private final ViewService viewService;
 
+    @PostConstruct
     @Scheduled(cron = "0 0 1 1/1 * ?")
     public void viewListUpdate() {
         log.info("开始更新景点列表到数据库");
@@ -46,7 +48,8 @@ public class ViewTask {
         // 使用静态客户端复用连接池，避免资源耗尽
         OkHttpClient client = new OkHttpClient();
         int pageSize = 20; // 提高单页查询数量，减少请求次数
-        
+
+
         for (int i = 1; i <= 100; i++) {
             HttpUrl url = httpUrl.newBuilder()
                     .addQueryParameter("key", webApiKey)
@@ -84,15 +87,18 @@ public class ViewTask {
                         view.setViewId(poi.getId());
                         view.setName(poi.getName());
                         view.setLocation(poi.getLocation());
+                        view.setAddress(poi.getAddress());
                         view.setCityName(poi.getCityname());
                         view.setAdName(poi.getAdname());
-                        view.setType(poi.getTypecode());
+                        view.setTypeCode(poi.getTypecode());
+                        view.setType(poi.getType());
 
                         PoiResponse.Business business = poi.getBusiness();
                         if (business != null) {
                             view.setOpenTimeToday(business.getOpentime_today());
                             view.setOpenTimeWeek(business.getOpentime_week());
                             view.setRating(business.getRating());
+                            view.setTel(business.getTel());
                             String cost = business.getCost();
                             if (cost != null && !cost.trim().isEmpty()) {
                                 try {
@@ -103,10 +109,18 @@ public class ViewTask {
                                 }
                             }
                         }
+                        PoiResponse.NaviInfo navi = poi.getNavi();
+                        if (navi != null) {
+                            view.setNaviPoiid(navi.getNavi_poiid());
+                        }
                         List<PoiResponse.Photo> photos = poi.getPhotos();
                         if (CollectionUtil.isNotEmpty(photos)) {
-                            PoiResponse.Photo photo = photos.get(0);
-                            view.setImageUrl(photo.getUrl());
+                            List<String> imageUrls = new ArrayList<>();
+                            for (PoiResponse.Photo photo : photos) {
+                                imageUrls.add(photo.getUrl());
+                            }
+                            String imageUrl = String.join(",", imageUrls);
+                            view.setImageUrl(imageUrl);
                         }
                         viewList.add(view);
                     }

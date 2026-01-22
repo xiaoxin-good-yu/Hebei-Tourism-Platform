@@ -10,15 +10,21 @@ import com.common.domain.dto.PageDTO;
 import com.common.enums.ViewDistanceTypeEnum;
 import com.common.enums.ViewSortTypeEnum;
 import com.common.enums.ViewThemeWithTypeEnum;
+import com.common.exceptions.BadRequestException;
 import com.common.utils.DistanceUtils;
 import com.common.utils.JsonUtils;
 import com.common.utils.StringUtils;
 import com.esotericsoftware.minlog.Log;
+import com.pojo.domain.CityCode;
 import com.pojo.domain.View;
+import com.pojo.vo.ViewDetailVO;
 import com.pojo.vo.ViewListVO;
 import com.pojo.vo.poi.DriveRouteResponse;
+import com.pojo.vo.poi.WeatherResponse;
 import com.travel.mapper.ViewMapper;
+import com.travel.service.CityCodeService;
 import com.travel.service.ViewService;
+import lombok.RequiredArgsConstructor;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -28,15 +34,19 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements ViewService {
 
     @Value("${travel.map.web-api-key}")
     private String webApiKey;
+
+    private final CityCodeService cityCodeService;
 
     @Override
     public PageDTO<ViewListVO> viewListQuery(String name, Integer pageNum, String currentLocation, Integer type, Integer distanceType, Integer sortType) {
@@ -58,7 +68,7 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
             if (CollectionUtil.isNotEmpty(typeCodeList)) {
                 queryWrapper.and(wrapper -> {
                     for (String typeCode : typeCodeList) {
-                        wrapper.or().like(View::getType, typeCode);
+                        wrapper.or().like(View::getTypeCode, typeCode);
                     }
                 });
             }
@@ -94,7 +104,7 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
                         .rating(view.getRating())
                         .cost(String.valueOf(view.getCost()))
                         .distance(distance)
-                        .url(view.getImageUrl())
+                        .url(view.getImageUrl() != null ? Arrays.stream(view.getImageUrl().split( ",")).toList().get(0) :  null)
                         .build();
             }).collect(Collectors.toList());
             
@@ -176,7 +186,7 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
                     .rating(vd.view.getRating())
                     .cost(String.valueOf(vd.view.getCost()))
                     .distance(vd.distance)
-                    .url(vd.view.getImageUrl())
+                    .url(vd.view.getImageUrl() != null ? Arrays.stream(vd.view.getImageUrl().split( ",")).toList().get(0) : null)
                     .build()).collect(Collectors.toList());
         }
 
@@ -188,14 +198,14 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
         return pageDTO;
     }
     
-    private java.math.BigDecimal parsePrice(String priceStr) {
+    private BigDecimal parsePrice(String priceStr) {
         if (priceStr == null || priceStr.isEmpty()) {
-            return new java.math.BigDecimal("999999"); // 价格未知排最后
+            return new BigDecimal("999999"); // 价格未知排最后
         }
         try {
-            return new java.math.BigDecimal(priceStr);
+            return new BigDecimal(priceStr);
         } catch (Exception e) {
-            return new java.math.BigDecimal("999999");
+            return new BigDecimal("999999");
         }
     }
 
@@ -249,12 +259,24 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
                     updateView.setLocation(view.getLocation());
                     needUpdate = true;
                 }
+                if (view.getNaviPoiid() != null && !Objects.equals(queryView.getNaviPoiid(), view.getNaviPoiid())) {
+                    updateView.setNaviPoiid(view.getNaviPoiid());
+                    needUpdate = true;
+                }
                 if (view.getCityName() != null && !Objects.equals(queryView.getCityName(), view.getCityName())) {
                     updateView.setCityName(view.getCityName());
                     needUpdate = true;
                 }
                 if (view.getAdName() != null && !Objects.equals(queryView.getAdName(), view.getAdName())) {
                     updateView.setAdName(view.getAdName());
+                    needUpdate = true;
+                }
+                if (view.getAddress() != null && !Objects.equals(queryView.getAddress(), view.getAddress())) {
+                    updateView.setAddress(view.getAddress());
+                    needUpdate = true;
+                }
+                if (view.getTel() != null && !Objects.equals(queryView.getTel(), view.getTel())) {
+                    updateView.setTel(view.getTel());
                     needUpdate = true;
                 }
                 if (view.getOpenTimeToday() != null && !Objects.equals(queryView.getOpenTimeToday(), view.getOpenTimeToday())) {
@@ -275,6 +297,10 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
                 }
                 if (view.getImageUrl() != null && !Objects.equals(queryView.getImageUrl(), view.getImageUrl())) {
                     updateView.setImageUrl(view.getImageUrl());
+                    needUpdate = true;
+                }
+                if (view.getTypeCode() != null && !Objects.equals(queryView.getTypeCode(), view.getTypeCode())) {
+                    updateView.setTypeCode(view.getTypeCode());
                     needUpdate = true;
                 }
                 if (view.getType() != null && !Objects.equals(queryView.getType(), view.getType())) {
@@ -348,5 +374,85 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
             Log.error("获取驾车距离异常，降级为直线距离", e);
             return DistanceUtils.getDistance(currentLocation, remoteLocation);
         }
+    }
+
+    @Override
+    public ViewDetailVO viewDetailQuery(String viewId) {
+
+        if (StringUtils.isBlank(viewId)) {
+            throw new BadRequestException("详情内容为空");
+        }
+
+        LambdaQueryWrapper<View> ViewQueryWrapper = new LambdaQueryWrapper<>();
+        ViewQueryWrapper.eq(View::getViewId, viewId);
+        View view = this.getOne(ViewQueryWrapper);
+        if (view == null) {
+            throw new BadRequestException("该景点内容暂时不进行开放浏览");
+        }
+
+        ViewDetailVO viewDetailVO = new ViewDetailVO();
+        viewDetailVO.setName(view.getName());
+        viewDetailVO.setLocation(view.getLocation());
+        viewDetailVO.setAddress(view.getAddress());
+        viewDetailVO.setPhone(view.getTel());
+        viewDetailVO.setCost(view.getCost());
+        viewDetailVO.setOpenTimeWeek(view.getOpenTimeWeek());
+        viewDetailVO.setUrl(view.getImageUrl());
+        viewDetailVO.setDescription(view.getDescription());
+
+        String adName = view.getAdName();
+        CityCode cityCode = cityCodeService.lambdaQuery()
+                .eq(CityCode::getName, adName).one();
+        WeatherResponse weatherResponse = this.getWeather(cityCode.getAdCode());
+        if (weatherResponse != null) {
+            List<WeatherResponse.LiveWeather> lives = weatherResponse.getLives();
+            if (CollectionUtil.isNotEmpty(lives)) {
+                WeatherResponse.LiveWeather liveWeather = lives.get(0);
+                viewDetailVO.setWeather(liveWeather.getWeather());
+                viewDetailVO.setTemperature(liveWeather.getTemperature());
+                viewDetailVO.setWindPower(liveWeather.getWindpower());
+                viewDetailVO.setHumidity(liveWeather.getHumidity());
+            }
+        }
+
+        return viewDetailVO;
+    }
+
+    private WeatherResponse getWeather(String adCode) {
+
+        HttpUrl httpUrl = HttpUrl.parse(ApiConstants.API_WEATHER_URL);
+        if (httpUrl == null) {
+            throw new IllegalArgumentException(ErrorInfo.Msg.URL_PARSE_ERROR);
+        }
+
+        HttpUrl url = httpUrl.newBuilder()
+                .addQueryParameter("key", webApiKey)
+                .addQueryParameter("city", adCode)
+                .addQueryParameter("extensions", "base")  //返回实况天气
+                .build();
+
+        Request newRequest = new Request.Builder()
+                .url(url)
+                .get()
+                .build();
+
+        OkHttpClient client = new OkHttpClient();
+        try {
+            try (Response response = client.newCall(newRequest).execute()) {
+                if (!response.isSuccessful() || response.body() == null) {
+                    log.error("获取天气异常");
+                    return null;
+                }
+                String result = response.body().string();
+                WeatherResponse weatherResponse = JsonUtils.fromJson(result, WeatherResponse.class);
+                if (weatherResponse != null) {
+                    return weatherResponse;
+                }
+            }
+        } catch (IOException e) {
+            Log.error("获取天气接口异常", e);
+            return null;
+        }
+        return null;
     }
 }

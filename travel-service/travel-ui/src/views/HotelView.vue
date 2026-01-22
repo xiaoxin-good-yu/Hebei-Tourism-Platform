@@ -8,22 +8,106 @@
           <!-- 顶部搜索栏 - 悬浮胶囊样式 -->
           <div class="search-banner">
             <div class="search-box">
-              <div class="search-field city-field" @click="fetchCity">
-                <div class="label">目的地</div>
-                <div class="value">
-                  <el-icon class="icon"><MapLocation /></el-icon>
-                  <span>{{ searchForm.city }}</span>
+            <el-popover
+                placement="bottom-start"
+                :width="600"
+                trigger="click"
+                popper-class="city-popover-card"
+                :show-arrow="false"
+                :offset="10"
+              >
+                <template #reference>
+                  <div class="search-field city-field">
+                    <div class="label">目的地</div>
+                    <div class="value">
+                      <el-icon class="icon"><MapLocation /></el-icon>
+                      <span>{{ searchForm.city }}</span>
+                    </div>
+                  </div>
+                </template>
+
+                <div class="city-selector-content">
+                  <div class="location-row" @click="useCurrentLocation">
+                    <div class="loc-label">当前位置</div>
+                    <div class="loc-value">
+                      <el-icon><Position /></el-icon>
+                      {{ locationCity }}
+                    </div>
+                  </div>
+                  
+                  <div class="province-section">
+                    <div class="section-title">河北省城市列表</div>
+                    <div class="selector-body">
+                      <!-- Left: Cities -->
+                      <div class="city-column">
+                        <div 
+                          v-for="city in HEBEI_CITIES" 
+                          :key="city.name"
+                          class="city-item"
+                          :class="{ active: activeCity?.name === city.name }"
+                          @mouseenter="handleCityClick(city)"
+                        >
+                          <span>{{ city.name }}</span>
+                          <el-icon class="arrow"><ArrowRight /></el-icon>
+                        </div>
+                      </div>
+                      
+                      <!-- Right: Districts -->
+                      <div class="district-column">
+                        <template v-if="activeCity">
+                          <div class="district-header">
+                            <span class="curr-city">{{ activeCity.name }}</span>
+                            <span class="sub-text">选择具体区县</span>
+                          </div>
+                          <div class="district-grid">
+                            <div class="district-item all-item" @click="selectCity(activeCity.name)">
+                              全城
+                            </div>
+                            <div 
+                              v-for="dist in activeCity.districts" 
+                              :key="dist" 
+                              class="district-item"
+                              @click="selectCity(dist)"
+                            >
+                              {{ dist }}
+                            </div>
+                          </div>
+                        </template>
+                        <div class="district-placeholder" v-else>
+                          <el-icon class="placeholder-icon"><MapLocation /></el-icon>
+                          <div>请点击左侧城市选择区域</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              </el-popover>
               <div class="divider"></div>
               
               <div class="search-field date-field">
-                <div class="label">入住退房日期</div>
-                <div class="value">
-                  <el-icon class="icon"><Calendar /></el-icon>
-                  <span>1月8日 - 1月9日</span>
-                  <span class="tag">1晚</span>
+                <!-- Custom Display -->
+                <div class="date-display-content">
+                  <div class="label">入住退房日期</div>
+                  <div class="value">
+                    <el-icon class="icon"><Calendar /></el-icon>
+                    <span>{{ formattedStartDate }} - {{ formattedEndDate }}</span>
+                    <span class="tag">{{ stayDays }}晚</span>
+                  </div>
                 </div>
+                
+                <!-- Invisible Picker Overlay -->
+                <el-date-picker
+                  v-model="dateRange"
+                  type="daterange"
+                  class="date-picker-overlay"
+                  start-placeholder="入住日期"
+                  end-placeholder="退房日期"
+                  :clearable="false"
+                  popper-class="hotel-date-picker-popper"
+                  format="YYYY/MM/DD"
+                  value-format="YYYY-MM-DD"
+                  @change="handleDateChange"
+                />
               </div>
               <div class="divider"></div>
 
@@ -194,11 +278,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
-import { Search, MapLocation, User, Calendar, Star, Trophy } from '@element-plus/icons-vue'
+import { Search, MapLocation, User, Calendar, Star, Trophy, Position, ArrowRight } from '@element-plus/icons-vue'
 import { getUserCity } from '@/api/user'
+import { HEBEI_CITIES, type City } from '@/constants/cities'
 
 const route = useRoute()
 
@@ -209,13 +294,82 @@ const searchForm = ref({
   keyword: ''
 })
 
+// Date Logic
+const today = new Date()
+const tomorrow = new Date(today)
+tomorrow.setDate(today.getDate() + 1)
+
+const dateRange = ref<[Date, Date]>([today, tomorrow])
+
+const formatDate = (date: Date | string) => {
+  if (!date) return ''
+  const d = new Date(date)
+  return `${d.getMonth() + 1}月${d.getDate()}日`
+}
+
+const formattedStartDate = computed(() => {
+  return dateRange.value?.[0] ? formatDate(dateRange.value[0]) : ''
+})
+
+const formattedEndDate = computed(() => {
+  return dateRange.value?.[1] ? formatDate(dateRange.value[1]) : ''
+})
+
+const stayDays = computed(() => {
+  if (!dateRange.value?.[0] || !dateRange.value?.[1]) return 0
+  const start = new Date(dateRange.value[0])
+  const end = new Date(dateRange.value[1])
+  const diffTime = Math.abs(end.getTime() - start.getTime())
+  return Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+})
+
+const handleDateChange = (val: any) => {
+  console.log('Date changed:', val)
+  // Ensure we have valid dates
+  if (val && val.length === 2) {
+    // Force update if needed, though v-model should handle it
+  }
+}
+
+// Sync to searchForm (optional)
+watch(dateRange, () => {
+  searchForm.value.dates = `${formattedStartDate.value} - ${formattedEndDate.value}`
+}, { immediate: true })
+
+const locationCity = ref('上海') // Default fallback
+const activeCity = ref<City | null>(null) // Currently hovered/selected city in the list
+
 const fetchCity = async () => {
   try {
     const { city } = await getUserCity()
-    searchForm.value.city = city || '上海'
+    locationCity.value = city || '上海'
+    // If it's initial load and we haven't set a city yet, use location
+    if (searchForm.value.city === '定位中') {
+      searchForm.value.city = locationCity.value
+    }
   } catch {
-    searchForm.value.city = '上海'
+    locationCity.value = '上海'
+    if (searchForm.value.city === '定位中') {
+      searchForm.value.city = '上海'
+    }
   }
+}
+
+const handleCityClick = (city: City) => {
+  activeCity.value = city
+}
+
+const selectCity = (cityName: string) => {
+  searchForm.value.city = cityName
+  // Close popover logic is handled by Element Plus if we click outside, 
+  // but for explicit close we might need a ref to popover. 
+  // However, usually selecting an item should close it.
+  // We can use document.body.click() hack or a proper visible binding if needed.
+  // For now, let's just set the value.
+}
+
+const useCurrentLocation = () => {
+  searchForm.value.city = locationCity.value
 }
 
 onMounted(() => {
@@ -914,5 +1068,254 @@ const hotels = ref([
   .action-section {
     width: 120px;
   }
+}
+</style>
+
+<style>
+/* Global Popover Styles */
+.city-popover-card {
+  padding: 0 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.12) !important;
+  border: none !important;
+  overflow: hidden;
+}
+
+.city-selector-content {
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+}
+
+.location-row {
+  padding: 16px 20px;
+  background: #f9fafb;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  border-bottom: 1px solid #ebeef5;
+  transition: background 0.2s;
+}
+
+.location-row:hover {
+  background: #f0f2f5;
+}
+
+.loc-label {
+  font-size: 13px;
+  color: #909399;
+}
+
+.loc-value {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: #409eff;
+  font-size: 15px;
+}
+
+.province-section {
+  padding: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.section-title {
+  padding: 12px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #909399;
+  background: #fff;
+  border-bottom: 1px solid #f2f6fc;
+}
+
+.selector-body {
+  display: flex;
+  height: 400px;
+}
+
+.city-column {
+  width: 160px;
+  overflow-y: auto;
+  border-right: 1px solid #f2f6fc;
+  background: #fcfcfc;
+}
+
+.city-item {
+  padding: 12px 20px;
+  font-size: 14px;
+  color: #606266;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  transition: all 0.2s;
+}
+
+.city-item:hover {
+  background: #ecf5ff;
+  color: #409eff;
+}
+
+.city-item.active {
+  background: #fff;
+  color: #409eff;
+  font-weight: 600;
+  position: relative;
+  box-shadow: inset 3px 0 0 #409eff;
+}
+
+.city-item .arrow {
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.city-item:hover .arrow,
+.city-item.active .arrow {
+  opacity: 1;
+}
+
+.district-column {
+  flex: 1;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+}
+
+.district-header {
+  padding: 16px 24px;
+  border-bottom: 1px dashed #ebeef5;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.curr-city {
+  font-size: 18px;
+  font-weight: 700;
+  color: #303133;
+}
+
+.sub-text {
+  font-size: 12px;
+  color: #909399;
+}
+
+.district-grid {
+  padding: 20px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  overflow-y: auto;
+  align-content: flex-start;
+}
+
+.district-item {
+  padding: 8px 16px;
+  background: #f5f7fa;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #606266;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: 1px solid transparent;
+}
+
+.district-item:hover {
+  background: #ecf5ff;
+  color: #409eff;
+  border-color: #d9ecff;
+}
+
+.district-item.all-item {
+  background: #ecf5ff;
+  color: #409eff;
+  font-weight: 600;
+}
+
+.district-placeholder {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #c0c4cc;
+  font-size: 14px;
+  gap: 12px;
+}
+
+.placeholder-icon {
+  font-size: 48px;
+  color: #e4e7ed;
+}
+
+.city-column::-webkit-scrollbar,
+.district-grid::-webkit-scrollbar {
+  width: 6px;
+}
+
+.city-column::-webkit-scrollbar-thumb,
+.district-grid::-webkit-scrollbar-thumb {
+  background: #e4e7ed;
+  border-radius: 3px;
+}
+
+.city-column::-webkit-scrollbar-track,
+.district-grid::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Date Picker Overlay Styles */
+.date-field {
+  position: relative;
+}
+
+.date-picker-overlay {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  width: 100% !important;
+  height: 100% !important;
+  opacity: 0;
+  z-index: 10;
+  cursor: pointer;
+  padding: 0 !important;
+}
+
+.date-picker-overlay :deep(.el-input__wrapper) {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* Custom Date Picker Popup Styling */
+.hotel-date-picker-popper {
+  border-radius: 12px !important;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.12) !important;
+  border: none !important;
+  overflow: hidden;
+}
+
+.hotel-date-picker-popper .el-date-table td.today span {
+  font-weight: 700;
+  color: #409eff;
+}
+
+.hotel-date-picker-popper .el-date-table td.current:not(.disabled) span {
+  background-color: #409eff;
+  border-radius: 50%;
+}
+
+.hotel-date-picker-popper .el-picker-panel__shortcut {
+  color: #606266;
+}
+
+.hotel-date-picker-popper .el-picker-panel__shortcut:hover {
+  color: #409eff;
 }
 </style>

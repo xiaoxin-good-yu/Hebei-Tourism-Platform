@@ -46,22 +46,10 @@ public class Hotel {
     private String cityName;
 
     /**
-     * 城市编码
-     */
-    @TableField(value = "city_code")
-    private String cityCode;
-
-    /**
      * 所属区县 
      */
     @TableField(value = "ad_name")
     private String adName;
-
-    /**
-     * 区域编码
-     */
-    @TableField(value = "ad_code")
-    private String adCode;
 
     /**
      * 详细地址
@@ -158,9 +146,7 @@ public class Hotel {
             && (this.getName() == null ? other.getName() == null : this.getName().equals(other.getName()))
             && (this.getLocation() == null ? other.getLocation() == null : this.getLocation().equals(other.getLocation()))
             && (this.getCityName() == null ? other.getCityName() == null : this.getCityName().equals(other.getCityName()))
-            && (this.getCityCode() == null ? other.getCityCode() == null : this.getCityCode().equals(other.getCityCode()))
             && (this.getAdName() == null ? other.getAdName() == null : this.getAdName().equals(other.getAdName()))
-            && (this.getAdCode() == null ? other.getAdCode() == null : this.getAdCode().equals(other.getAdCode()))
             && (this.getAddress() == null ? other.getAddress() == null : this.getAddress().equals(other.getAddress()))
             && (this.getBrand() == null ? other.getBrand() == null : this.getBrand().equals(other.getBrand()))
             && (this.getCharacteristic() == null ? other.getCharacteristic() == null : this.getCharacteristic().equals(other.getCharacteristic()))
@@ -185,9 +171,7 @@ public class Hotel {
         result = prime * result + ((getName() == null) ? 0 : getName().hashCode());
         result = prime * result + ((getLocation() == null) ? 0 : getLocation().hashCode());
         result = prime * result + ((getCityName() == null) ? 0 : getCityName().hashCode());
-        result = prime * result + ((getCityCode() == null) ? 0 : getCityCode().hashCode());
         result = prime * result + ((getAdName() == null) ? 0 : getAdName().hashCode());
-        result = prime * result + ((getAdCode() == null) ? 0 : getAdCode().hashCode());
         result = prime * result + ((getAddress() == null) ? 0 : getAddress().hashCode());
         result = prime * result + ((getBrand() == null) ? 0 : getBrand().hashCode());
         result = prime * result + ((getCharacteristic() == null) ? 0 : getCharacteristic().hashCode());
@@ -215,9 +199,7 @@ public class Hotel {
         sb.append(", name=").append(name);
         sb.append(", location=").append(location);
         sb.append(", cityName=").append(cityName);
-        sb.append(", cityCode=").append(cityCode);
         sb.append(", adName=").append(adName);
-        sb.append(", adCode=").append(adCode);
         sb.append(", address=").append(address);
         sb.append(", brand=").append(brand);
         sb.append(", characteristic=").append(characteristic);

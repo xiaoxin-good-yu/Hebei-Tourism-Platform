@@ -6,7 +6,6 @@ import com.common.utils.JsonUtils;
 import com.pojo.domain.Hotel;
 import com.pojo.vo.poi.PoiResponse;
 import com.travel.service.HotelService;
-import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import okhttp3.HttpUrl;
@@ -48,7 +47,6 @@ public class HotelTask {
     // 高德API并发限制(QPS<3)，将线程数调整为1，配合sleep串行执行以避免限流
     private final ExecutorService executorService = Executors.newFixedThreadPool(1);
 
-    @PostConstruct
     @Scheduled(cron = "0 0 3 1/1 * ?")
     public void hotelListUpdate() {
         log.info("开始更新酒店列表到数据库");
@@ -181,9 +179,7 @@ public class HotelTask {
             hotel.setName(poi.getName());
             hotel.setLocation(poi.getLocation());
             hotel.setCityName(poi.getCityname());
-            hotel.setCityCode(poi.getCitycode());
             hotel.setAdName(poi.getAdname());
-            hotel.setAdCode(poi.getAdcode());
             hotel.setAddress(poi.getAddress());
             hotel.setTypecode(poi.getTypecode());
 

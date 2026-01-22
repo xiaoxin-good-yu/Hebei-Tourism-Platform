@@ -1,6 +1,7 @@
 package com.travel.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.common.domain.dto.PageDTO;
 import com.pojo.domain.Hotel;
@@ -79,16 +80,8 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
                     updateHotel.setCityName(hotel.getCityName());
                     needUpdate = true;
                 }
-                if (hotel.getCityCode() != null && !Objects.equals(queryHotel.getCityCode(), hotel.getCityCode())) {
-                    updateHotel.setCityCode(hotel.getCityCode());
-                    needUpdate = true;
-                }
                 if (hotel.getAdName() != null && !Objects.equals(queryHotel.getAdName(), hotel.getAdName())) {
                     updateHotel.setAdName(hotel.getAdName());
-                    needUpdate = true;
-                }
-                if (hotel.getAdCode() != null && !Objects.equals(queryHotel.getAdCode(), hotel.getAdCode())) {
-                    updateHotel.setAdCode(hotel.getAdCode());
                     needUpdate = true;
                 }
                 if (hotel.getAddress() != null && !Objects.equals(queryHotel.getAddress(), hotel.getAddress())) {
@@ -137,7 +130,15 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
     }
 
     @Override
-    public PageDTO<HotelListVO> hotelListQuery(String cityCode, Integer pageNum, String startHousingTime, String endHousingTime, Integer peopleNum, String name, Integer minPrice, Integer maxPrice, Integer characteristic, String typeCode, Integer brand, Integer sortType) {
+    public PageDTO<HotelListVO> hotelListQuery(String cityName, Integer pageNum, String currentLocation, String startHousingTime, String endHousingTime, Integer peopleNum,
+                                               String name, Integer minPrice, Integer maxPrice, Integer characteristic, String typeCode, Integer brand, Integer sortType) {
+
+        List<Hotel> hotelList = this.lambdaQuery()
+                .eq(Hotel::getCityName, cityName).list();
+
+        if (CollectionUtil.isEmpty(hotelList)) {
+            return PageDTO.empty(new Page<>());
+        }
 
         return null;
     }
