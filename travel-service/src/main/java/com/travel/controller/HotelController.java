@@ -2,6 +2,7 @@ package com.travel.controller;
 
 import com.common.domain.R;
 import com.common.domain.dto.PageDTO;
+import com.pojo.vo.HotelDetailVO;
 import com.pojo.vo.HotelListVO;
 import com.travel.service.HotelService;
 import io.swagger.annotations.Api;
@@ -24,7 +25,7 @@ public class HotelController {
 
     @ApiOperation("查询酒店列表")
     @GetMapping("/list")
-    public R<PageDTO<HotelListVO>> hotelListQuery(@RequestParam(value = "cityName") String cityName,
+    public R<PageDTO<HotelListVO>> hotelListQuery(@RequestParam(value = "adCode") String adCode,
                                                   @RequestParam("pageNum") Integer pageNum,
                                                   @RequestParam(value = "currentLocation") String currentLocation,
                                                   @RequestParam(value = "startHousingTime", required = false) String startHousingTime,
@@ -37,6 +38,12 @@ public class HotelController {
                                                   @RequestParam(value = "typeCode", required = false) String typeCode,
                                                   @RequestParam(value = "brand", required = false) Integer brand,
                                                   @RequestParam(value = "sortType", required = false) Integer sortType) {
-        return R.ok(hotelService.hotelListQuery(cityName, pageNum, currentLocation, startHousingTime, endHousingTime, peopleNum, name, minPrice, maxPrice, characteristic, typeCode, brand, sortType));
+        return R.ok(hotelService.hotelListQuery(adCode, pageNum, currentLocation, startHousingTime, endHousingTime, peopleNum, name, minPrice, maxPrice, characteristic, typeCode, brand, sortType));
+    }
+
+    @ApiOperation("查询酒店详情")
+    @GetMapping("/detail")
+    public R<HotelDetailVO> hotelDetailQuery(@RequestParam("hotelId") String hotelId) {
+        return R.ok(hotelService.hotelDetailQuery(hotelId));
     }
 }

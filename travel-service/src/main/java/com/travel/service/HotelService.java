@@ -3,6 +3,7 @@ package com.travel.service;
 import com.common.domain.dto.PageDTO;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.pojo.domain.Hotel;
+import com.pojo.vo.HotelDetailVO;
 import com.pojo.vo.HotelListVO;
 
 import java.util.List;
@@ -16,5 +17,7 @@ public interface HotelService extends IService<Hotel> {
 
     void saveOrUpdateByHotelId(List<Hotel> list);
 
-    PageDTO<HotelListVO> hotelListQuery(String cityName, Integer pageNum, String currentLocation, String startHousingTime, String endHousingTime, Integer peopleNum, String name, Integer minPrice, Integer maxPrice, Integer characteristic, String typeCode, Integer brand, Integer sortType);
+    PageDTO<HotelListVO> hotelListQuery(String adCode, Integer pageNum, String currentLocation, String startHousingTime, String endHousingTime, Integer peopleNum, String name, Integer minPrice, Integer maxPrice, Integer characteristic, String typeCode, Integer brand, Integer sortType);
+
+    HotelDetailVO hotelDetailQuery(String hotelId);
 }

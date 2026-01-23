@@ -1,0 +1,160 @@
+import instance, { type ApiResponse } from './request';
+
+export interface HotelSearchParams {
+  adCode: string;
+  pageNum: number;
+  currentLocation: string; // lat,lng
+  startHousingTime?: string;
+  endHousingTime?: string;
+  peopleNum?: number;
+  name?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  characteristic?: number;
+  typeCode?: string;
+  brand?: number;
+  sortType?: number;
+}
+
+export interface HotelVO {
+  id: number;
+  hotelId: string;
+  name: string;
+  location: string;
+  cityName: string;
+  adName: string;
+  address: string;
+  brand: number;
+  characteristic: number;
+  opentimeToday: string;
+  opentimeWeek: string;
+  typecode: string;
+  rating: string;
+  cost: number;
+  imageUrl: string;
+  description: string;
+  minPrice: number;
+  createTime: string;
+  updateTime: string;
+  tags?: string[];
+  // Extra fields from VO if any
+}
+
+export interface RoomVO {
+  id: number;
+  name: string;
+  price: number;
+  imageUrl: string;
+  tags: string[];
+  area: string;
+  bed: string;
+  stock: number; // Added stock field
+}
+
+export interface HotelDetailVO extends HotelVO {
+  phone: string;
+  rooms: RoomVO[];
+  commentList: any[];
+  weather: string;
+  temperature: string;
+  windPower: string;
+  humidity: string;
+  images: string[]; // For carousel
+}
+
+export interface HotelPageResult {
+  list: HotelVO[];
+  total: number;
+  pages: number;
+  pageNum: number;
+  pageSize: number;
+}
+
+export const fetchHotelList = async (params: HotelSearchParams): Promise<ApiResponse<HotelPageResult>> => {
+  try {
+    const response = await instance.get<ApiResponse<HotelPageResult>>('/hotel/list', { params });
+    
+    // Data Adapter: Map backend HotelListVO to frontend HotelVO
+    if (response.data && response.data.data && response.data.data.list) {
+       console.log('Raw backend list:', response.data.data.list);
+       response.data.data.list = response.data.data.list.map((item: any) => {
+           const id = item.hotelId || item.id;
+           return {
+               ...item,
+               // Ensure ID exists
+               id: id, 
+               hotelId: id,
+               // Map price
+               cost: item.minPrice || item.cost || 0,
+               // Map tags/characteristic
+               tags: item.characteristic ? [item.characteristic] : (item.tags || []),
+               // Map location names
+               cityName: item.cityName || item.city || '未知城市',
+               adName: item.adName || item.district || '未知区域',
+               address: item.address || '暂无地址',
+               imageUrl: item.imageUrl || '',
+               // Map type/brand
+               typecode: item.typeCode || item.characteristic || '舒适型',
+               // Ensure rating is a string for display
+               rating: String(item.rating || '4.5')
+           } as HotelVO;
+       });
+    }
+
+    return response.data;
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const getHotelDetail = async (hotelId: string): Promise<ApiResponse<HotelDetailVO>> => {
+  try {
+    const response = await instance.get<ApiResponse<HotelDetailVO>>('/hotel/detail', {
+      params: { hotelId }
+    });
+    
+    if (response.data && response.data.data) {
+        const data = response.data.data as any;
+        
+        // 1. Data Adapter for Rooms
+        // Check if 'roomList' exists (backend might return 'roomList' instead of 'rooms')
+        if (data.roomList && data.roomList.length > 0) {
+            data.rooms = data.roomList.map((room: any) => ({
+                id: room.id || Math.random(), // Ensure ID
+                name: room.roomName || room.name || '未知房型',
+                price: room.price || 0, // Backend might return null price
+                imageUrl: room.imageUrl || 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?q=80&w=800&auto=format&fit=crop', // Fallback image
+                tags: room.isWindow === '是' ? ['有窗', room.bedType] : [room.bedType],
+                area: room.area || '',
+                bed: room.bedType || '',
+                stock: room.stock !== null && room.stock !== undefined ? room.stock : 99 // Default to 99 if null
+            }));
+        }
+
+        // 2. Data Adapter for Images
+        // 优先使用后端返回的 images
+        if (!data.images || data.images.length === 0) {
+            // 如果 images 数组为空，尝试使用单张 imageUrl
+            if (data.imageUrl) {
+                 data.images = [data.imageUrl];
+            } else {
+                 // Default images if nothing exists
+                 data.images = [
+                    'https://images.unsplash.com/photo-1566073771259-6a8506099945?q=80&w=1200&auto=format&fit=crop',
+                    'https://images.unsplash.com/photo-1582719508461-905c673771fd?q=80&w=1200&auto=format&fit=crop'
+                 ];
+            }
+        }
+
+        // 3. Ensure other fields
+        data.phone = data.phone || '0311-88888888';
+        data.name = data.hotelName || data.name; // Map hotelName to name
+    }
+
+    return response.data;
+  } catch (error) {
+    // Basic Error Handling
+    console.error('Fetch hotel detail failed', error);
+    throw error;
+  }
+};

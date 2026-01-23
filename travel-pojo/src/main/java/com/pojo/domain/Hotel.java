@@ -67,7 +67,7 @@ public class Hotel {
      * 酒店特色
      */
     @TableField(value = "characteristic")
-    private Integer characteristic;
+    private String characteristic;
 
     /**
      * 今日营业时间

@@ -35,6 +35,8 @@ public class WebConfig implements WebMvcConfigurer {
                         "/travel/upload",
                         "/travel/ip/city",
                         "/travel/view/list",
-                        "/travel/view/detail");
+                        "/travel/view/detail",
+                        "/travel/hotel/list",
+                        "/travel/hotel/detail");
     }
 }

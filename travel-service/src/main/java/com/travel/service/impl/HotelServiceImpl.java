@@ -4,18 +4,24 @@ import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.common.domain.dto.PageDTO;
+import com.common.exceptions.BadRequestException;
+import com.pojo.domain.CityCode;
 import com.pojo.domain.Hotel;
+import com.pojo.domain.HotelRoomInventory;
+import com.pojo.domain.HotelRoomType;
+import com.pojo.vo.HotelDetailVO;
 import com.pojo.vo.HotelListVO;
 import com.travel.mapper.HotelMapper;
+import com.travel.service.CityCodeService;
+import com.travel.service.HotelRoomInventoryService;
+import com.travel.service.HotelRoomTypeService;
 import com.travel.service.HotelService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -24,7 +30,12 @@ import java.util.stream.Collectors;
 * @createDate 2026-01-21 12:11:21
 */
 @Service
+@RequiredArgsConstructor
 public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements HotelService{
+
+    private final CityCodeService cityCodeService;
+    private final HotelRoomTypeService hotelRoomTypeService;
+    private final HotelRoomInventoryService hotelRoomInventoryService;
 
     @Transactional
     @Override
@@ -130,17 +141,92 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
     }
 
     @Override
-    public PageDTO<HotelListVO> hotelListQuery(String cityName, Integer pageNum, String currentLocation, String startHousingTime, String endHousingTime, Integer peopleNum,
+    public PageDTO<HotelListVO> hotelListQuery(String adCode, Integer pageNum, String currentLocation, String startHousingTime, String endHousingTime, Integer peopleNum,
                                                String name, Integer minPrice, Integer maxPrice, Integer characteristic, String typeCode, Integer brand, Integer sortType) {
 
-        List<Hotel> hotelList = this.lambdaQuery()
-                .eq(Hotel::getCityName, cityName).list();
-
-        if (CollectionUtil.isEmpty(hotelList)) {
+        CityCode cityCode = cityCodeService.lambdaQuery()
+                .eq(CityCode::getAdCode, adCode).one();
+        if (cityCode == null) {
             return PageDTO.empty(new Page<>());
         }
 
-        return null;
+        String cityAdName = cityCode.getName();
+        Page<Hotel> page = new Page<>(pageNum, 5);
+        Page<Hotel> hotelPage = this.lambdaQuery()
+                .eq(Hotel::getAdName, cityAdName)
+                .page(page);
+
+        List<Hotel> hotelList = hotelPage.getRecords();
+        List<HotelListVO> hotelListVOList = new ArrayList<>();
+        for (Hotel hotel : hotelList) {
+            HotelListVO hotelListVO = new HotelListVO();
+            hotelListVO.setHotelId(hotel.getHotelId());
+            hotelListVO.setName(hotel.getName());
+            hotelListVO.setLocation(hotel.getLocation());
+            hotelListVO.setAddress(hotel.getAddress());
+            hotelListVO.setRating(hotel.getRating());
+            hotelListVO.setMinPrice(hotel.getMinPrice());
+            hotelListVO.setImageUrl(hotel.getImageUrl());
+            hotelListVOList.add(hotelListVO);
+        }
+
+        return PageDTO.of(hotelPage,hotelListVOList);
+    }
+
+    @Override
+    public HotelDetailVO hotelDetailQuery(String hotelId) {
+
+        Hotel hotel = this.lambdaQuery().eq(Hotel::getHotelId, hotelId).one();
+        if (hotel == null) {
+            throw new BadRequestException("当前酒店暂无房型信息");
+        }
+
+        HotelDetailVO hotelDetailVO = new HotelDetailVO();
+        hotelDetailVO.setHotelName(hotel.getName());
+        hotelDetailVO.setLocation(hotel.getLocation());
+        hotelDetailVO.setAddress(hotel.getAddress());
+        hotelDetailVO.setRating(hotel.getRating());
+        hotelDetailVO.setCharacteristic(hotel.getCharacteristic());
+        hotelDetailVO.setImageUrl(hotel.getImageUrl());
+        hotelDetailVO.setDescription(hotel.getDescription());
+
+        Integer id = hotel.getId();
+        List<HotelRoomType> hotelRoomTypeList = hotelRoomTypeService.lambdaQuery()
+                .eq(HotelRoomType::getHotelId, id)
+                .list();
+
+        List<Long> roomTypeIdList = hotelRoomTypeList.stream().map(HotelRoomType::getId).toList();
+
+        List<HotelRoomInventory> hotelRoomInventoryList = hotelRoomInventoryService.lambdaQuery()
+                .in(HotelRoomInventory::getRoomTypeId, roomTypeIdList)
+                .list();
+
+        Map<Long, HotelRoomInventory> hotelRoomInventoryMap = new HashMap<>();
+        if (CollectionUtil.isNotEmpty(hotelRoomInventoryList)) {
+            hotelRoomInventoryMap = hotelRoomInventoryList.stream()
+                    .collect(Collectors.toMap(HotelRoomInventory::getRoomTypeId, r -> r));
+        }
+
+        if (CollectionUtil.isNotEmpty(hotelRoomTypeList)) {
+            List<HotelDetailVO.Room> roomList = new ArrayList<>();
+
+            for (HotelRoomType hotelRoomType : hotelRoomTypeList) {
+                HotelDetailVO.Room room = new HotelDetailVO.Room();
+                room.setRoomName(hotelRoomType.getName());
+                room.setArea(hotelRoomType.getArea());
+                room.setBedType(hotelRoomType.getBedType());
+                room.setIsWindow(hotelRoomType.getIsWindow() == 1 ? "是" : "否");
+                room.setMaxPeople(hotelRoomType.getMaxPeople());
+                room.setImageUrl(hotelRoomType.getImageUrl());
+                if (CollectionUtil.isNotEmpty(hotelRoomInventoryMap) && hotelRoomInventoryMap.containsKey(hotelRoomType.getId())) {
+                    room.setPrice(hotelRoomInventoryMap.get(hotelRoomType.getId()).getPrice());
+                    room.setStock(hotelRoomInventoryMap.get(hotelRoomType.getId()).getStock());
+                }
+                roomList.add(room);
+            }
+            hotelDetailVO.setRoomList(roomList);
+        }
+        return hotelDetailVO;
     }
 }
 

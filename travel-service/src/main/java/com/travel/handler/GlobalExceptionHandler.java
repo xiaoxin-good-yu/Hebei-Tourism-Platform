@@ -2,7 +2,7 @@ package com.travel.handler;
 
 
 import com.common.domain.R;
-import com.common.exceptions.BadRequestException;
+import com.common.exceptions.CommonException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 public class GlobalExceptionHandler{
 
     @ExceptionHandler(Exception.class)
-    public R<Void> handleException(BadRequestException e) {
+    public R<Void> handleException(CommonException e) {
         return R.error(e.getCode(), e.getMessage());
     }
 

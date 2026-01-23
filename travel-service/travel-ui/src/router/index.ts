@@ -24,6 +24,16 @@ const router = createRouter({
       component: () => import('../views/HotelView.vue')
     },
     {
+      path: '/hotel/map',
+      name: 'hotel-map',
+      component: () => import('../views/HotelMapView.vue')
+    },
+    {
+      path: '/hotel/:id',
+      name: 'hotel-detail',
+      component: () => import('../views/HotelDetailView.vue')
+    },
+    {
       path: '/food',
       name: 'food',
       component: () => import('../views/FoodView.vue')
@@ -57,7 +67,7 @@ const router = createRouter({
 })
 
 // 路由白名单（无需登录即可访问的页面）
-const whiteList = ['home', 'login', 'register', 'scenic', 'scenic-detail', 'hotel', 'food', 'points', 'reset-password']
+const whiteList = ['home', 'login', 'register', 'scenic', 'scenic-detail', 'hotel', 'hotel-detail', 'hotel-map', 'food', 'points', 'reset-password']
 
 router.beforeEach((to, from, next) => {
   const token = localStorage.getItem('token')

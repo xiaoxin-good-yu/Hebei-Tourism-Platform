@@ -60,16 +60,16 @@
                             <span class="sub-text">选择具体区县</span>
                           </div>
                           <div class="district-grid">
-                            <div class="district-item all-item" @click="selectCity(activeCity.name)">
+                            <div class="district-item all-item" @click="selectCity(activeCity.name, activeCity.adcode)">
                               全城
                             </div>
                             <div 
                               v-for="dist in activeCity.districts" 
-                              :key="dist" 
+                              :key="dist.adcode" 
                               class="district-item"
-                              @click="selectCity(dist)"
+                              @click="selectCity(dist.name, dist.adcode)"
                             >
-                              {{ dist }}
+                              {{ dist.name }}
                             </div>
                           </div>
                         </template>
@@ -123,11 +123,11 @@
               <div class="search-field keyword-field">
                 <div class="label">关键词</div>
                 <div class="value">
-                  <el-input v-model="searchForm.keyword" class="transparent-input" placeholder="位置 / 品牌 / 酒店" />
+                  <el-input v-model="searchForm.keyword" class="transparent-input" placeholder="位置 / 品牌 / 酒店" @keyup.enter="searchHotels" />
                 </div>
               </div>
 
-              <el-button type="primary" class="search-btn" round>
+              <el-button type="primary" class="search-btn" round @click="searchHotels">
                 <el-icon class="search-icon"><Search /></el-icon>
                 搜索
               </el-button>
@@ -146,54 +146,57 @@
                 </div>
               </div>
 
-              <!-- 价格筛选 -->
-              <div class="filter-group">
-                <div class="group-title">价格范围</div>
-                <div class="price-slider">
-                  <el-slider v-model="priceRange" range :max="3000" :step="100" />
-                  <div class="price-range-text">¥{{ priceRange[0] }} - ¥{{ priceRange[1] }}+</div>
+              <!-- 统一的筛选大卡片 -->
+              <div class="filters-container-card">
+                <!-- 价格筛选 -->
+                <div class="filter-group">
+                  <div class="group-title">价格范围</div>
+                  <div class="price-slider">
+                    <el-slider v-model="priceRange" range :max="3000" :step="100" />
+                    <div class="price-range-text">¥{{ priceRange[0] }} - ¥{{ priceRange[1] }}+</div>
+                  </div>
                 </div>
-              </div>
 
-              <!-- 热门筛选 -->
-              <div class="filter-group">
-                <div class="group-title">热门筛选</div>
-                <div class="checkbox-grid">
-                  <el-checkbox-group v-model="selectedFilters">
-                    <el-checkbox label="免费取消" class="custom-checkbox" />
-                    <el-checkbox label="立即确认" class="custom-checkbox" />
-                    <el-checkbox label="含早餐" class="custom-checkbox" />
-                    <el-checkbox label="免费停车" class="custom-checkbox" />
-                    <el-checkbox label="游泳池" class="custom-checkbox" />
-                    <el-checkbox label="健身房" class="custom-checkbox" />
-                  </el-checkbox-group>
+                <!-- 热门筛选 -->
+                <div class="filter-group">
+                  <div class="group-title">热门筛选</div>
+                  <div class="checkbox-grid">
+                    <el-checkbox-group v-model="hotFilters">
+                      <el-checkbox label="免费取消" class="custom-checkbox" />
+                      <el-checkbox label="立即确认" class="custom-checkbox" />
+                      <el-checkbox label="含早餐" class="custom-checkbox" />
+                      <el-checkbox label="免费停车" class="custom-checkbox" />
+                      <el-checkbox label="游泳池" class="custom-checkbox" />
+                      <el-checkbox label="健身房" class="custom-checkbox" />
+                    </el-checkbox-group>
+                  </div>
                 </div>
-              </div>
 
-              <!-- 住宿类型 -->
-              <div class="filter-group">
-                <div class="group-title">住宿类型</div>
-                <div class="checkbox-grid">
-                  <el-checkbox-group v-model="selectedFilters">
-                    <el-checkbox label="豪华酒店" class="custom-checkbox" />
-                    <el-checkbox label="经济型" class="custom-checkbox" />
-                    <el-checkbox label="民宿公寓" class="custom-checkbox" />
-                    <el-checkbox label="度假村" class="custom-checkbox" />
-                  </el-checkbox-group>
+                <!-- 住宿类型 -->
+                <div class="filter-group">
+                  <div class="group-title">住宿类型</div>
+                  <div class="checkbox-grid">
+                    <el-checkbox-group v-model="typeFilters">
+                      <el-checkbox label="豪华酒店" class="custom-checkbox" />
+                      <el-checkbox label="经济型" class="custom-checkbox" />
+                      <el-checkbox label="民宿公寓" class="custom-checkbox" />
+                      <el-checkbox label="度假村" class="custom-checkbox" />
+                    </el-checkbox-group>
+                  </div>
                 </div>
-              </div>
-              
-               <!-- 品牌 -->
-               <div class="filter-group">
-                <div class="group-title">品牌连锁</div>
-                <div class="checkbox-grid">
-                  <el-checkbox-group v-model="selectedFilters">
-                    <el-checkbox label="喜来登" class="custom-checkbox" />
-                    <el-checkbox label="希尔顿" class="custom-checkbox" />
-                    <el-checkbox label="万豪" class="custom-checkbox" />
-                    <el-checkbox label="全季" class="custom-checkbox" />
-                    <el-checkbox label="亚朵" class="custom-checkbox" />
-                  </el-checkbox-group>
+                
+                 <!-- 品牌 -->
+                 <div class="filter-group">
+                  <div class="group-title">品牌连锁</div>
+                  <div class="checkbox-grid">
+                    <el-checkbox-group v-model="brandFilters">
+                      <el-checkbox label="喜来登" class="custom-checkbox" />
+                      <el-checkbox label="希尔顿" class="custom-checkbox" />
+                      <el-checkbox label="万豪" class="custom-checkbox" />
+                      <el-checkbox label="全季" class="custom-checkbox" />
+                      <el-checkbox label="亚朵" class="custom-checkbox" />
+                    </el-checkbox-group>
+                  </div>
                 </div>
               </div>
             </aside>
@@ -203,21 +206,21 @@
               <!-- 顶部工具条 -->
               <div class="list-toolbar">
                 <div class="result-count">
-                  共找到 <span>{{ hotels.length }}</span> 家好评酒店
+                  共找到 <span>{{ totalHotels }}</span> 家好评酒店
                 </div>
                 <div class="sort-tabs">
-                  <span class="sort-item active">推荐排序</span>
-                  <span class="sort-item">评分最高</span>
-                  <span class="sort-item">价格最低</span>
-                  <span class="sort-item">距离最近</span>
+                  <span class="sort-item" :class="{ active: sortType === 0 }" @click="sortType = 0">推荐排序</span>
+                  <span class="sort-item" :class="{ active: sortType === 1 }" @click="sortType = 1">评分最高</span>
+                  <span class="sort-item" :class="{ active: sortType === 2 }" @click="sortType = 2">价格最低</span>
+                  <span class="sort-item" :class="{ active: sortType === 3 }" @click="sortType = 3">距离最近</span>
                 </div>
               </div>
 
               <!-- 酒店列表 -->
-              <div class="hotel-list">
-                <div class="hotel-card" v-for="hotel in hotels" :key="hotel.id">
+              <div class="hotel-list" v-loading="loading">
+                <div class="hotel-card" v-for="hotel in hotels" :key="hotel.hotelId || hotel.id || Math.random()">
                   <div class="card-left">
-                    <img :src="hotel.image" :alt="hotel.name" class="hotel-img" />
+                    <img :src="hotel.imageUrl" :alt="hotel.name" class="hotel-img" />
                     <div class="favorite-btn">
                       <el-icon><Star /></el-icon>
                     </div>
@@ -227,10 +230,10 @@
                     <div class="hotel-header">
                       <h3 class="hotel-name">{{ hotel.name }}</h3>
                       <div class="hotel-badges">
-                        <span class="badge diamond" v-if="hotel.level.includes('豪华')">
-                          <el-icon><Trophy /></el-icon> {{ hotel.level }}
+                        <span class="badge diamond" v-if="hotel.typecode?.includes('豪华')">
+                          <el-icon><Trophy /></el-icon> {{ hotel.typecode }}
                         </span>
-                        <span class="badge" v-else>{{ hotel.level }}</span>
+                        <span class="badge" v-else>{{ hotel.typecode }}</span>
                       </div>
                     </div>
 
@@ -238,35 +241,49 @@
                       <div class="score-badge">{{ hotel.rating }}</div>
                       <div class="rating-info">
                         <span class="rating-text">超棒</span>
-                        <span class="review-count">{{ hotel.reviews }}条点评</span>
+                        <!-- <span class="review-count">{{ hotel.reviews }}条点评</span> -->
                       </div>
                     </div>
 
                     <div class="hotel-location">
                       <el-icon><MapLocation /></el-icon>
-                      {{ hotel.location }}
+                      {{ hotel.cityName }} · {{ hotel.adName }} · {{ hotel.address }}
                       <span class="map-link">查看地图</span>
                     </div>
 
                     <div class="hotel-tags">
-                      <span class="tag" v-for="tag in hotel.tags" :key="tag">{{ tag }}</span>
+                      <!-- Use characteristic as tag or brand -->
+                      <!-- <span class="tag" v-for="tag in hotel.tags" :key="tag">{{ tag }}</span> -->
                     </div>
                   </div>
 
                   <div class="card-right">
                     <div class="price-section">
-                      <div class="original-price" v-if="hotel.originalPrice > hotel.price">¥{{ hotel.originalPrice }}</div>
+                      <!-- <div class="original-price" v-if="hotel.originalPrice > hotel.price">¥{{ hotel.originalPrice }}</div> -->
                       <div class="current-price">
                         <span class="symbol">¥</span>
-                        <span class="num">{{ hotel.price }}</span>
+                        <span class="num">{{ hotel.cost }}</span>
                         <span class="unit">起</span>
                       </div>
                       <div class="tax-info">已含税费</div>
                     </div>
                     <div class="action-section">
-                      <el-button type="primary" class="book-btn" round>查看详情</el-button>
+                      <el-button type="primary" class="book-btn" round @click="navigateToDetail(hotel)">查看详情</el-button>
                     </div>
                   </div>
+                </div>
+                <el-empty v-if="!loading && hotels.length === 0" description="暂无符合条件的酒店" />
+                
+                <!-- Pagination -->
+                <div class="pagination-container" v-if="totalHotels > 0">
+                  <el-pagination
+                    v-model:current-page="pageNum"
+                    :page-size="5" 
+                    :total="totalHotels"
+                    layout="prev, pager, next, jumper"
+                    background
+                    @current-change="handlePageChange"
+                  />
                 </div>
               </div>
             </main>
@@ -279,14 +296,17 @@
 
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
 import { Search, MapLocation, User, Calendar, Star, Trophy, Position, ArrowRight } from '@element-plus/icons-vue'
 import { getUserCity } from '@/api/user'
+import { fetchHotelList, type HotelVO } from '@/api/hotel'
 import { HEBEI_CITIES, type City } from '@/constants/cities'
 
 const route = useRoute()
+const router = useRouter()
 
+// Search Form
 const searchForm = ref({
   city: '定位中',
   dates: '',
@@ -294,7 +314,32 @@ const searchForm = ref({
   keyword: ''
 })
 
-// Date Logic
+// Query Parameters State
+const pageNum = ref(1)
+const currentLocation = ref('')
+const selectedAdCode = ref('') // Stores the adCode of the selected city/district
+
+// Filter States
+const hotFilters = ref<string[]>([])
+const typeFilters = ref<string[]>([])
+const brandFilters = ref<string[]>([])
+const priceRange = ref([0, 3000])
+const sortType = ref(0) // 0: Recommend, 1: Rating, 2: Price Low, 3: Distance
+
+// Mappings (Mock IDs for backend)
+const CHARACTERISTIC_MAP: Record<string, number> = {
+  '免费取消': 1, '立即确认': 2, '含早餐': 3, '免费停车': 4, '游泳池': 5, '健身房': 6
+}
+const BRAND_MAP: Record<string, number> = {
+  '喜来登': 1, '希尔顿': 2, '万豪': 3, '全季': 4, '亚朵': 5
+}
+
+// Data
+const hotels = ref<HotelVO[]>([])
+const totalHotels = ref(0)
+const loading = ref(false)
+
+// ... Date Logic (Keep existing code) ...
 const today = new Date()
 const tomorrow = new Date(today)
 tomorrow.setDate(today.getDate() + 1)
@@ -324,33 +369,36 @@ const stayDays = computed(() => {
 })
 
 const handleDateChange = (val: any) => {
-  console.log('Date changed:', val)
-  // Ensure we have valid dates
-  if (val && val.length === 2) {
-    // Force update if needed, though v-model should handle it
-  }
+  searchHotels() // Refresh on date change
 }
 
-// Sync to searchForm (optional)
+// Sync to searchForm
 watch(dateRange, () => {
   searchForm.value.dates = `${formattedStartDate.value} - ${formattedEndDate.value}`
 }, { immediate: true })
 
-const locationCity = ref('上海') // Default fallback
-const activeCity = ref<City | null>(null) // Currently hovered/selected city in the list
+const locationCity = ref('上海') 
+const locationAdCode = ref('') // AdCode from IP location
+const activeCity = ref<City | null>(null)
 
+// City Selection Logic
 const fetchCity = async () => {
   try {
-    const { city } = await getUserCity()
-    locationCity.value = city || '上海'
-    // If it's initial load and we haven't set a city yet, use location
-    if (searchForm.value.city === '定位中') {
+    const res = await getUserCity()
+    locationCity.value = res.city || '上海'
+    locationAdCode.value = res.adcode || ''
+    
+    // Initial load: Only set to location if searchForm.city is default "定位中"
+    // AND if there are no query params (user didn't navigate back with preserved state)
+    if (searchForm.value.city === '定位中' && !route.query.city) {
       searchForm.value.city = locationCity.value
+      selectedAdCode.value = locationAdCode.value
+      updateUrlState() // Save location to URL immediately
     }
   } catch {
-    locationCity.value = '上海'
     if (searchForm.value.city === '定位中') {
-      searchForm.value.city = '上海'
+       locationCity.value = '上海'
+       searchForm.value.city = '上海'
     }
   }
 }
@@ -359,121 +407,186 @@ const handleCityClick = (city: City) => {
   activeCity.value = city
 }
 
-const selectCity = (cityName: string) => {
-  searchForm.value.city = cityName
-  // Close popover logic is handled by Element Plus if we click outside, 
-  // but for explicit close we might need a ref to popover. 
-  // However, usually selecting an item should close it.
-  // We can use document.body.click() hack or a proper visible binding if needed.
-  // For now, let's just set the value.
+const selectCity = (name: string, adcode: string) => {
+  searchForm.value.city = name
+  selectedAdCode.value = adcode
+  activeCity.value = null // Close dropdown logic (if implemented)
+  document.body.click() // Close popover hack
+  searchHotels()
 }
 
 const useCurrentLocation = () => {
   searchForm.value.city = locationCity.value
+  selectedAdCode.value = locationAdCode.value
+  document.body.click()
+  searchHotels()
 }
+
+// Geolocation
+const getGeoLocation = () => {
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        currentLocation.value = `${position.coords.latitude},${position.coords.longitude}`
+      },
+      (error) => {
+        console.warn('Geolocation failed', error)
+        // Fallback or empty
+      }
+    )
+  }
+}
+
+// Sync state to URL
+const updateUrlState = () => {
+  router.replace({
+    query: {
+      ...route.query,
+      city: searchForm.value.city,
+      adCode: selectedAdCode.value,
+      keyword: searchForm.value.keyword,
+      dates: searchForm.value.dates,
+      people: searchForm.value.people
+    }
+  })
+}
+
+// Main Search Function
+const searchHotels = async () => {
+  updateUrlState() // Persist state to URL
+  loading.value = true
+  try {
+    // Parse inputs
+    const people = parseInt(searchForm.value.people) || 2
+    
+    // Get single characteristic/brand (first selected)
+    const firstHotFilter = hotFilters.value[0]
+    const characteristic = firstHotFilter ? CHARACTERISTIC_MAP[firstHotFilter] : undefined
+    const brand = brandFilters.value.length > 0 ? BRAND_MAP[brandFilters.value[0] as keyof typeof BRAND_MAP] : undefined
+    const typeCode = typeFilters.value.length > 0 ? typeFilters.value[0] : undefined // Pass string directly
+
+    const res = await fetchHotelList({
+      adCode: selectedAdCode.value || '130100', // Default to Shijiazhuang if empty
+      pageNum: pageNum.value,
+      currentLocation: currentLocation.value,
+      startHousingTime: dateRange.value?.[0] ? dateRange.value[0].toISOString().split('T')[0] : undefined,
+      endHousingTime: dateRange.value?.[1] ? dateRange.value[1].toISOString().split('T')[0] : undefined,
+      peopleNum: people,
+      name: searchForm.value.keyword,
+      minPrice: priceRange.value[0],
+      maxPrice: priceRange.value[1],
+      characteristic,
+      typeCode,
+      brand,
+      sortType: sortType.value
+    })
+    
+    if (res.code === 200 && res.data) {
+      // Handle the nested structure from backend: data.data.list
+      const resultData = res.data as any
+      if (resultData.list) {
+        hotels.value = resultData.list
+        totalHotels.value = resultData.total
+      } else {
+        // Fallback if structure matches interface
+        hotels.value = res.data.list || []
+        totalHotels.value = res.data.total || 0
+      }
+    }
+  } catch (e) {
+    console.error(e)
+  } finally {
+    loading.value = false
+  }
+}
+
+const handlePageChange = (val: number) => {
+  pageNum.value = val
+  searchHotels()
+  // Scroll to top of list
+  const listElement = document.querySelector('.hotel-list-section')
+  if (listElement) {
+    listElement.scrollIntoView({ behavior: 'smooth' })
+  }
+}
+
+const navigateToDetail = (hotel: HotelVO) => {
+  const id = hotel.hotelId || hotel.id
+  console.log('Navigating to detail for hotel:', id, hotel)
+  if (id) {
+    router.push({ 
+        name: 'hotel-detail', 
+        params: { id },
+        query: {
+            city: searchForm.value.city,
+            adCode: selectedAdCode.value,
+            keyword: searchForm.value.keyword
+        }
+    })
+  } else {
+    console.warn('Hotel ID missing:', hotel)
+    alert('无法跳转：该酒店数据缺失ID，请联系管理员。详情见控制台。')
+  }
+}
+
+// Watchers for filters
+watch([priceRange, hotFilters, typeFilters, brandFilters, sortType], () => {
+  pageNum.value = 1
+  searchHotels()
+})
 
 onMounted(() => {
   fetchCity()
+  getGeoLocation()
+  
+  // Restore from query params if available (when returning from detail)
+  if (route.query.city) {
+      searchForm.value.city = route.query.city as string
+  }
+  if (route.query.adCode) {
+      selectedAdCode.value = route.query.adCode as string
+  }
   if (route.query.keyword) {
     searchForm.value.keyword = route.query.keyword as string
   }
+  if (route.query.people) {
+    searchForm.value.people = route.query.people as string
+  }
+  
+  // Delay initial search slightly to allow city fetch? 
+  // Or just search with defaults.
+  setTimeout(() => searchHotels(), 500)
 })
 
-const priceRange = ref([0, 3000])
-const selectedFilters = ref<string[]>([])
-
-// Mock Data
-const hotels = ref([
-  {
-    id: 1,
-    name: '上海浦东喜来登由由大酒店',
-    image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80',
-    rating: 4.8,
-    reviews: 2883,
-    level: '豪华型',
-    location: '浦东新区 · 距离市中心 4.5km',
-    tags: ['环境优雅', '服务周到', 'SPA', '泳池'],
-    roomType: '高级大床房',
-    capacity: '2人',
-    price: 850,
-    originalPrice: 1000
-  },
-  {
-    id: 2,
-    name: '上海静安瑞吉酒店',
-    image: 'https://images.unsplash.com/photo-1582719508461-905c673771fd?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80',
-    rating: 4.9,
-    reviews: 6614,
-    level: '豪华型',
-    location: '静安区 · 距离市中心 1.2km',
-    tags: ['管家服务', '海派摩登', '行政酒廊'],
-    roomType: '豪华双床房',
-    capacity: '2人',
-    price: 1200,
-    originalPrice: 1500
-  },
-  {
-    id: 3,
-    name: '上海外滩W酒店',
-    image: 'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80',
-    rating: 4.7,
-    reviews: 3200,
-    level: '豪华型',
-    location: '虹口区 · 距离外滩 0.5km',
-    tags: ['时尚设计', '网红打卡', '江景房'],
-    roomType: '奇妙客房',
-    capacity: '2人',
-    price: 2100,
-    originalPrice: 2500
-  },
-  {
-    id: 4,
-    name: '上海和平饭店',
-    image: 'https://images.unsplash.com/photo-1561501900-3701fa6a0864?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80',
-    rating: 4.9,
-    reviews: 1500,
-    level: '历史经典',
-    location: '黄浦区 · 外滩核心区',
-    tags: ['历史悠久', '奢华体验', '爵士乐'],
-    roomType: '费尔蒙大床房',
-    capacity: '2人',
-    price: 2800,
-    originalPrice: 3200
-  },
-  {
-    id: 5,
-    name: '上海迪士尼乐园酒店',
-    image: 'https://images.unsplash.com/photo-1560624052-449f5ddf0c31?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80',
-    rating: 4.8,
-    reviews: 5000,
-    level: '主题乐园',
-    location: '浦东新区 · 迪士尼度假区',
-    tags: ['亲子首选', '童话世界', '接驳车'],
-    roomType: '豪华花园景观房',
-    capacity: '2大1小',
-    price: 3500,
-    originalPrice: 4000
-  }
-])
+// ... Mock Data Removed ...
 </script>
 
 <style scoped>
 .common-layout {
-  min-height: 100vh;
+  height: 100vh;
   background-color: #f6f9fc;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  overflow: hidden;
+}
+
+.page-container {
+  height: 100%;
 }
 
 .main-content-wrapper {
   padding: 0;
-  overflow: visible;
+  overflow: hidden;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 .hotel-page-container {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding-bottom: 60px;
+  height: 100%;
+  overflow: hidden;
 }
 
 /* 顶部搜索栏 - 悬浮胶囊 */
@@ -484,9 +597,8 @@ const hotels = ref([
   box-shadow: 0 4px 20px rgba(0,0,0,0.03);
   display: flex;
   justify-content: center;
-  position: sticky;
-  top: 0;
   z-index: 100;
+  flex-shrink: 0;
 }
 
 .search-box {
@@ -593,65 +705,149 @@ const hotels = ref([
   display: flex;
   gap: 32px;
   padding: 0 20px;
+  flex: 1;
+  overflow: hidden;
+  padding-bottom: 20px;
 }
 
 /* 侧边栏 */
 .filters-sidebar {
   width: 280px;
   flex-shrink: 0;
+  overflow-y: auto;
+  padding: 4px; /* Slight padding for shadow */
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
+/* Hide scrollbar for sidebar */
+.filters-sidebar::-webkit-scrollbar {
+  width: 0; /* 隐藏滚动条 */
+  background: transparent;
+}
+/* 兼容 Firefox */
+.filters-sidebar {
+  scrollbar-width: none;
+}
+
+/* 统一的筛选大卡片容器 */
+.filters-container-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  border: 1px solid rgba(0,0,0,0.02);
+}
+
+/* Map Card 保持独立或放入其中均可，这里保持独立在上方 */
 .map-card {
-  height: 120px;
-  background-image: url('@/assets/images/login.jpg'); /* 可以换成地图背景图 */
+  height: 140px; /* 增加高度 */
+  border-radius: 16px; /* 更圆润的角 */
+  overflow: hidden;
+  position: relative;
+  cursor: pointer;
+  background-image: url('https://images.unsplash.com/photo-1524661135-423995f22d0b?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80');
   background-size: cover;
   background-position: center;
-  border-radius: 16px;
-  margin-bottom: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-  transition: all 0.3s;
-  position: relative;
-  overflow: hidden;
-}
-
-.map-card::before {
-  content: '';
-  position: absolute;
-  top:0; left:0; right:0; bottom:0;
-  background: rgba(0,0,0,0.2);
+  box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+  transition: all 0.3s ease;
+  flex-shrink: 0;
+  border: 2px solid #fff; /* 增加白边提升质感 */
 }
 
 .map-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+  box-shadow: 0 12px 28px rgba(0,0,0,0.15);
 }
 
 .map-content {
-  position: relative;
-  background: #fff;
-  padding: 8px 20px;
-  border-radius: 20px;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(rgba(0,0,0,0.1), rgba(0,0,0,0.5)); /* 渐变遮罩 */
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  color: #fff;
   font-weight: 600;
-  color: #303133;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  gap: 10px;
+  backdrop-filter: blur(0px); /* 去除模糊，保持图片清晰 */
 }
 
+.map-icon {
+  font-size: 20px;
+  background: rgba(255,255,255,0.95);
+  color: #409eff; /* 品牌色 */
+  padding: 10px;
+  border-radius: 12px; /* 方圆形 */
+  box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+}
+
+/* 筛选组样式重置 */
 .filter-group {
-  margin-bottom: 32px;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+/* 优化分割线 */
+.filter-group:not(:last-child) {
+  border-bottom: 1px dashed #ebeef5; /* 虚线分割更柔和 */
+  padding-bottom: 24px;
 }
 
 .group-title {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
-  color: #1a1a1a;
-  margin-bottom: 16px;
+  color: #1f2d3d; /* 更深的颜色 */
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  letter-spacing: 0.5px;
+}
+
+/* 自定义 Checkbox 样式优化 */
+.checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px 8px;
+}
+
+.custom-checkbox {
+  margin-right: 0 !important;
+  height: auto;
+}
+
+.custom-checkbox :deep(.el-checkbox__label) {
+  font-size: 13px;
+  color: #606266;
+  padding-left: 8px;
+}
+
+.custom-checkbox:hover :deep(.el-checkbox__label) {
+  color: #409eff;
+}
+
+/* 价格滑块优化 */
+.price-slider {
+  padding: 0 8px;
+}
+
+.price-range-text {
+  margin-top: 12px;
+  text-align: center;
+  color: #409eff;
+  font-weight: 600;
+  font-size: 14px;
+  background: #ecf5ff;
+  padding: 6px;
+  border-radius: 6px;
 }
 
 .price-range-text {
@@ -685,6 +881,9 @@ const hotels = ref([
 /* 列表区域 */
 .hotel-list-section {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .list-toolbar {
@@ -696,6 +895,7 @@ const hotels = ref([
   padding: 16px 24px;
   border-radius: 12px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+  flex-shrink: 0;
 }
 
 .result-count {
@@ -743,11 +943,32 @@ const hotels = ref([
   border-radius: 2px;
 }
 
-/* 酒店卡片 */
+/* 酒店列表 */
 .hotel-list {
   display: flex;
   flex-direction: column;
   gap: 20px;
+  overflow-y: auto;
+  padding: 4px;
+  padding-bottom: 20px;
+  flex: 1;
+}
+
+.hotel-list::-webkit-scrollbar {
+  width: 8px;
+}
+
+.hotel-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.hotel-list::-webkit-scrollbar-thumb {
+  background: #dcdfe6;
+  border-radius: 4px;
+}
+
+.hotel-list::-webkit-scrollbar-thumb:hover {
+  background: #c0c4cc;
 }
 
 .hotel-card {
@@ -1068,6 +1289,30 @@ const hotels = ref([
   .action-section {
     width: 120px;
   }
+}
+
+.pagination-container {
+  display: flex;
+  justify-content: center;
+  margin-top: 32px;
+  padding-bottom: 24px;
+}
+
+.pagination-container :deep(.el-pagination.is-background .el-pager li:not(.is-disabled).is-active) {
+  background-color: #409eff;
+}
+
+.pagination-container :deep(.el-pagination.is-background .el-pager li) {
+  background-color: #fff;
+  border-radius: 8px;
+  font-weight: 500;
+  transition: all 0.2s;
+}
+
+.pagination-container :deep(.el-pagination.is-background .btn-prev),
+.pagination-container :deep(.el-pagination.is-background .btn-next) {
+  background-color: #fff;
+  border-radius: 8px;
 }
 </style>
 

@@ -1,0 +1,1069 @@
+<template>
+  <div class="common-layout">
+    <el-container class="page-container" direction="vertical">
+      <HeaderBar />
+      <el-main class="main-content">
+        <!-- Skeleton Loading State -->
+        <div class="detail-container" v-if="loading">
+          <div class="nav-header">
+            <el-skeleton animated>
+              <template #template>
+                <el-skeleton-item variant="text" style="width: 100px" />
+              </template>
+            </el-skeleton>
+          </div>
+          
+          <div class="gallery-section">
+            <el-skeleton animated item-class="gallery-grid" style="height: 100%">
+               <template #template>
+                  <el-skeleton-item variant="image" style="width: 100%; height: 400px; border-radius: 12px" />
+               </template>
+            </el-skeleton>
+          </div>
+
+          <div class="hotel-header-info">
+             <div class="header-left" style="width: 60%">
+               <el-skeleton animated :rows="3" />
+             </div>
+             <div class="header-right" style="width: 30%">
+               <el-skeleton animated :rows="3" />
+             </div>
+          </div>
+
+          <div class="content-wrapper">
+             <div class="left-column">
+                <el-skeleton animated :rows="10" />
+             </div>
+             <div class="right-column">
+                <el-skeleton animated :rows="5" />
+             </div>
+          </div>
+        </div>
+
+        <!-- Real Content -->
+        <div class="detail-container" v-else>
+          
+          <!-- Breadcrumb & Back -->
+          <div class="nav-header">
+             <el-button link @click="router.back()">
+               <el-icon><ArrowLeft /></el-icon> 返回搜索结果
+             </el-button>
+          </div>
+
+          <!-- Hotel Overview Section -->
+          <div class="hotel-overview-card">
+            <div class="overview-left-gallery">
+               <el-carousel trigger="click" height="360px" :interval="5000" arrow="hover">
+                  <el-carousel-item v-for="(img, idx) in bannerImages" :key="idx">
+                    <el-image 
+                      :src="img" 
+                      fit="cover" 
+                      class="overview-carousel-img"
+                      :preview-src-list="bannerImages"
+                      :initial-index="idx"
+                    />
+                  </el-carousel-item>
+               </el-carousel>
+            </div>
+            
+            <div class="overview-right-info">
+               <div class="info-header">
+                  <div class="title-badges">
+                      <span class="hotel-grade" v-if="hotelData.typecode">{{ hotelData.typecode }}</span>
+                      <div class="rating-badge" v-if="hotelData.rating">
+                        <span class="score">{{ hotelData.rating }}</span>
+                        <span class="text">超棒</span>
+                      </div>
+                   </div>
+                   <!-- Force Title Render -->
+                   <div class="hotel-title">{{ hotelData.name || '加载中...' }}</div>
+                   <div class="address-row">
+                      <el-icon><Location /></el-icon>
+                      <span>{{ hotelData.address }}</span>
+                   </div>
+               </div>
+               
+               <div class="info-footer">
+                  <div class="price-box-lg">
+                     <div class="price-row">
+                       <span class="currency">¥</span>
+                       <span class="amount">{{ hotelData.cost }}</span>
+                       <span class="unit">起</span>
+                     </div>
+                     <div class="tax-tip">已含税费，免费取消</div>
+                  </div>
+                  
+                  <div class="action-btns-lg">
+                      <div class="icon-actions">
+                        <el-button circle size="large" :type="isCollected ? 'warning' : ''" @click="toggleCollection">
+                          <el-icon><StarFilled v-if="isCollected" /><Star v-else /></el-icon>
+                        </el-button>
+                        <el-button circle size="large" :type="isLiked ? 'danger' : ''" @click="toggleLike">
+                          <el-icon><HeartWithType v-if="isLiked" /><Heart v-else /></el-icon>
+                        </el-button>
+                      </div>
+                      <el-button type="primary" class="reserve-btn-main" @click="scrollToRooms">
+                        立即预订
+                      </el-button>
+                  </div>
+               </div>
+            </div>
+          </div>
+
+          <!-- Main Content Grid -->
+          <div class="content-wrapper-vertical">
+            
+            <!-- Amenities (Simple) -->
+            <div class="amenities-section">
+                 <div class="amenity-item" v-for="(item, idx) in displayedAmenities" :key="idx">
+                   <el-icon class="amenity-icon"><component :is="item.icon" /></el-icon>
+                   <span>{{ item.name }}</span>
+                 </div>
+            </div>
+
+            <!-- 1. Rooms Section -->
+            <div class="section-block" id="rooms-anchor">
+              <h2 class="section-title">房型预订</h2>
+              
+              <!-- Table Header -->
+              <div class="room-table-header">
+                   <div class="th-room">房型信息</div>
+                   <div class="th-bed">床型</div>
+                   <div class="th-policy">政策</div>
+                   <div class="th-stock">剩余房量</div>
+                   <div class="th-price">价格</div>
+                   <div class="th-action"></div>
+              </div>
+
+              <div class="room-list-v2">
+                <template v-if="hotelData.rooms && hotelData.rooms.length > 0">
+                  <div class="room-row" v-for="room in hotelData.rooms" :key="room.id">
+                    <div class="td-room">
+                      <div class="room-thumb" @click="previewRoomImage(room.imageUrl)">
+                        <el-image :src="room.imageUrl || defaultImage" fit="cover" />
+                      </div>
+                      <div class="room-basic-info">
+                         <div class="name">{{ room.name }}</div>
+                         <div class="size">{{ room.area }}</div>
+                         <div class="tags">
+                           <span class="mini-tag" v-for="tag in room.tags" :key="tag">{{ tag }}</span>
+                         </div>
+                      </div>
+                    </div>
+                    <div class="td-bed">
+                      <el-icon><User /></el-icon> {{ room.bed }}
+                      <div class="sub-text">2人入住</div>
+                    </div>
+                    <div class="td-policy">
+                       <div class="policy-green"><el-icon><Check /></el-icon> 免费取消</div>
+                       <div class="policy-gray">需14:00后入住</div>
+                    </div>
+                    <!-- Stock Display (Standalone Column) -->
+                    <div class="td-stock">
+                       <div class="stock-info" v-if="room.stock !== undefined">
+                          <span :class="{'low-stock': room.stock < 5, 'has-stock': room.stock >= 5}">
+                             {{ room.stock > 0 ? `剩余 ${room.stock} 间` : '已售罄' }}
+                          </span>
+                       </div>
+                    </div>
+                    <div class="td-price">
+                       <div class="price-display">
+                         <span class="symbol">¥</span>
+                         <span class="num">{{ room.price }}</span>
+                       </div>
+                       <div class="tax-tip">已含税费</div>
+                    </div>
+                    <div class="td-action">
+                       <el-button type="primary" :disabled="room.stock === 0" @click="handleBookRoom(room)">
+                         {{ room.stock === 0 ? '满房' : '预订' }}
+                       </el-button>
+                    </div>
+                  </div>
+                </template>
+                <el-empty v-else description="暂无房型信息" />
+              </div>
+            </div>
+
+            <!-- 2. Reviews Section -->
+            <div class="section-block" id="comments">
+              <div class="section-header">
+                <h2 class="section-title">真实住客评价</h2>
+                <div class="review-summary">
+                   <span class="big-score">{{ hotelData.rating }}</span>
+                   <span class="total-reviews">({{ comments.length }}条评价)</span>
+                   <el-button type="primary" plain size="small" @click="showCommentDialog = true">写评价</el-button>
+                </div>
+              </div>
+              
+              <div class="comment-grid">
+                <div v-for="(comment, index) in comments" :key="index" class="comment-card">
+                  <div class="user-info">
+                    <el-avatar :size="32" :src="comment.avatar">{{ comment.nickName ? comment.nickName.charAt(0) : 'U' }}</el-avatar>
+                    <div class="user-meta">
+                       <span class="name">{{ comment.nickName }}</span>
+                       <span class="date">{{ new Date(comment.commentTime * 1000).toLocaleDateString() }}</span>
+                    </div>
+                  </div>
+                  <div class="comment-content">
+                     {{ comment.content }}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Location/Map Section -->
+            <div class="section-block" id="map-anchor">
+               <h2 class="section-title">酒店位置</h2>
+               <div class="map-large-card">
+                  <div id="hotel-map" class="map-container-lg">
+                    <div class="map-placeholder" v-if="!mapLoaded">
+                      <el-icon class="map-icon is-loading"><Loading /></el-icon>
+                    </div>
+                  </div>
+                  <div class="map-info-bar">
+                     <div class="address-lg">
+                        <el-icon><Location /></el-icon> {{ hotelData.address }}
+                     </div>
+                     <el-button type="primary" @click="openNavigation">查看路线导航</el-button>
+                  </div>
+               </div>
+            </div>
+
+            <!-- 4. About Hotel Section -->
+            <div class="section-block">
+              <h2 class="section-title">关于此酒店</h2>
+              <div class="about-grid">
+                 <div class="about-card">
+                    <h3>酒店介绍</h3>
+                    <p>{{ hotelData.description || '暂无详细介绍。' }}</p>
+                 </div>
+                 <div class="about-card">
+                    <h3>住宿规定</h3>
+                    <div class="policy-list">
+                      <div class="policy-row">
+                         <span class="label">入住时间</span>
+                         <span class="val">14:00后</span>
+                      </div>
+                      <div class="policy-row">
+                         <span class="label">退房时间</span>
+                         <span class="val">12:00前</span>
+                      </div>
+                      <div class="policy-row">
+                         <span class="label">儿童政策</span>
+                         <span class="val">欢迎儿童入住</span>
+                      </div>
+                    </div>
+                 </div>
+                 <div class="about-card">
+                    <h3>联系方式</h3>
+                    <div class="contact-lg">
+                      <el-icon><Phone /></el-icon> {{ hotelData.phone || '暂无电话' }}
+                    </div>
+                 </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </el-main>
+    </el-container>
+
+    <!-- Comment Dialog -->
+    <el-dialog v-model="showCommentDialog" title="发表评价" width="500px">
+      <el-form :model="commentForm">
+        <el-form-item label="评分">
+          <el-rate v-model="commentForm.rating" />
+        </el-form-item>
+        <el-form-item label="内容">
+          <el-input 
+            v-model="commentForm.content" 
+            type="textarea" 
+            :rows="4" 
+            placeholder="分享您的入住体验..." 
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="showCommentDialog = false">取消</el-button>
+          <el-button type="primary" @click="submitComment">提交</el-button>
+        </span>
+      </template>
+    </el-dialog>
+    
+    <!-- Image Preview Helper -->
+    <el-image-viewer 
+       v-if="showImageViewer" 
+       :url-list="[previewImage]" 
+       @close="showImageViewer = false" 
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, onMounted, computed, onUnmounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import HeaderBar from '@/components/HeaderBar.vue'
+import { Location, Star, StarFilled, Position, MapLocation, Pointer, ArrowLeft, Timer, Phone, Ticket, Picture, Loading, Check, User } from '@element-plus/icons-vue'
+import defaultImage from '@/assets/images/login.jpg'
+import { ElMessage } from 'element-plus'
+import { getHotelDetail, type HotelDetailVO, type RoomVO } from '@/api/hotel'
+import AMapLoader from '@amap/amap-jsapi-loader'
+
+const Heart = Star
+const HeartWithType = StarFilled
+
+// Global declaration for AMap
+declare global {
+  interface Window {
+    _AMapSecurityConfig: { securityJsCode: string }
+  }
+}
+
+window._AMapSecurityConfig = {
+  securityJsCode: '1fbe261cba5f2b12ed91f037ec003898',
+}
+
+const route = useRoute()
+const router = useRouter()
+const loading = ref(true)
+
+// Map related
+const mapLoaded = ref(false)
+let mapInstance: any = null
+let markerInstance: any = null
+
+// Data
+const hotelData = ref<Partial<HotelDetailVO>>({})
+const isCollected = ref(false)
+const isLiked = ref(false)
+const showCommentDialog = ref(false)
+
+const showImageViewer = ref(false)
+const previewImage = ref('')
+
+// Amenities Configuration
+  const displayedAmenities = computed(() => {
+    // In a real app, this would be derived from hotelData.amenities or tags
+    // Here we simulate different amenities based on hotel type or random
+    const base = [
+      { icon: Check, name: '高速Wi-Fi' },
+      { icon: Check, name: '24小时热水' },
+      { icon: User, name: '前台服务' },
+    ]
+    
+    const cost = hotelData.value.cost || 0
+    if (hotelData.value.typecode?.includes('豪华') || cost > 500) {
+        base.push({ icon: Check, name: '行政酒廊' })
+        base.push({ icon: Check, name: '西餐厅' })
+        base.push({ icon: Check, name: '接送机服务' })
+    } else {
+        base.push({ icon: Check, name: '行李寄存' })
+        base.push({ icon: Check, name: '叫醒服务' })
+    }
+    
+    return base
+  })
+
+const bannerImages = computed(() => {
+  if (hotelData.value.images && hotelData.value.images.length > 0) {
+      return hotelData.value.images
+  }
+  if (hotelData.value.imageUrl) {
+    return hotelData.value.imageUrl.split(',').filter(url => url && url.trim() !== '')
+  }
+  return [defaultImage]
+})
+
+const commentForm = ref({
+  rating: 5,
+  content: ''
+})
+
+const comments = ref<any[]>([])
+
+const initMap = () => {
+  let lng, lat;
+  if (hotelData.value.location && hotelData.value.location.includes(',')) {
+      [lng, lat] = hotelData.value.location.split(',').map(Number)
+  } else {
+      lng = 114.51486
+      lat = 38.042307
+  }
+  
+  AMapLoader.load({
+    key: "93d4ac7c4786553142265cc79021f942", 
+    version: "2.0", 
+    plugins: ['AMap.ToolBar', 'AMap.Scale'],
+  }).then((AMap) => {
+    mapInstance = new AMap.Map("hotel-map", {
+      viewMode: '2D',
+      zoom: 15,
+      center: [lng, lat],
+      mapStyle: "amap://styles/normal",
+    })
+    
+    markerInstance = new AMap.Marker({
+      position: [lng, lat],
+      title: hotelData.value.name
+    })
+    mapInstance.add(markerInstance)
+    
+    // Minimal controls for small map
+    mapInstance.addControl(new AMap.Scale())
+    
+    mapLoaded.value = true
+  }).catch((e) => {
+    console.error(e)
+    ElMessage.error('地图加载失败')
+  })
+}
+
+const openNavigation = () => {
+  let lng, lat;
+  if (hotelData.value.location && hotelData.value.location.includes(',')) {
+      [lng, lat] = hotelData.value.location.split(',')
+  } else {
+       return
+  }
+  window.open(`https://uri.amap.com/marker?position=${lng},${lat}&name=${hotelData.value.name}`)
+}
+
+const scrollToRooms = () => {
+  document.getElementById('rooms-anchor')?.scrollIntoView({ behavior: 'smooth' })
+}
+
+const scrollToMap = () => {
+  document.getElementById('map-anchor')?.scrollIntoView({ behavior: 'smooth' })
+}
+
+const previewRoomImage = (url: string) => {
+  if (url) {
+    previewImage.value = url
+    showImageViewer.value = true
+  }
+}
+
+onMounted(async () => {
+  const id = route.params.id as string
+  loading.value = true
+  try {
+    const res = await getHotelDetail(id)
+    if (res.data) {
+      hotelData.value = res.data
+      if (res.data.commentList) {
+        comments.value = res.data.commentList
+      }
+      
+      // Mock Rooms if empty (for demo purpose)
+      // Note: Data simulation is now also handled in api/hotel.ts, but we keep this as a double fallback
+      if (!hotelData.value.rooms || hotelData.value.rooms.length === 0) {
+          hotelData.value.rooms = [
+              { id: 1, name: '标准大床房', price: 398, imageUrl: defaultImage, tags: ['含早', '免费取消'], area: '25m²', bed: '1张1.8米大床', stock: 10 },
+              { id: 2, name: '豪华双床房', price: 568, imageUrl: defaultImage, tags: ['含早', '立即确认'], area: '35m²', bed: '2张1.35米床', stock: 5 },
+              { id: 3, name: '行政套房', price: 1288, imageUrl: defaultImage, tags: ['行政礼遇', '浴缸'], area: '60m²', bed: '1张2米特大床', stock: 2 }
+          ]
+      }
+
+      initMap()
+    }
+  } catch (error) {
+    console.error(error)
+    ElMessage.error('获取详情失败')
+    hotelData.value = {
+        name: '示例酒店（数据加载失败）',
+        address: '石家庄市长安区',
+        cost: 300,
+        rating: '4.8',
+        rooms: [
+              { id: 1, name: '标准大床房', price: 398, imageUrl: defaultImage, tags: ['含早', '免费取消'], area: '25m²', bed: '1张1.8米大床', stock: 10 },
+              { id: 2, name: '豪华双床房', price: 568, imageUrl: defaultImage, tags: ['含早', '立即确认'], area: '35m²', bed: '2张1.35米床', stock: 0 }
+        ]
+    }
+    initMap()
+  } finally {
+    loading.value = false
+  }
+})
+
+onUnmounted(() => {
+  if (mapInstance) {
+    mapInstance.destroy()
+  }
+})
+
+const toggleCollection = () => {
+  isCollected.value = !isCollected.value
+  ElMessage.success(isCollected.value ? '收藏成功' : '已取消收藏')
+}
+
+const toggleLike = () => {
+  isLiked.value = !isLiked.value
+  ElMessage.success(isLiked.value ? '点赞成功' : '已取消点赞')
+}
+
+const handleBookRoom = (room: RoomVO) => {
+  ElMessage.success(`正在预订：${room.name}`)
+}
+
+const submitComment = () => {
+  if (!commentForm.value.content) {
+    ElMessage.warning('请输入评价内容')
+    return
+  }
+  
+  comments.value.unshift({
+    nickName: '当前用户',
+    avatar: '',
+    imageUrl: '',
+    commentTime: Math.floor(Date.now() / 1000),
+    content: commentForm.value.content,
+    likeCount: 0
+  })
+  
+  showCommentDialog.value = false
+  commentForm.value.content = ''
+  commentForm.value.rating = 5
+  ElMessage.success('评价发表成功')
+}
+</script>
+
+<style scoped>
+.common-layout {
+  min-height: 100vh;
+  background-color: #fff; /* Clean white background */
+}
+
+.main-content {
+  padding: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.detail-container {
+  width: 100%;
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 0 20px 40px;
+}
+
+/* Nav Header */
+.nav-header {
+  padding: 16px 0;
+}
+
+/* Hotel Overview Card */
+.hotel-overview-card {
+  display: flex;
+  background: #fff;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.06);
+  margin-bottom: 32px;
+  height: 360px;
+}
+
+.overview-left-gallery {
+  flex: 1.2;
+  position: relative;
+  background: #000;
+}
+
+.overview-carousel-img {
+  width: 100%;
+  height: 100%;
+}
+
+.overview-right-info {
+  flex: 1;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-left: 1px solid #f2f6fc;
+}
+
+.info-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.title-badges {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.hotel-title {
+  font-size: 24px;
+  font-weight: 800;
+  color: #303133;
+  margin: 12px 0;
+  line-height: 1.4;
+  display: block; /* Ensure block display */
+  width: 100%;    /* Ensure full width */
+}
+
+.hotel-grade {
+  font-size: 12px;
+  color: #409eff;
+  background: #ecf5ff;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.rating-badge {
+  display: inline-flex;
+  align-items: center;
+  background: #409eff;
+  color: #fff;
+  padding: 2px 8px;
+  border-radius: 4px;
+  gap: 4px;
+}
+
+.address-row {
+  display: flex;
+  align-items: center;
+  color: #606266;
+  font-size: 15px;
+  gap: 6px;
+}
+
+/* Info Footer */
+.info-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.price-box-lg {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.price-row {
+  color: #303133;
+  display: flex;
+  align-items: baseline;
+}
+
+.price-row .amount {
+  font-size: 40px;
+  font-weight: 800;
+  color: #f56c6c;
+  line-height: 1;
+  margin: 0 4px;
+}
+
+.price-row .currency {
+  font-size: 20px;
+  font-weight: 600;
+  color: #f56c6c;
+}
+
+.price-row .unit {
+  font-size: 14px;
+  color: #909399;
+}
+
+.tax-tip {
+  font-size: 13px;
+  color: #909399;
+  margin-top: 4px;
+}
+
+.action-btns-lg {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.icon-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.reserve-btn-main {
+  flex: 1;
+  height: 48px;
+  font-size: 18px;
+  font-weight: 600;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #409eff 0%, #3a8ee6 100%);
+  border: none;
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
+  transition: all 0.3s;
+}
+
+.reserve-btn-main:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(64, 158, 255, 0.4);
+}
+
+/* Room List Card Style */
+.room-list-v2 {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border: none;
+}
+
+.room-table-header {
+  display: flex;
+  background: #f5f7fa;
+  padding: 12px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #606266;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+
+.th-room { flex: 3; padding-left: 20px; } /* Increased padding to match content */
+.th-bed { flex: 1; text-align: center; }
+.th-policy { flex: 1.5; text-align: center; }
+.th-stock { flex: 1; text-align: center; transform: translateX(20px); }
+.th-price { flex: 2; text-align: center; transform: translateX(20px); }
+.th-action { width: 100px; }
+
+.room-row {
+  display: flex;
+  padding: 0; /* Remove padding from row container */
+  background: #fff;
+  border: 1px solid #ebeef5;
+  border-radius: 12px;
+  align-items: stretch;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.02);
+  transition: all 0.3s ease;
+  overflow: hidden; /* Ensure border radius */
+}
+
+.td-room {
+  flex: 3;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 20px; /* Move padding to cell */
+}
+
+.td-bed, .td-policy, .td-stock, .td-price {
+   padding: 20px 0; /* Vertical padding only */
+}
+
+.td-action {
+   padding: 20px;
+}
+
+.room-row:hover {
+  box-shadow: 0 8px 20px rgba(0,0,0,0.06);
+  transform: translateY(-2px);
+  border-color: #dcdfe6;
+}
+
+.room-thumb {
+  width: 140px;
+  height: 100px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.room-basic-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center; /* Center content vertically */
+  padding: 4px 0;
+}
+
+.room-basic-info .name {
+  font-size: 18px;
+  color: #303133;
+  font-weight: 700;
+}
+
+.room-basic-info .size {
+  color: #909399;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.td-bed {
+  flex: 1;
+  font-size: 13px;
+  color: #303133;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  border-left: 1px dashed #ebeef5;
+}
+
+.td-policy {
+  flex: 1.5;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center; /* Add center alignment */
+  padding: 0 16px;
+  border-left: 1px dashed #ebeef5;
+}
+
+.td-stock {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px dashed #ebeef5;
+}
+
+.stock-info {
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.policy-green {
+  color: #67c23a;
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+
+.td-price {
+  flex: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center; /* Changed from flex-end to center */
+  text-align: center;  /* Changed from right to center */
+  padding-right: 0;    /* Removed padding */
+  border-left: 1px dashed #ebeef5;
+}
+
+.price-display .num {
+  font-size: 28px;
+  color: #f56c6c;
+}
+
+.td-action {
+  width: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.reserve-btn-lg {
+  padding: 10px 24px;
+  font-size: 16px;
+  font-weight: 600;
+  height: auto;
+  border-radius: 8px;
+}
+
+/* Sidebar Optimizations */
+.sidebar-card {
+  box-shadow: 0 4px 16px rgba(0,0,0,0.04);
+  border: none;
+  border-radius: 12px;
+}
+
+.map-card-small {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+}
+
+.amenities-section {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 12px;
+  margin-bottom: 32px;
+}
+
+.amenity-item {
+  justify-content: center;
+  background: #f5f7fa;
+  border: none;
+  border-radius: 8px;
+  padding: 12px;
+  color: #606266;
+  font-weight: 500;
+}
+
+.amenity-icon {
+  font-size: 18px;
+  color: #409eff;
+}
+
+/* Comment Cards */
+.comment-card {
+  background: #fff;
+  border: none;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.03);
+  padding: 20px;
+}
+
+.comment-grid {
+  gap: 20px;
+}
+
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.user-meta {
+  display: flex;
+  flex-direction: column;
+}
+
+.user-meta .name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.user-meta .date {
+  font-size: 12px;
+  color: #909399;
+}
+
+.comment-content {
+  font-size: 13px;
+  color: #303133;
+  line-height: 1.5;
+}
+
+/* Vertical Content Layout */
+.content-wrapper-vertical {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+/* Map Large Card */
+.map-large-card {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+  background: #fff;
+  border: 1px solid #ebeef5;
+}
+
+.map-container-lg {
+  width: 100%;
+  height: 400px;
+}
+
+.map-info-bar {
+  padding: 16px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #fff;
+  border-top: 1px solid #ebeef5;
+}
+
+.address-lg {
+  font-size: 16px;
+  color: #303133;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+/* About Grid */
+.about-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 24px;
+}
+
+.about-card {
+  background: #f9fafb;
+  padding: 24px;
+  border-radius: 12px;
+}
+
+.about-card h3 {
+  margin: 0 0 16px;
+  font-size: 18px;
+  color: #303133;
+  font-weight: 700;
+}
+
+.about-card p {
+  font-size: 14px;
+  color: #606266;
+  line-height: 1.6;
+}
+
+.policy-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.policy-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed #ebeef5;
+}
+
+.policy-row:last-child {
+  border-bottom: none;
+}
+
+.policy-row .label {
+  color: #909399;
+}
+
+.policy-row .val {
+  color: #303133;
+  font-weight: 500;
+}
+
+.contact-lg {
+  font-size: 18px;
+  color: #003580;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 992px) {
+  .about-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 992px) {
+  .hotel-overview-card {
+    flex-direction: column;
+    height: auto;
+  }
+  
+  .overview-left-gallery {
+    height: 240px;
+  }
+  
+  .content-wrapper {
+    grid-template-columns: 1fr;
+  }
+  
+  .comment-grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
