@@ -76,7 +76,7 @@
                       </div>
                    </div>
                    <!-- Force Title Render -->
-                   <div class="hotel-title">{{ hotelData.name || '加载中...' }}</div>
+                   <div class="hotel-title">{{ hotelData.hotelName || '加载中...' }}</div>
                    <div class="address-row">
                       <el-icon><Location /></el-icon>
                       <span>{{ hotelData.address }}</span>
@@ -123,7 +123,32 @@
 
             <!-- 1. Rooms Section -->
             <div class="section-block" id="rooms-anchor">
-              <h2 class="section-title">房型预订</h2>
+              <div class="section-header-row">
+                <h2 class="section-title">房型预订</h2>
+                
+                <!-- Optimized Date Filter -->
+                <div class="date-filter-box">
+                  <el-date-picker
+                    v-model="dateRange"
+                    type="daterange"
+                    range-separator="-"
+                    start-placeholder="入住日期"
+                    end-placeholder="离店日期"
+                    format="MM月DD日"
+                    value-format="YYYY-MM-DD"
+                    :disabled-date="disabledDate"
+                    :clearable="false"
+                    @change="handleDateChange"
+                    class="room-date-picker"
+                    :prefix-icon="Calendar"
+                  />
+                  <div class="stay-info">
+                    <span class="stay-label">共</span>
+                    <span class="stay-count">{{ stayDays }}</span>
+                    <span class="stay-label">晚</span>
+                  </div>
+                </div>
+              </div>
               
               <!-- Table Header -->
               <div class="room-table-header">
@@ -304,7 +329,7 @@
 import { ref, onMounted, computed, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
-import { Location, Star, StarFilled, Position, MapLocation, Pointer, ArrowLeft, Timer, Phone, Ticket, Picture, Loading, Check, User } from '@element-plus/icons-vue'
+import { Location, Star, StarFilled, Position, MapLocation, Pointer, ArrowLeft, Timer, Phone, Ticket, Picture, Loading, Check, User, Calendar } from '@element-plus/icons-vue'
 import defaultImage from '@/assets/images/login.jpg'
 import { ElMessage } from 'element-plus'
 import { getHotelDetail, type HotelDetailVO, type RoomVO } from '@/api/hotel'
@@ -341,6 +366,25 @@ const showCommentDialog = ref(false)
 
 const showImageViewer = ref(false)
 const previewImage = ref('')
+
+// Date State
+const dateRange = ref<[string, string]>(['', ''])
+const stayDays = computed(() => {
+  if (!dateRange.value || !dateRange.value[0] || !dateRange.value[1]) return 0
+  const start = new Date(dateRange.value[0])
+  const end = new Date(dateRange.value[1])
+  const diffTime = Math.abs(end.getTime() - start.getTime())
+  return Math.ceil(diffTime / (1000 * 60 * 60 * 24)) 
+})
+
+const disabledDate = (time: Date) => {
+  return time.getTime() < Date.now() - 8.64e7 // Disable past dates
+}
+
+const handleDateChange = () => {
+  // Reload rooms with new date range
+  fetchDetail()
+}
 
 // Amenities Configuration
   const displayedAmenities = computed(() => {
@@ -405,7 +449,7 @@ const initMap = () => {
     
     markerInstance = new AMap.Marker({
       position: [lng, lat],
-      title: hotelData.value.name
+      title: hotelData.value.hotelName
     })
     mapInstance.add(markerInstance)
     
@@ -426,7 +470,7 @@ const openNavigation = () => {
   } else {
        return
   }
-  window.open(`https://uri.amap.com/marker?position=${lng},${lat}&name=${hotelData.value.name}`)
+  window.open(`https://uri.amap.com/marker?position=${lng},${lat}&name=${hotelData.value.hotelName}`)
 }
 
 const scrollToRooms = () => {
@@ -437,14 +481,7 @@ const scrollToMap = () => {
   document.getElementById('map-anchor')?.scrollIntoView({ behavior: 'smooth' })
 }
 
-const previewRoomImage = (url: string) => {
-  if (url) {
-    previewImage.value = url
-    showImageViewer.value = true
-  }
-}
-
-onMounted(async () => {
+const fetchDetail = async () => {
   const id = route.params.id as string
   loading.value = true
   try {
@@ -456,7 +493,6 @@ onMounted(async () => {
       }
       
       // Mock Rooms if empty (for demo purpose)
-      // Note: Data simulation is now also handled in api/hotel.ts, but we keep this as a double fallback
       if (!hotelData.value.rooms || hotelData.value.rooms.length === 0) {
           hotelData.value.rooms = [
               { id: 1, name: '标准大床房', price: 398, imageUrl: defaultImage, tags: ['含早', '免费取消'], area: '25m²', bed: '1张1.8米大床', stock: 10 },
@@ -471,7 +507,7 @@ onMounted(async () => {
     console.error(error)
     ElMessage.error('获取详情失败')
     hotelData.value = {
-        name: '示例酒店（数据加载失败）',
+        hotelName: '示例酒店（数据加载失败）',
         address: '石家庄市长安区',
         cost: 300,
         rating: '4.8',
@@ -484,6 +520,44 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+}
+
+const previewRoomImage = (url: string) => {
+  if (url) {
+    previewImage.value = url
+    showImageViewer.value = true
+  }
+}
+
+onMounted(async () => {
+  // Initialize Date from Query Params
+  if (route.query.startDate && route.query.endDate) {
+      dateRange.value = [
+          route.query.startDate as string,
+          route.query.endDate as string
+      ]
+  } else if (route.query.dates) {
+    // Legacy support or fallback
+    const dates = (route.query.dates as string).split(' - ')
+    // ... (existing logic or just ignore)
+    const today = new Date()
+    const tomorrow = new Date(today)
+    tomorrow.setDate(today.getDate() + 1)
+    dateRange.value = [
+        today.toISOString().split('T')[0],
+        tomorrow.toISOString().split('T')[0]
+    ] as [string, string]
+  } else {
+      const today = new Date()
+      const tomorrow = new Date(today)
+      tomorrow.setDate(today.getDate() + 1)
+      dateRange.value = [
+          today.toISOString().split('T')[0],
+          tomorrow.toISOString().split('T')[0]
+      ] as [string, string]
+  }
+
+  fetchDetail()
 })
 
 onUnmounted(() => {
@@ -703,6 +777,58 @@ const submitComment = () => {
 .reserve-btn-main:hover {
   transform: translateY(-2px);
   box-shadow: 0 6px 16px rgba(64, 158, 255, 0.4);
+}
+
+/* Date Filter Box - Optimized */
+.date-filter-box {
+  display: flex;
+  align-items: center;
+  background: #f5f7fa;
+  border-radius: 8px;
+  padding: 4px;
+  border: 1px solid #ebeef5;
+}
+
+.room-date-picker {
+  width: 260px !important;
+}
+
+.room-date-picker :deep(.el-input__wrapper) {
+  background-color: transparent;
+  box-shadow: none !important;
+  padding-left: 8px;
+}
+
+.room-date-picker :deep(.el-range-input) {
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.room-date-picker :deep(.el-range-separator) {
+  color: #909399;
+  font-size: 12px;
+}
+
+.stay-info {
+  display: flex;
+  align-items: baseline;
+  padding: 0 12px;
+  border-left: 1px solid #dcdfe6;
+  margin-left: 4px;
+  white-space: nowrap;
+}
+
+.stay-label {
+  font-size: 12px;
+  color: #606266;
+}
+
+.stay-count {
+  font-size: 16px;
+  font-weight: 700;
+  color: #409eff;
+  margin: 0 2px;
 }
 
 /* Room List Card Style */

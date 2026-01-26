@@ -10,6 +10,7 @@
             <result property="date" column="date" />
             <result property="price" column="price" />
             <result property="stock" column="stock" />
+            <result property="status" column="status" />
     </resultMap>
 
     <sql id="Base_Column_List">

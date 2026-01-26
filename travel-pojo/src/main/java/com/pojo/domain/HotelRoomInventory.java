@@ -28,6 +28,12 @@ public class HotelRoomInventory {
     private Long roomTypeId;
 
     /**
+     * 冗余字段，便于查询
+     */
+    @TableField(value = "hotel_id")
+    private Long hotelId;
+
+    /**
      * 日期
      */
     @TableField(value = "date")
@@ -45,6 +51,12 @@ public class HotelRoomInventory {
     @TableField(value = "stock")
     private Integer stock;
 
+    /**
+     * 状态
+     */
+    @TableField(value = "status")
+    private Integer status;
+
     @Override
     public boolean equals(Object that) {
         if (this == that) {
@@ -58,10 +70,12 @@ public class HotelRoomInventory {
         }
         HotelRoomInventory other = (HotelRoomInventory) that;
         return (this.getId() == null ? other.getId() == null : this.getId().equals(other.getId()))
-            && (this.getRoomTypeId() == null ? other.getRoomTypeId() == null : this.getRoomTypeId().equals(other.getRoomTypeId()))
-            && (this.getDate() == null ? other.getDate() == null : this.getDate().equals(other.getDate()))
-            && (this.getPrice() == null ? other.getPrice() == null : this.getPrice().equals(other.getPrice()))
-            && (this.getStock() == null ? other.getStock() == null : this.getStock().equals(other.getStock()));
+                && (this.getHotelId() == null ? other.getHotelId() == null : this.getHotelId().equals(other.getHotelId()))
+                && (this.getRoomTypeId() == null ? other.getRoomTypeId() == null : this.getRoomTypeId().equals(other.getRoomTypeId()))
+                && (this.getDate() == null ? other.getDate() == null : this.getDate().equals(other.getDate()))
+                && (this.getPrice() == null ? other.getPrice() == null : this.getPrice().equals(other.getPrice()))
+                && (this.getStock() == null ? other.getStock() == null : this.getStock().equals(other.getStock()))
+                && (this.getStatus() == null ? other.getStatus() == null : this.getStatus().equals(other.getStatus()));
     }
 
     @Override
@@ -69,10 +83,12 @@ public class HotelRoomInventory {
         final int prime = 31;
         int result = 1;
         result = prime * result + ((getId() == null) ? 0 : getId().hashCode());
+        result = prime * result + ((getHotelId() == null) ? 0 : getHotelId().hashCode());
         result = prime * result + ((getRoomTypeId() == null) ? 0 : getRoomTypeId().hashCode());
         result = prime * result + ((getDate() == null) ? 0 : getDate().hashCode());
         result = prime * result + ((getPrice() == null) ? 0 : getPrice().hashCode());
         result = prime * result + ((getStock() == null) ? 0 : getStock().hashCode());
+        result = prime * result + ((getStatus() == null) ? 0 : getStatus().hashCode());
         return result;
     }
 
@@ -83,10 +99,12 @@ public class HotelRoomInventory {
         sb.append(" [");
         sb.append("Hash = ").append(hashCode());
         sb.append(", id=").append(id);
+        sb.append(", hotelId=").append(hotelId);
         sb.append(", roomTypeId=").append(roomTypeId);
         sb.append(", date=").append(date);
         sb.append(", price=").append(price);
         sb.append(", stock=").append(stock);
+        sb.append(", status=").append(status);
         sb.append("]");
         return sb.toString();
     }

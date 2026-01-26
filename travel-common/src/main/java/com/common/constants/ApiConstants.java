@@ -33,4 +33,19 @@ public interface ApiConstants {
     String API_TYPE = "110100|110101|110102|110103|110104|110105|110201|110202|110203|110204|110205|110206|110207|110208|110209|110210|080501|080106|140100|140200|140400|140600";
     //酒店页面指定地点类型
     String API_HOTEL_TYPE = "100100|100101|100102|100103|100104|100105|100200|100201";
+
+
+    //河北市级常量
+    String HEBEI = "河北省"; // 河北
+    String SHIJIAZHUANG = "石家庄市"; // 河北石家庄
+    String TANGSHAN = "唐山市"; // 河北唐山
+    String QINHUANGDAO = "秦皇岛市"; // 河北秦皇岛
+    String HANDAN = "邯郸市"; // 河北邯郸
+    String XINGTAI = "邢台市"; // 河北邢台
+    String BAODING = "保定市"; // 河北保定
+    String ZHANGJIAKOU = "张家口市"; // 河北张家口
+    String CHENGDE = "承德市"; // 河北承德
+    String CANGZHOU = "沧州市"; // 河北沧州
+    String LANGFANG = "廊坊市"; // 河北廊坊
+    String HENGSHUI = "衡水市"; // 河北衡水
 }

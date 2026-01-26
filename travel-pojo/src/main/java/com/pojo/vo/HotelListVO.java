@@ -9,9 +9,13 @@ public class HotelListVO {
 
     private String hotelId;
 
-    private String name;
+    private String hotelName;
 
     private String location;
+
+    private String cityName;
+
+    private String adName;
 
     private String address;
 

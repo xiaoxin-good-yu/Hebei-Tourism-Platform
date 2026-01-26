@@ -11,15 +11,15 @@ export interface HotelSearchParams {
   minPrice?: number;
   maxPrice?: number;
   characteristic?: number;
-  typeCode?: string;
-  brand?: number;
+  typeCodeList?: string | string[]; // Allow string array for list param
+  brandList?: number | number[]; // Allow number array for list param
   sortType?: number;
 }
 
 export interface HotelVO {
   id: number;
   hotelId: string;
-  name: string;
+  hotelName: string;
   location: string;
   cityName: string;
   adName: string;
@@ -84,6 +84,7 @@ export const fetchHotelList = async (params: HotelSearchParams): Promise<ApiResp
                // Ensure ID exists
                id: id, 
                hotelId: id,
+               hotelName: item.hotelName || item.name || '未知酒店',
                // Map price
                cost: item.minPrice || item.cost || 0,
                // Map tags/characteristic
@@ -148,7 +149,7 @@ export const getHotelDetail = async (hotelId: string): Promise<ApiResponse<Hotel
 
         // 3. Ensure other fields
         data.phone = data.phone || '0311-88888888';
-        data.name = data.hotelName || data.name; // Map hotelName to name
+        data.hotelName = data.hotelName || data.name; // Map name to hotelName
     }
 
     return response.data;

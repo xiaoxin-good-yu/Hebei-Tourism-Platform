@@ -157,20 +157,7 @@
                   </div>
                 </div>
 
-                <!-- 热门筛选 -->
-                <div class="filter-group">
-                  <div class="group-title">热门筛选</div>
-                  <div class="checkbox-grid">
-                    <el-checkbox-group v-model="hotFilters">
-                      <el-checkbox label="免费取消" class="custom-checkbox" />
-                      <el-checkbox label="立即确认" class="custom-checkbox" />
-                      <el-checkbox label="含早餐" class="custom-checkbox" />
-                      <el-checkbox label="免费停车" class="custom-checkbox" />
-                      <el-checkbox label="游泳池" class="custom-checkbox" />
-                      <el-checkbox label="健身房" class="custom-checkbox" />
-                    </el-checkbox-group>
-                  </div>
-                </div>
+                <!-- 热门筛选 (已移除) -->
 
                 <!-- 住宿类型 -->
                 <div class="filter-group">
@@ -178,9 +165,13 @@
                   <div class="checkbox-grid">
                     <el-checkbox-group v-model="typeFilters">
                       <el-checkbox label="豪华酒店" class="custom-checkbox" />
-                      <el-checkbox label="经济型" class="custom-checkbox" />
-                      <el-checkbox label="民宿公寓" class="custom-checkbox" />
-                      <el-checkbox label="度假村" class="custom-checkbox" />
+                      <el-checkbox label="宾馆酒店" class="custom-checkbox" />
+                      <el-checkbox label="五星级宾馆" class="custom-checkbox" />
+                      <el-checkbox label="四星级宾馆" class="custom-checkbox" />
+                      <el-checkbox label="三星级宾馆" class="custom-checkbox" />
+                      <el-checkbox label="经济型连锁酒店" class="custom-checkbox" />
+                      <el-checkbox label="旅馆招待所" class="custom-checkbox" />
+                      <el-checkbox label="青年旅舍" class="custom-checkbox" />
                     </el-checkbox-group>
                   </div>
                 </div>
@@ -190,11 +181,12 @@
                   <div class="group-title">品牌连锁</div>
                   <div class="checkbox-grid">
                     <el-checkbox-group v-model="brandFilters">
-                      <el-checkbox label="喜来登" class="custom-checkbox" />
-                      <el-checkbox label="希尔顿" class="custom-checkbox" />
-                      <el-checkbox label="万豪" class="custom-checkbox" />
+                      <el-checkbox label="汉庭" class="custom-checkbox" />
+                      <el-checkbox label="如家" class="custom-checkbox" />
+                      <el-checkbox label="维也纳" class="custom-checkbox" />
                       <el-checkbox label="全季" class="custom-checkbox" />
-                      <el-checkbox label="亚朵" class="custom-checkbox" />
+                      <el-checkbox label="格林豪泰" class="custom-checkbox" />
+                      <el-checkbox label="七天连锁" class="custom-checkbox" />
                     </el-checkbox-group>
                   </div>
                 </div>
@@ -220,7 +212,7 @@
               <div class="hotel-list" v-loading="loading">
                 <div class="hotel-card" v-for="hotel in hotels" :key="hotel.hotelId || hotel.id || Math.random()">
                   <div class="card-left">
-                    <img :src="hotel.imageUrl" :alt="hotel.name" class="hotel-img" />
+                    <img :src="hotel.imageUrl" :alt="hotel.hotelName" class="hotel-img" />
                     <div class="favorite-btn">
                       <el-icon><Star /></el-icon>
                     </div>
@@ -228,7 +220,7 @@
                   
                   <div class="card-middle">
                     <div class="hotel-header">
-                      <h3 class="hotel-name">{{ hotel.name }}</h3>
+                      <h3 class="hotel-name">{{ hotel.hotelName }}</h3>
                       <div class="hotel-badges">
                         <span class="badge diamond" v-if="hotel.typecode?.includes('豪华')">
                           <el-icon><Trophy /></el-icon> {{ hotel.typecode }}
@@ -331,7 +323,17 @@ const CHARACTERISTIC_MAP: Record<string, number> = {
   '免费取消': 1, '立即确认': 2, '含早餐': 3, '免费停车': 4, '游泳池': 5, '健身房': 6
 }
 const BRAND_MAP: Record<string, number> = {
-  '喜来登': 1, '希尔顿': 2, '万豪': 3, '全季': 4, '亚朵': 5
+  '汉庭': 1, '如家': 2, '维也纳': 3, '全季': 4, '格林豪泰': 5, '七天连锁': 6
+}
+const TYPE_CODE_MAP: Record<string, string> = {
+  '豪华酒店': '100101',
+  '宾馆酒店': '100100',
+  '五星级宾馆': '100102',
+  '四星级宾馆': '100103',
+  '三星级宾馆': '100104',
+  '经济型连锁酒店': '100105',
+  '旅馆招待所': '100200',
+  '青年旅舍': '100201'
 }
 
 // Data
@@ -460,24 +462,32 @@ const searchHotels = async () => {
     const people = parseInt(searchForm.value.people) || 2
     
     // Get single characteristic/brand (first selected)
-    const firstHotFilter = hotFilters.value[0]
-    const characteristic = firstHotFilter ? CHARACTERISTIC_MAP[firstHotFilter] : undefined
-    const brand = brandFilters.value.length > 0 ? BRAND_MAP[brandFilters.value[0] as keyof typeof BRAND_MAP] : undefined
-    const typeCode = typeFilters.value.length > 0 ? typeFilters.value[0] : undefined // Pass string directly
+    // const firstHotFilter = hotFilters.value[0]
+    // const characteristic = firstHotFilter ? CHARACTERISTIC_MAP[firstHotFilter] : undefined
+    const characteristic = undefined;
+    // Map selected brands to IDs (Array for List<Integer>)
+    const brand = brandFilters.value.length > 0 
+      ? brandFilters.value.map(name => BRAND_MAP[name]).filter((id): id is number => !!id)
+      : undefined
+
+    // Map selected type names to type codes (Array for List<String>)
+    const typeCode = typeFilters.value.length > 0 
+      ? typeFilters.value.map(name => TYPE_CODE_MAP[name]).filter((code): code is string => !!code)
+      : undefined
 
     const res = await fetchHotelList({
       adCode: selectedAdCode.value || '130100', // Default to Shijiazhuang if empty
       pageNum: pageNum.value,
       currentLocation: currentLocation.value,
-      startHousingTime: dateRange.value?.[0] ? dateRange.value[0].toISOString().split('T')[0] : undefined,
-      endHousingTime: dateRange.value?.[1] ? dateRange.value[1].toISOString().split('T')[0] : undefined,
+      startHousingTime: dateRange.value?.[0] ? new Date(dateRange.value[0]).toISOString().split('T')[0] : undefined,
+      endHousingTime: dateRange.value?.[1] ? new Date(dateRange.value[1]).toISOString().split('T')[0] : undefined,
       peopleNum: people,
       name: searchForm.value.keyword,
       minPrice: priceRange.value[0],
       maxPrice: priceRange.value[1],
       characteristic,
-      typeCode,
-      brand,
+      typeCodeList: typeCode, // 参数名修改为 typeCodeList 以匹配后端 @RequestParam List<String> typeCodeList
+      brandList: brand,
       sortType: sortType.value
     })
     
@@ -520,7 +530,10 @@ const navigateToDetail = (hotel: HotelVO) => {
         query: {
             city: searchForm.value.city,
             adCode: selectedAdCode.value,
-            keyword: searchForm.value.keyword
+            keyword: searchForm.value.keyword,
+            // Pass raw dates for better parsing
+            startDate: dateRange.value?.[0] ? new Date(dateRange.value[0]).toISOString().split('T')[0] : undefined,
+            endDate: dateRange.value?.[1] ? new Date(dateRange.value[1]).toISOString().split('T')[0] : undefined
         }
     })
   } else {

@@ -14,6 +14,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
+import java.util.List;
+
 @RestController
 @RequestMapping("/travel/hotel")
 @Slf4j
@@ -28,17 +31,16 @@ public class HotelController {
     public R<PageDTO<HotelListVO>> hotelListQuery(@RequestParam(value = "adCode") String adCode,
                                                   @RequestParam("pageNum") Integer pageNum,
                                                   @RequestParam(value = "currentLocation") String currentLocation,
-                                                  @RequestParam(value = "startHousingTime", required = false) String startHousingTime,
-                                                  @RequestParam(value = "endHousingTime", required = false) String endHousingTime,
+                                                  @RequestParam(value = "startHousingTime", required = false) LocalDate startHousingTime,
+                                                  @RequestParam(value = "endHousingTime", required = false) LocalDate endHousingTime,
                                                   @RequestParam(value = "peopleNum", required = false) Integer peopleNum,
                                                   @RequestParam(value = "name", required = false) String name,
                                                   @RequestParam(value = "minPrice", required = false) Integer minPrice,
                                                   @RequestParam(value = "maxPrice", required = false) Integer maxPrice,
-                                                  @RequestParam(value = "characteristic", required = false) Integer characteristic,
-                                                  @RequestParam(value = "typeCode", required = false) String typeCode,
-                                                  @RequestParam(value = "brand", required = false) Integer brand,
+                                                  @RequestParam(value = "typeCodeList", required = false) List<String> typeCodeList,
+                                                  @RequestParam(value = "brandList", required = false) List<Integer> brandList,
                                                   @RequestParam(value = "sortType", required = false) Integer sortType) {
-        return R.ok(hotelService.hotelListQuery(adCode, pageNum, currentLocation, startHousingTime, endHousingTime, peopleNum, name, minPrice, maxPrice, characteristic, typeCode, brand, sortType));
+        return R.ok(hotelService.hotelListQuery(adCode, pageNum, currentLocation, startHousingTime, endHousingTime, peopleNum, name, minPrice, maxPrice, typeCodeList, brandList, sortType));
     }
 
     @ApiOperation("查询酒店详情")

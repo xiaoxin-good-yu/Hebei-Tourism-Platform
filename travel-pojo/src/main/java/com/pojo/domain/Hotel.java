@@ -129,6 +129,12 @@ public class Hotel {
     @TableField(value = "update_time")
     private LocalDateTime updateTime;
 
+    /**
+     * 空间索引字段，不需要查询出来，仅用于SQL计算
+     */
+    @TableField(value = "location_point", select = false)
+    private Object locationPoint;
+
     @Override
     public boolean equals(Object that) {
         if (this == that) {
@@ -159,7 +165,8 @@ public class Hotel {
             && (this.getDescription() == null ? other.getDescription() == null : this.getDescription().equals(other.getDescription()))
             && (this.getMinPrice() == null ? other.getMinPrice() == null : this.getMinPrice().equals(other.getMinPrice()))
             && (this.getCreateTime() == null ? other.getCreateTime() == null : this.getCreateTime().equals(other.getCreateTime()))
-            && (this.getUpdateTime() == null ? other.getUpdateTime() == null : this.getUpdateTime().equals(other.getUpdateTime()));
+            && (this.getUpdateTime() == null ? other.getUpdateTime() == null : this.getUpdateTime().equals(other.getUpdateTime()))
+            && (this.getLocationPoint() == null ? other.getLocationPoint() == null : this.getLocationPoint().equals(other.getLocationPoint()));
     }
 
     @Override
@@ -185,6 +192,7 @@ public class Hotel {
         result = prime * result + ((getMinPrice() == null) ? 0 : getMinPrice().hashCode());
         result = prime * result + ((getCreateTime() == null) ? 0 : getCreateTime().hashCode());
         result = prime * result + ((getUpdateTime() == null) ? 0 : getUpdateTime().hashCode());
+        result = prime * result + ((getLocationPoint() == null) ? 0 : getLocationPoint().hashCode());
         return result;
     }
 
@@ -213,6 +221,7 @@ public class Hotel {
         sb.append(", minPrice=").append(minPrice);
         sb.append(", createTime=").append(createTime);
         sb.append(", updateTime=").append(updateTime);
+        sb.append(", locationPoint=").append(locationPoint);
         sb.append("]");
         return sb.toString();
     }

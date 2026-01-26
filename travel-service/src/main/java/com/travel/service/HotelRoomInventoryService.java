@@ -1,7 +1,9 @@
 package com.travel.service;
 
-import com.pojo.domain.HotelRoomInventory;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.pojo.domain.HotelRoomInventory;
+
+import java.time.LocalDate;
 
 /**
 * @author 86151
@@ -10,4 +12,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
 */
 public interface HotelRoomInventoryService extends IService<HotelRoomInventory> {
 
+    void deleteExpired(LocalDate date);
 }

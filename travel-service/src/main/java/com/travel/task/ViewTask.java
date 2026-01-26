@@ -6,7 +6,6 @@ import com.common.utils.JsonUtils;
 import com.pojo.domain.View;
 import com.pojo.vo.poi.PoiResponse;
 import com.travel.service.ViewService;
-import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import okhttp3.HttpUrl;
@@ -45,7 +44,6 @@ public class ViewTask {
 
     private final ExecutorService executorService = Executors.newFixedThreadPool(1);
 
-    @PostConstruct
     @Scheduled(cron = "0 0 1 1/1 * ?")
     public void viewListUpdate() {
         log.info("开始更新景点列表到数据库");

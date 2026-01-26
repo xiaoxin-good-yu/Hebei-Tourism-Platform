@@ -1,7 +1,11 @@
 package com.travel.mapper;
 
-import com.pojo.domain.HotelRoomInventory;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.pojo.domain.HotelRoomInventory;
+import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDate;
 
 /**
 * @author 86151
@@ -11,6 +15,8 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 */
 public interface HotelRoomInventoryMapper extends BaseMapper<HotelRoomInventory> {
 
+    @Delete("DELETE FROM hotel_room_inventory WHERE date < #{date};")
+    void deleteExpired(@Param("date") LocalDate date);
 }
 
 
