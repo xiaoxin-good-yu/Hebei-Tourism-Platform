@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @Slf4j
 public class GlobalExceptionHandler{
 
-    @ExceptionHandler(Exception.class)
+    @ExceptionHandler(CommonException.class)
     public R<Void> handleException(CommonException e) {
         return R.error(e.getCode(), e.getMessage());
     }

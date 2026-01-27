@@ -403,7 +403,7 @@ const handleDateChange = () => {
         base.push({ icon: Check, name: '接送机服务' })
     } else {
         base.push({ icon: Check, name: '行李寄存' })
-        base.push({ icon: Check, name: '叫醒服务' })
+        base.push({ icon: Check, name: '独立卫浴' })
     }
     
     return base

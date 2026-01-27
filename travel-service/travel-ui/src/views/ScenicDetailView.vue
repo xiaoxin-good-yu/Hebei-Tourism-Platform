@@ -227,6 +227,145 @@
       </el-main>
     </el-container>
 
+    <!-- 购票弹窗 -->
+    <el-dialog 
+      v-model="showBuyDialog" 
+      :title="null"
+      width="760px"
+      class="booking-dialog"
+      destroy-on-close
+      align-center
+      :show-close="false"
+    >
+      <template #header="{ close }">
+        <div class="booking-dialog-header">
+          <div class="header-title">
+            <span class="title-main">购票预订</span>
+            <span class="title-sub">{{ scenicData.name }}</span>
+          </div>
+          <el-button circle class="close-btn" @click="close">
+            <el-icon><Close /></el-icon>
+          </el-button>
+        </div>
+      </template>
+
+      <div class="booking-content-wide">
+        <el-form :model="bookingForm" label-position="top" class="booking-form">
+          <!-- 票种选择 -->
+          <div class="form-section">
+            <div class="section-label">选择票种与数量</div>
+            <div class="ticket-cards-grid">
+              <div 
+                v-for="type in ticketTypes" 
+                :key="type.id" 
+                class="ticket-card-with-counter"
+                :class="{ active: (ticketCounts[type.id] || 0) > 0 }"
+              >
+                <div class="ticket-info">
+                  <div class="ticket-name">{{ type.name }}</div>
+                  <div class="ticket-price">
+                    <span class="currency">¥</span>
+                    <span class="amount">{{ (scenicData.cost || 0) * type.priceRate }}</span>
+                  </div>
+                  <div class="ticket-desc">{{ type.desc }}</div>
+                </div>
+                
+                <div class="ticket-counter">
+                  <el-button 
+                    circle 
+                    size="small" 
+                    :icon="Minus" 
+                    :disabled="!ticketCounts[type.id]"
+                    @click="updateTicketCount(type.id, -1)"
+                  />
+                  <span class="count-display">{{ ticketCounts[type.id] || 0 }}</span>
+                  <el-button 
+                    circle 
+                    size="small" 
+                    :icon="Plus" 
+                    type="primary" 
+                    plain
+                    @click="updateTicketCount(type.id, 1)"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 提示信息 -->
+          <div class="validity-notice">
+            <el-alert
+              title="门票有效期：购买后30天内有效，过期自动退款"
+              type="info"
+              show-icon
+              :closable="false"
+            />
+          </div>
+
+          <!-- 游客信息 -->
+          <div class="form-section-title" v-if="bookingForm.visitors.length > 0">
+            游客信息 
+            <span class="sub-text">需填写 {{ bookingForm.visitors.length }} 位游客信息</span>
+          </div>
+          
+          <div class="visitors-grid">
+            <div v-for="(visitor, index) in bookingForm.visitors" :key="index" class="visitor-row-card">
+              <div class="visitor-num">{{ index + 1 }}</div>
+              <div class="visitor-type-tag">{{ getTicketType(visitor.ticketTypeId)?.name }}</div>
+              <div class="visitor-inputs">
+                <el-row :gutter="16">
+                  <el-col :span="10">
+                    <el-input v-model="visitor.name" placeholder="姓名" :prefix-icon="User" />
+                  </el-col>
+                  <el-col :span="14">
+                    <el-input 
+                      v-if="getTicketType(visitor.ticketTypeId)?.needIdCard" 
+                      v-model="visitor.idCard" 
+                      placeholder="身份证号" 
+                      :prefix-icon="Postcard" 
+                    />
+                    <div v-else class="no-id-tip-inline">无需证件</div>
+                  </el-col>
+                </el-row>
+              </div>
+            </div>
+          </div>
+
+          <!-- 联系人信息 -->
+          <div class="form-section-title">联系人信息</div>
+          <el-row :gutter="24">
+            <el-col :span="12">
+              <el-form-item required>
+                <el-input v-model="bookingForm.contactName" placeholder="联系人姓名" :prefix-icon="User" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item required>
+                <el-input v-model="bookingForm.contactPhone" placeholder="联系人手机号" :prefix-icon="Phone" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+        </el-form>
+      </div>
+      
+      <template #footer>
+        <div class="dialog-footer-wide">
+          <div class="price-info">
+            <span class="label">总计:</span>
+            <span class="currency">¥</span>
+            <span class="total-amount">{{ totalPrice }}</span>
+            <span class="detail-text">(共 {{ totalQuantity }} 张)</span>
+          </div>
+          <div class="footer-btns">
+            <el-button @click="showBuyDialog = false" size="large">取消</el-button>
+            <el-button type="primary" :loading="submitting" @click="confirmBooking" class="pay-btn" size="large">
+              立即支付
+            </el-button>
+          </div>
+        </div>
+      </template>
+    </el-dialog>
+
     <!-- 评价弹窗 -->
     <el-dialog v-model="showCommentDialog" title="发表评价" width="500px">
       <el-form :model="commentForm">
@@ -256,7 +395,7 @@
 import { ref, onMounted, computed, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
-import { Location, Star, StarFilled, Position, MapLocation, Pointer, ArrowLeft, Timer, Phone, Ticket, Picture, Loading, Sunny, Cloudy, Pouring, Lightning, PartlyCloudy } from '@element-plus/icons-vue'
+import { Location, Star, StarFilled, Position, MapLocation, Pointer, ArrowLeft, Timer, Phone, Ticket, Picture, Loading, Sunny, Cloudy, Pouring, Lightning, PartlyCloudy, User, Postcard, Check, Plus, Minus } from '@element-plus/icons-vue'
 // 由于 Element Plus 没有 Heart 图标，这里用 Star 代替或需要自行引入
 // 为了演示，假设已存在 Heart 图标，实际代码中使用 Star 替代 Like 的心形
 const Heart = Star
@@ -266,6 +405,7 @@ import defaultImage from '@/assets/images/login.jpg'
 import { ElMessage } from 'element-plus'
 import { getViewDetail, type ViewDetailVO, type Comment } from '@/api/view'
 import AMapLoader from '@amap/amap-jsapi-loader'
+import { watch } from 'vue'
 
 // 声明 window 上的 AMapSecurityConfig 属性
 declare global {
@@ -293,6 +433,7 @@ const scenicData = ref<Partial<ViewDetailVO>>({})
 const isCollected = ref(false)
 const isLiked = ref(false)
 const showCommentDialog = ref(false)
+const showBuyDialog = ref(false)
 
 const bannerImages = computed(() => {
   if (scenicData.value.url) {
@@ -398,9 +539,165 @@ const toggleLike = () => {
   ElMessage.success(isLiked.value ? '点赞成功' : '已取消点赞')
 }
 
+// 票种定义
+interface TicketType {
+  id: string
+  name: string
+  priceRate: number // 价格倍率
+  needIdCard: boolean
+  desc: string
+}
+
+const ticketTypes = ref<TicketType[]>([
+  { id: 'adult', name: '成人票', priceRate: 1, needIdCard: true, desc: '需携带身份证入园' },
+  { id: 'child', name: '儿童票', priceRate: 0.5, needIdCard: false, desc: '1.2米以下或6周岁以下' },
+  { id: 'student', name: '学生票', priceRate: 0.5, needIdCard: true, desc: '需持有效学生证' },
+  { id: 'senior', name: '老年票', priceRate: 0.5, needIdCard: true, desc: '60周岁以上' }
+])
+
+// 票种数量状态
+const ticketCounts = ref<Record<string, number>>({})
+
+interface Visitor {
+  name: string
+  idCard: string
+  ticketTypeId: string
+}
+
+const bookingForm = ref({
+  contactName: '',
+  contactPhone: '',
+  visitors: [] as Visitor[]
+})
+
+// 获取票种信息辅助函数
+const getTicketType = (id: string) => ticketTypes.value.find(t => t.id === id)
+
+const submitting = ref(false)
+
+// 计算总价
+const totalPrice = computed(() => {
+  let total = 0
+  const basePrice = scenicData.value.cost || 0
+  
+  for (const [id, count] of Object.entries(ticketCounts.value)) {
+    const type = getTicketType(id)
+    if (type) {
+      total += basePrice * type.priceRate * count
+    }
+  }
+  return total.toFixed(2)
+})
+
+// 计算总票数
+const totalQuantity = computed(() => {
+  return Object.values(ticketCounts.value).reduce((a, b) => a + b, 0)
+})
+
+// 处理票数变更
+const updateTicketCount = (typeId: string, delta: number) => {
+  const currentCount = ticketCounts.value[typeId] || 0
+  const newCount = currentCount + delta
+  
+  if (newCount < 0) return
+  if (newCount > 99) return // 简单限制
+  
+  ticketCounts.value[typeId] = newCount
+  
+  if (delta > 0) {
+    // 增加：添加一个该类型的游客
+    bookingForm.value.visitors.push({
+      name: '',
+      idCard: '',
+      ticketTypeId: typeId
+    })
+  } else {
+    // 减少：移除最后一个该类型的游客
+    // 优先移除信息为空的，如果都填了，就移除最后一个
+    const visitorsOfType = bookingForm.value.visitors
+      .map((v, idx) => ({ ...v, idx }))
+      .filter(v => v.ticketTypeId === typeId)
+      
+    const lastVisitor = visitorsOfType[visitorsOfType.length - 1]
+    if (lastVisitor) {
+      bookingForm.value.visitors.splice(lastVisitor.idx, 1)
+    }
+  }
+}
+
+// 简单的身份证校验
+const validateIdCard = (id: string) => {
+  return /(^\d{15}$)|(^\d{18}$)|(^\d{17}(\d|X|x)$)/.test(id)
+}
+
+const confirmBooking = () => {
+  if (bookingForm.value.visitors.length === 0) {
+    ElMessage.warning('请至少选择一张门票')
+    return
+  }
+  
+  // 验证游客信息
+  for (let i = 0; i < bookingForm.value.visitors.length; i++) {
+    const visitor = bookingForm.value.visitors[i]
+    if (!visitor) continue
+    const ticketType = getTicketType(visitor.ticketTypeId)
+    
+    if (!visitor.name) {
+      ElMessage.warning(`请输入第 ${i + 1} 位游客 (${ticketType?.name}) 的姓名`)
+      return
+    }
+    
+    if (ticketType?.needIdCard) {
+      if (!visitor.idCard) {
+        ElMessage.warning(`请输入第 ${i + 1} 位游客 (${ticketType?.name}) 的身份证号`)
+        return
+      }
+      if (!validateIdCard(visitor.idCard)) {
+        ElMessage.warning(`第 ${i + 1} 位游客 (${ticketType?.name}) 身份证号格式不正确`)
+        return
+      }
+    }
+  }
+
+  if (!bookingForm.value.contactName) {
+    ElMessage.warning('请输入联系人姓名')
+    return
+  }
+  if (!bookingForm.value.contactPhone) {
+    ElMessage.warning('请输入联系人手机号码')
+    return
+  }
+  if (!/^1[3-9]\d{9}$/.test(bookingForm.value.contactPhone)) {
+    ElMessage.warning('联系人手机号格式不正确')
+    return
+  }
+  
+  submitting.value = true
+  // 模拟 API 调用
+  setTimeout(() => {
+    submitting.value = false
+    showBuyDialog.value = false
+    ElMessage.success({
+      message: '购票成功！出票短信已发送至您的手机',
+      type: 'success',
+      duration: 3000
+    })
+  }, 1500)
+}
+
+// 初始化时设置默认联系人（模拟）
 const handleBuyTicket = () => {
-  ElMessage.success('正在跳转购票页面...')
-  // router.push({ name: 'booking', query: { scenicId: scenicData.value.id } })
+  // 重置票数
+  ticketTypes.value.forEach(t => ticketCounts.value[t.id] = 0)
+  // 默认一张成人票
+  ticketCounts.value['adult'] = 1
+  
+  bookingForm.value = {
+    contactName: '张三', 
+    contactPhone: '13800138000',
+    visitors: [{ name: '', idCard: '', ticketTypeId: 'adult' }]
+  }
+  showBuyDialog.value = true
 }
 
 const submitComment = () => {
@@ -937,5 +1234,286 @@ const submitComment = () => {
   .hero-title {
     font-size: 28px;
   }
+}
+
+/* Booking Dialog Styles */
+:deep(.booking-dialog) {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+}
+
+:deep(.booking-dialog .el-dialog__header) {
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.booking-dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px;
+  background: #fff;
+}
+
+.header-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.title-main {
+  font-size: 18px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.title-sub {
+  font-size: 14px;
+  color: #6b7280;
+  font-weight: 400;
+}
+
+.close-btn {
+  border: none;
+  font-size: 18px;
+  color: #9ca3af;
+  transition: all 0.2s;
+}
+
+.close-btn:hover {
+  background-color: #f3f4f6;
+  color: #4b5563;
+}
+
+:deep(.booking-dialog .el-dialog__body) {
+  padding: 0;
+}
+
+.booking-content-wide {
+  padding: 24px 32px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+/* Form Section */
+.form-section {
+  margin-bottom: 24px;
+}
+
+.section-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 12px;
+}
+
+/* Ticket Cards Grid */
+.ticket-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+/* Ticket Cards with Counter */
+.ticket-card-with-counter {
+  position: relative;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 12px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 140px;
+  transition: all 0.2s;
+}
+
+.ticket-card-with-counter:hover {
+  border-color: #3b82f6;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.ticket-card-with-counter.active {
+  border-color: #3b82f6;
+  background-color: #eff6ff;
+}
+
+.ticket-info {
+  text-align: center;
+}
+
+.ticket-counter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px dashed #e5e7eb;
+}
+
+.count-display {
+  font-size: 16px;
+  font-weight: 600;
+  color: #111827;
+  min-width: 24px;
+  text-align: center;
+}
+
+.visitor-type-tag {
+  background: #e0e7ff;
+  color: #4338ca;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  margin-right: 12px;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.ticket-name {
+  font-weight: 600;
+  color: #111827;
+  margin-bottom: 4px;
+}
+
+.ticket-price {
+  color: #ef4444;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.ticket-price .amount {
+  font-size: 20px;
+}
+
+.ticket-desc {
+  font-size: 12px;
+  color: #9ca3af;
+  line-height: 1.2;
+}
+
+/* Visitors Grid */
+.visitors-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.visitor-row-card {
+  display: flex;
+  align-items: center;
+  background: #f9fafb;
+  border-radius: 8px;
+  padding: 12px 16px;
+  border: 1px solid #f3f4f6;
+}
+
+.visitor-num {
+  width: 24px;
+  height: 24px;
+  background: #e5e7eb;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7280;
+  margin-right: 16px;
+  flex-shrink: 0;
+}
+
+.visitor-inputs {
+  flex: 1;
+}
+
+.no-id-tip-inline {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  font-size: 13px;
+  color: #9ca3af;
+  padding-left: 12px;
+  background: #f3f4f6;
+  border-radius: 4px;
+}
+
+.form-section-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #111827;
+  margin: 24px 0 16px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.sub-text {
+  font-size: 12px;
+  color: #6b7280;
+  font-weight: 400;
+}
+
+:deep(.booking-dialog .el-dialog__footer) {
+  padding: 0;
+}
+
+.dialog-footer-wide {
+  padding: 16px 32px;
+  background-color: #fff;
+  border-top: 1px solid #f0f0f0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.price-info {
+  display: flex;
+  align-items: baseline;
+  color: #111827;
+}
+
+.price-info .label {
+  font-size: 14px;
+  margin-right: 8px;
+}
+
+.price-info .total-amount {
+  font-size: 32px;
+  font-weight: 700;
+  color: #ef4444;
+  line-height: 1;
+  margin-right: 8px;
+}
+
+.price-info .currency {
+  font-size: 18px;
+  font-weight: 600;
+  color: #ef4444;
+  margin-right: 2px;
+}
+
+.detail-text {
+  font-size: 13px;
+  color: #9ca3af;
+}
+
+.footer-btns {
+  display: flex;
+  gap: 12px;
+}
+
+.pay-btn {
+  padding: 0 40px;
+  font-weight: 600;
+  font-size: 16px;
+}
+/* Validity Notice */
+.validity-notice {
+  margin-bottom: 24px;
 }
 </style>

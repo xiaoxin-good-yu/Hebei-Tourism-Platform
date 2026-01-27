@@ -240,7 +240,7 @@
                     <div class="hotel-location">
                       <el-icon><MapLocation /></el-icon>
                       {{ hotel.cityName }} · {{ hotel.adName }} · {{ hotel.address }}
-                      <span class="map-link">查看地图</span>
+                      <span class="map-link" @click.stop="openMap(hotel)">查看地图</span>
                     </div>
 
                     <div class="hotel-tags">
@@ -291,6 +291,7 @@ import { ref, onMounted, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
 import { Search, MapLocation, User, Calendar, Star, Trophy, Position, ArrowRight } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
 import { getUserCity } from '@/api/user'
 import { fetchHotelList, type HotelVO } from '@/api/hotel'
 import { HEBEI_CITIES, type City } from '@/constants/cities'
@@ -540,6 +541,15 @@ const navigateToDetail = (hotel: HotelVO) => {
     console.warn('Hotel ID missing:', hotel)
     alert('无法跳转：该酒店数据缺失ID，请联系管理员。详情见控制台。')
   }
+}
+
+const openMap = (hotel: HotelVO) => {
+  if (!hotel.location) {
+    ElMessage.warning('该酒店暂无位置信息')
+    return
+  }
+  const url = `https://uri.amap.com/marker?position=${hotel.location}&name=${encodeURIComponent(hotel.hotelName)}`
+  window.open(url, '_blank')
 }
 
 // Watchers for filters
