@@ -1,146 +1,160 @@
 <template>
   <div class="common-layout">
-    <el-container class="page-container" direction="vertical">
-      <HeaderBar />
-      <el-main class="main-content">
-        <div class="scenic-container">
-          <!-- 顶部搜索筛选面板 -->
-          <div class="top-panel">
-            <div class="panel-content">
-              <!-- 左侧搜索区域 -->
-              <div class="search-section">
-                <div class="search-wrapper">
-                  <div class="location-selector" @click="detectLocation">
-                    <el-icon class="location-icon"><Location /></el-icon>
-                    <span class="location-text">{{ currentLocation }}</span>
-                    <el-icon class="arrow-icon"><ArrowDown /></el-icon>
-                    <div class="divider"></div>
-                  </div>
-                  <el-input 
-                    v-model="query" 
-                    placeholder="搜索景点名称、城市..." 
-                    class="custom-input"
-                    @keyup.enter="applyFilters"
-                  />
-                  <el-button type="primary" class="search-btn" @click="applyFilters">
-                    <el-icon class="search-icon"><Search /></el-icon>
-                  </el-button>
+    <HeaderBar class="fixed-header" />
+    
+    <!-- 顶部装饰背景 -->
+    <div class="page-header-bg">
+      <div class="header-overlay"></div>
+      <div class="header-content">
+        <h1 class="page-title">探索精彩世界</h1>
+        <p class="page-subtitle">发现身边的美景，享受惬意时光</p>
+      </div>
+    </div>
+
+    <div class="main-container">
+      <!-- 悬浮搜索筛选面板 -->
+      <div class="filter-panel">
+        <!-- 搜索栏 -->
+        <div class="search-row">
+          <div class="location-trigger" @click="detectLocation">
+            <el-icon class="loc-icon"><Location /></el-icon>
+            <span class="loc-text">{{ currentLocation }}</span>
+            <el-icon class="arrow-icon"><ArrowDown /></el-icon>
+          </div>
+          <div class="divider"></div>
+          <div class="search-input-wrapper">
+            <el-icon class="search-prefix"><Search /></el-icon>
+            <input 
+              v-model="query" 
+              placeholder="搜索景点名称、城市..." 
+              class="search-input"
+              @keyup.enter="applyFilters"
+            />
+          </div>
+          <button class="search-button" @click="applyFilters">搜索</button>
+        </div>
+
+        <!-- 筛选条件 -->
+        <div class="filter-options">
+          <div class="filter-group">
+            <span class="filter-label">距离：</span>
+            <div class="filter-chips">
+              <span 
+                v-for="opt in distanceOptions" 
+                :key="opt"
+                class="chip"
+                :class="{ active: selectedDistance === opt }"
+                @click="selectedDistance = opt; applyFilters()"
+              >
+                {{ opt }}
+              </span>
+            </div>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">主题：</span>
+            <div class="filter-chips">
+              <span 
+                v-for="opt in typeOptions" 
+                :key="opt"
+                class="chip"
+                :class="{ active: selectedType === opt }"
+                @click="toggleType(opt)"
+              >
+                {{ opt }}
+              </span>
+            </div>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">排序：</span>
+            <div class="filter-chips">
+              <span 
+                v-for="opt in rankingOptions" 
+                :key="opt"
+                class="chip"
+                :class="{ active: selectedRanking === opt }"
+                @click="selectedRanking = opt; applyFilters()"
+              >
+                {{ opt }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 结果列表 -->
+      <div class="results-container">
+        <transition-group name="list" tag="div" class="card-grid">
+          <div v-for="item in data" :key="item.id" class="scenic-card" @click="goToDetail(item.id)">
+            <div class="card-cover">
+              <img :src="item.image || defaultImage" alt="scenic" loading="lazy" />
+              <div class="card-overlay">
+                <div class="overlay-tags">
+                  <span v-if="item.is5A" class="tag-5a">5A景区</span>
+                  <span v-if="item.distance" class="tag-distance">距您 {{ item.distance }}km</span>
                 </div>
               </div>
-
-              <!-- 右侧筛选区域 -->
-              <div class="filter-section">
-                <div class="filter-group">
-                  <div class="filter-row">
-                    <span class="label">距离</span>
-                    <div class="options">
-                      <span 
-                        v-for="opt in distanceOptions" 
-                        :key="opt"
-                        class="chip"
-                        :class="{ active: selectedDistance === opt }"
-                        @click="selectedDistance = opt; applyFilters()"
-                      >
-                        {{ opt }}
-                      </span>
-                    </div>
-                  </div>
-                  <div class="filter-row">
-                    <span class="label">主题</span>
-                    <div class="options">
-                      <span 
-                        v-for="opt in typeOptions" 
-                        :key="opt"
-                        class="chip"
-                        :class="{ active: selectedType === opt }"
-                        @click="toggleType(opt)"
-                      >
-                        {{ opt }}
-                      </span>
-                    </div>
-                  </div>
-                  <div class="filter-row">
-                    <span class="label">排序</span>
-                    <div class="options">
-                      <span 
-                        v-for="opt in rankingOptions" 
-                        :key="opt"
-                        class="chip"
-                        :class="{ active: selectedRanking === opt }"
-                        @click="selectedRanking = opt; applyFilters()"
-                      >
-                        {{ opt }}
-                      </span>
-                    </div>
-                  </div>
+              <div class="like-btn">
+                <el-icon><Star /></el-icon>
+              </div>
+            </div>
+            
+            <div class="card-body">
+              <div class="card-main">
+                <h3 class="card-title">{{ item.name }}</h3>
+                <div class="card-rating-row">
+                  <el-rate
+                    v-model="item.rating"
+                    disabled
+                    show-score
+                    text-color="#ff9900"
+                    score-template="{value}分"
+                    size="small"
+                  />
+                  <span class="comment-count">999+点评</span>
                 </div>
+              </div>
+              
+              <div class="card-location">
+                <el-icon><LocationInformation /></el-icon>
+                {{ item.location }}
+              </div>
+
+              <div class="card-tags">
+                <span v-for="t in item.types.slice(0, 3)" :key="t" class="feature-tag">{{ t }}</span>
+              </div>
+
+              <div class="card-bottom">
+                <div class="price-box">
+                  <template v-if="!item.free">
+                    <span class="currency">¥</span>
+                    <span class="amount">{{ item.price }}</span>
+                    <span class="unit">起</span>
+                  </template>
+                  <span v-else class="free-text">免费预约</span>
+                </div>
+                <button class="action-btn">立即预订</button>
               </div>
             </div>
           </div>
-
-          <!-- 结果列表 -->
-          <div class="results-section">
-            <el-scrollbar>
-              <div class="results-content">
-                <transition-group name="list" tag="div" class="card-grid">
-                  <div v-for="item in data" :key="item.id" class="scenic-card" @click="goToDetail(item.id)">
-                    <div class="card-image">
-                      <img :src="item.image || defaultImage" alt="scenic" />
-                      <div class="card-badges">
-                        <span v-if="item.is5A" class="badge badge-5a">5A景区</span>
-                      </div>
-                      <div class="image-overlay"></div>
-                    </div>
-                    
-                    <div class="card-content">
-                      <div class="card-header">
-                        <h3 class="card-title">{{ item.name }}</h3>
-                        <div class="card-rating">
-                          <span class="score">{{ item.rating.toFixed(1) }}</span>
-                          <span class="score-text">超赞</span>
-                        </div>
-                      </div>
-                      
-                      <div class="card-meta">
-                        <span class="meta-item">{{ item.location }} · 距您 {{ item.distance }}km</span>
-                        <div class="tags">
-                          <span v-for="t in item.types.slice(0, 3)" :key="t" class="tag">{{ t }}</span>
-                        </div>
-                      </div>
-
-                      <div class="card-footer">
-                        <div class="price-info">
-                          <template v-if="!item.free">
-                            <span class="currency">¥</span>
-                            <span class="amount">{{ item.price }}</span>
-                            <span class="unit">起</span>
-                          </template>
-                          <span v-else class="free-badge">免费开放</span>
-                        </div>
-                        <el-button class="book-btn" round>查看详情</el-button>
-                      </div>
-                    </div>
-                  </div>
-                </transition-group>
-                
-                <div class="pagination-wrapper">
-                  <el-pagination
-                    background
-                    layout="prev, pager, next, jumper"
-                    :total="total"
-                    :page-size="pageSize"
-                    v-model:current-page="currentPage"
-                    @current-change="handlePageChange"
-                  />
-                </div>
-
-                <el-empty v-if="data.length === 0" description="暂无符合条件的景点" :image-size="200" />
-              </div>
-            </el-scrollbar>
-          </div>
+        </transition-group>
+        
+        <div class="pagination-area" v-if="total > 0">
+          <el-pagination
+            background
+            layout="prev, pager, next"
+            :total="total"
+            :page-size="pageSize"
+            v-model:current-page="currentPage"
+            @current-change="handlePageChange"
+          />
         </div>
-      </el-main>
-    </el-container>
+
+        <div v-if="data.length === 0 && !loading" class="empty-state">
+          <img src="@/assets/images/login.jpg" class="empty-img" alt="empty" />
+          <p>暂无符合条件的景点，换个关键词试试吧~</p>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -148,7 +162,7 @@
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
-import { Location, Search, ArrowDown } from '@element-plus/icons-vue'
+import { Location, Search, ArrowDown, Star, LocationInformation } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { getUserCity } from '@/api/user'
 import { getViewList } from '@/api/view'
@@ -362,506 +376,507 @@ const goToDetail = (id: string) => {
 </script>
 
 <style scoped>
+/* 全局重置与基础样式 */
 .common-layout {
   min-height: 100vh;
-  background-color: #f6f9fc;
+  background-color: #f5f7fa;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-}
-
-.main-content {
-  padding: 24px 0;
-  display: flex;
-  justify-content: center;
-}
-
-.scenic-container {
-  width: 100%;
-  max-width: 1200px;
-  padding: 0 20px;
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 60px); /* 减去 Header 高度 */
 }
 
-/* Top Panel */
-.top-panel {
+.fixed-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+}
+
+/* 顶部背景区 */
+.page-header-bg {
+  position: relative;
+  height: 320px;
+  background-image: url('https://images.unsplash.com/photo-1493246507139-91e8fad9978e?q=80&w=2070&auto=format&fit=crop');
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.header-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.15); /* 降低遮罩浓度 */
+  /* 移除模糊效果，保持图片清晰 */
+}
+
+.header-content {
+  text-align: center;
+  z-index: 1;
+  transform: translateY(-20px);
+  color: white;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+}
+
+.page-title {
+  font-size: 42px;
+  font-weight: 800;
+  color: white;
+  margin-bottom: 12px;
+  letter-spacing: 1px;
+}
+
+.page-subtitle {
+  font-size: 18px;
+  color: rgba(255, 255, 255, 0.95);
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+
+/* 主容器 */
+.main-container {
+  max-width: 1200px;
+  width: 100%;
+  margin: -60px auto 40px; /* 向上重叠背景 */
+  padding: 0 20px;
+  z-index: 10;
+  position: relative;
+  box-sizing: border-box;
+}
+
+/* 筛选面板 */
+.filter-panel {
   background: #ffffff;
-  border-radius: 16px;
-  padding: 16px 24px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.03);
+  border-radius: 20px;
+  padding: 24px 32px;
+  box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.08);
+  margin-bottom: 32px;
+}
+
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
   margin-bottom: 24px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid #f1f5f9;
 }
 
-.panel-content {
-  display: flex;
-  gap: 32px;
-  align-items: flex-start;
-}
-
-.search-section {
-  flex-shrink: 0;
-  width: 260px;
-  padding-top: 4px; /* 微调对齐 */
-}
-
-.search-wrapper {
+.location-trigger {
   display: flex;
   align-items: center;
-  background: #f7f9fc;
-  border-radius: 12px;
-  padding: 4px 4px 4px 12px;
-  transition: all 0.3s ease;
-  border: 1px solid transparent;
-}
-
-.search-wrapper:focus-within {
-  background: #ffffff;
-  border-color: #e4e7ed;
-  box-shadow: 0 0 0 3px rgba(64, 158, 255, 0.1);
-}
-
-.location-selector {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  gap: 6px;
   cursor: pointer;
-  color: #374151;
-  font-weight: 600;
-  font-size: 14px;
-  padding-right: 10px;
-  user-select: none;
-  white-space: nowrap;
+  padding: 8px 12px;
+  border-radius: 8px;
+  transition: background 0.2s;
 }
 
-.location-icon { font-size: 16px; color: #3b82f6; }
-.arrow-icon { font-size: 12px; color: #9ca3af; margin-left: 2px; }
+.location-trigger:hover {
+  background: #f8fafc;
+}
+
+.loc-icon { font-size: 18px; color: #3b82f6; }
+.loc-text { font-weight: 600; color: #334155; font-size: 15px; }
+.arrow-icon { font-size: 12px; color: #94a3b8; }
 
 .divider {
   width: 1px;
-  height: 14px;
-  background: #e5e7eb;
-  margin-left: 10px;
+  height: 24px;
+  background: #e2e8f0;
 }
 
-.custom-input {
+.search-input-wrapper {
   flex: 1;
-  min-width: 0;
-}
-
-.custom-input :deep(.el-input__wrapper) {
-  box-shadow: none !important;
-  background: transparent;
-  padding: 0 8px;
-}
-
-.custom-input :deep(.el-input__inner) {
-  font-size: 14px;
-  height: 32px;
-  color: #374151;
-}
-
-.search-btn {
-  height: 32px;
-  width: 32px;
-  padding: 0;
-  border-radius: 8px;
-  font-size: 14px;
-  background: #3b82f6;
-  border: none;
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: center;
-  color: #fff;
+}
+
+.search-prefix {
+  position: absolute;
+  left: 12px;
+  font-size: 18px;
+  color: #94a3b8;
+}
+
+.search-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px 0 40px;
+  border: 2px solid #e2e8f0;
+  border-radius: 12px;
+  font-size: 16px;
+  color: #334155;
+  outline: none;
   transition: all 0.2s;
-  flex-shrink: 0;
+  background: #f8fafc;
 }
 
-.search-btn:hover {
-  background: #2563eb;
-  transform: scale(1.05);
+.search-input:focus {
+  border-color: #3b82f6;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
 
-.search-btn:active {
-  transform: scale(0.95);
+.search-button {
+  height: 48px;
+  padding: 0 32px;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  color: white;
+  border: none;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.1s, box-shadow 0.2s;
 }
 
-/* Filters */
-.filter-section {
-  flex: 1;
-  min-width: 0;
-  padding-left: 32px;
-  border-left: 1px solid #f0f2f5;
+.search-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
 }
 
-.results-section {
-  flex: 1;
-  min-height: 0;
+.search-button:active {
+  transform: translateY(1px);
+}
+
+.filter-options {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .filter-group {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  align-items: flex-start;
 }
 
-.filter-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.label {
-  width: 32px;
-  font-size: 13px;
-  color: #9ca3af;
+.filter-label {
+  width: 60px;
+  font-size: 14px;
+  color: #64748b;
   font-weight: 500;
+  padding-top: 6px;
   flex-shrink: 0;
-  text-align: right;
 }
 
-.options {
+.filter-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   flex: 1;
 }
 
 .chip {
-  padding: 4px 12px;
-  border-radius: 6px;
-  font-size: 13px;
-  color: #4b5563;
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-size: 14px;
+  color: #475569;
   cursor: pointer;
-  background: transparent;
+  background: #f1f5f9;
   transition: all 0.2s;
   user-select: none;
 }
 
 .chip:hover {
-  color: #3b82f6;
-  background: rgba(59, 130, 246, 0.05);
+  background: #e2e8f0;
+  color: #334155;
 }
 
 .chip.active {
+  background: #eff6ff;
   color: #3b82f6;
-  background: rgba(59, 130, 246, 0.1);
   font-weight: 600;
+  box-shadow: 0 0 0 1px #3b82f6;
 }
 
-.filter-extras {
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid #f3f4f6;
-}
-
-.custom-checkbox {
-  margin-right: 12px !important;
-  border-radius: 8px !important;
-  border-color: #e5e7eb !important;
-  background: #fff;
-}
-
-.custom-checkbox.is-checked {
-  border-color: #3b82f6 !important;
-  background-color: #eff6ff !important;
-}
-
-.results-content {
-  padding-bottom: 20px;
-}
-
-/* Cards */
+/* 结果列表容器 */
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); /* Responsive grid */
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 24px;
-  /* padding-bottom: 40px;  Removed */
+  margin-bottom: 40px;
 }
 
+/* 卡片样式 */
 .scenic-card {
   background: #fff;
   border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.02);
+  cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
   display: flex;
   flex-direction: column;
-  cursor: pointer;
-  border: 1px solid rgba(0,0,0,0.04);
 }
 
 .scenic-card:hover {
   transform: translateY(-8px);
-  box-shadow: 0 20px 40px -4px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
 }
 
-.card-image {
+.card-cover {
   position: relative;
-  height: 180px;
+  height: 200px;
   overflow: hidden;
 }
 
-.card-image img {
+.card-cover img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   transition: transform 0.6s ease;
 }
 
-.scenic-card:hover .card-image img {
-  transform: scale(1.08);
+.scenic-card:hover .card-cover img {
+  transform: scale(1.1);
 }
 
-.card-badges {
+.card-overlay {
   position: absolute;
-  top: 12px;
-  left: 12px;
-  display: flex;
-  gap: 8px;
-  z-index: 2;
-}
-
-.badge {
-  padding: 4px 8px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #fff;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-  backdrop-filter: blur(4px);
-}
-
-.badge-5a {
-  background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%);
-}
-
-.badge-booking {
-  background: linear-gradient(135deg, #34d399 0%, #059669 100%);
-}
-
-.image-overlay {
-  position: absolute;
-  bottom: 0;
+  top: 0;
   left: 0;
   right: 0;
-  height: 60px;
-  background: linear-gradient(to top, rgba(0,0,0,0.3), transparent);
+  bottom: 0;
+  background: linear-gradient(to bottom, rgba(0,0,0,0.2) 0%, transparent 40%, rgba(0,0,0,0.6) 100%);
   pointer-events: none;
 }
 
-.card-content {
-  padding: 20px;
+.overlay-tags {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  gap: 8px;
+}
+
+.tag-5a {
+  background: rgba(251, 191, 36, 0.9);
+  color: #78350f;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 8px;
+  border-radius: 4px;
+  backdrop-filter: blur(4px);
+}
+
+.tag-distance {
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  backdrop-filter: blur(4px);
+}
+
+.like-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  color: #94a3b8;
+  transition: all 0.2s;
+  cursor: pointer;
+}
+
+.like-btn:hover {
+  background: #fff;
+  color: #ef4444;
+  transform: scale(1.1);
+}
+
+.card-body {
+  padding: 16px;
   flex: 1;
   display: flex;
   flex-direction: column;
 }
 
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
+.card-main {
   margin-bottom: 8px;
 }
 
 .card-title {
   font-size: 18px;
   font-weight: 700;
-  color: #111827;
-  margin: 0;
+  color: #1e293b;
+  margin: 0 0 6px 0;
   line-height: 1.4;
-  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.card-rating {
-  text-align: right;
-  flex-shrink: 0;
-  margin-left: 12px;
+.card-rating-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.score {
-  display: block;
-  font-size: 18px;
-  font-weight: 800;
-  color: #3b82f6;
-  line-height: 1;
+.comment-count {
+  font-size: 12px;
+  color: #94a3b8;
 }
 
-.score-text {
-  font-size: 11px;
-  color: #6b7280;
-}
-
-.card-meta {
-  margin-bottom: 16px;
-  flex: 1;
-}
-
-.meta-item {
-  display: block;
+.card-location {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   font-size: 13px;
-  color: #6b7280;
-  margin-bottom: 8px;
+  color: #64748b;
+  margin-bottom: 12px;
 }
 
-.tags {
+.card-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  margin-bottom: 16px;
 }
 
-.tag {
+.feature-tag {
   font-size: 11px;
+  color: #0ea5e9;
+  background: #e0f2fe;
   padding: 2px 8px;
   border-radius: 4px;
-  background: #f3f4f6;
-  color: #4b5563;
 }
 
-.card-footer {
+.card-bottom {
+  margin-top: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 16px;
-  border-top: 1px solid #f3f4f6;
+  padding-top: 12px;
+  border-top: 1px solid #f1f5f9;
 }
 
-.price-info {
+.price-box {
   display: flex;
   align-items: baseline;
 }
 
 .currency {
   font-size: 14px;
-  color: #ef4444;
+  color: #f43f5e;
   font-weight: 600;
 }
 
 .amount {
-  font-size: 22px;
-  color: #ef4444;
+  font-size: 24px;
+  color: #f43f5e;
   font-weight: 800;
   margin: 0 2px;
+  font-family: 'DIN Alternate', sans-serif;
 }
 
 .unit {
   font-size: 12px;
-  color: #9ca3af;
+  color: #94a3b8;
 }
 
-.free-badge {
-  font-size: 18px;
-  font-weight: 700;
+.free-text {
   color: #10b981;
+  font-weight: 700;
+  font-size: 16px;
 }
 
-.book-btn {
-  padding: 8px 20px;
-  height: 36px;
+.action-btn {
+  background: #3b82f6;
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 20px;
   font-size: 13px;
   font-weight: 600;
-  background: #3b82f6;
-  border-color: #3b82f6;
-  color: #fff;
-  transition: all 0.2s;
+  cursor: pointer;
+  transition: background 0.2s;
 }
 
-.book-btn:hover {
+.action-btn:hover {
   background: #2563eb;
-  border-color: #2563eb;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
 }
 
-.pagination-wrapper {
+.pagination-area {
   display: flex;
   justify-content: center;
   margin-top: 20px;
 }
 
-/* Transitions */
-.list-move,
-.list-enter-active,
-.list-leave-active {
-  transition: all 0.5s ease;
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 60px 0;
+  color: #94a3b8;
 }
 
-.list-enter-from,
-.list-leave-to {
-  opacity: 0;
-  transform: translateY(30px);
+.empty-img {
+  width: 200px;
+  height: auto;
+  margin-bottom: 20px;
+  opacity: 0.8;
 }
 
-.list-leave-active {
-  position: absolute;
-}
-
+/* 响应式 */
 @media (max-width: 768px) {
-  .scenic-container {
-    padding: 0 10px;
+  .page-header-bg {
+    height: 200px;
   }
   
-  .top-panel {
+  .page-title { font-size: 28px; }
+  
+  .main-container {
+    padding: 0 12px;
+    margin-top: -40px;
+  }
+  
+  .filter-panel {
     padding: 16px;
     border-radius: 16px;
   }
   
-  .search-wrapper {
+  .search-row {
     flex-direction: column;
-    padding: 16px;
-    border-radius: 16px;
-    height: auto;
     align-items: stretch;
+    gap: 12px;
   }
   
-  .location-selector {
-    padding-right: 0;
-    margin-bottom: 12px;
-    border-bottom: 1px solid #f0f0f0;
-    padding-bottom: 12px;
+  .location-trigger {
+    justify-content: space-between;
+    background: #f8fafc;
   }
   
   .divider { display: none; }
   
-  .custom-input :deep(.el-input__inner) {
-    height: 40px;
-  }
+  .search-input { height: 40px; }
+  .search-button { height: 40px; width: 100%; }
   
-  .search-btn {
-    width: 100%;
-    margin-top: 12px;
-    height: 40px;
-  }
-  
-  .filter-row {
+  .filter-group {
     flex-direction: column;
     gap: 8px;
-    padding: 8px 0;
   }
   
-  .label {
-    width: 100%;
-    line-height: 20px;
-    margin-bottom: 4px;
-  }
-  
-  .filter-extras :deep(.el-checkbox-group) {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
-  }
-  
-  .filter-extras .custom-checkbox {
-    margin-right: 0 !important;
-    width: 100%;
-  }
+  .filter-label { width: auto; }
   
   .card-grid {
     grid-template-columns: 1fr;
-    gap: 16px;
-  }
-  
-  .card-image {
-    height: 200px;
   }
 }
 </style>
