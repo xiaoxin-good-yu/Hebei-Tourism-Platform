@@ -293,6 +293,122 @@
       </el-main>
     </el-container>
 
+    <!-- Booking Dialog -->
+    <el-dialog 
+      v-model="showBookingDialog" 
+      :title="null"
+      width="640px"
+      class="booking-dialog premium-dialog"
+      destroy-on-close
+      align-center
+      :show-close="false"
+    >
+      <template #header="{ close }">
+        <div class="booking-dialog-header">
+          <div class="header-title">
+            <span class="title-main">确认预订</span>
+          </div>
+          <el-button circle class="close-btn" @click="close">
+            <el-icon><Close /></el-icon>
+          </el-button>
+        </div>
+      </template>
+
+      <div class="booking-content-premium" v-if="bookingRoom">
+        <!-- Top Section: Room & Price Info -->
+        <div class="booking-top-summary">
+           <div class="room-summary-row">
+              <div class="room-thumb-mini">
+                 <el-image :src="bookingRoom.imageUrl || defaultImage" fit="cover" />
+              </div>
+              <div class="room-info-mini">
+                 <div class="ri-name">{{ bookingRoom.name }}</div>
+                 <div class="ri-tags">{{ bookingRoom.bed }} · {{ bookingRoom.area }}</div>
+                 <div class="ri-dates">
+                    {{ dateRange[0] }} 入住 - {{ dateRange[1] }} 离店 ({{ stayDays }}晚)
+                 </div>
+              </div>
+              <div class="price-total-mini">
+                 <div class="pt-label">订单总额</div>
+                 <div class="pt-amount">
+                    <span class="curr">¥</span>{{ totalPrice }}
+                 </div>
+              </div>
+           </div>
+           
+           <div class="policy-bar">
+              <el-icon><Check /></el-icon> 
+              <span>入住当天18:00前可免费取消</span>
+           </div>
+        </div>
+
+        <!-- Main Form Section -->
+        <div class="booking-form-container">
+           <el-form :model="bookingForm" label-position="top" class="elegant-form">
+              <div class="form-grid-row">
+                 <el-form-item label="房间数量" class="grid-item">
+                    <el-input-number 
+                       v-model="bookingForm.roomCount" 
+                       :min="1" 
+                       :max="bookingRoom.stock || 5" 
+                       style="width: 100%"
+                       size="large"
+                    />
+                 </el-form-item>
+                 <el-form-item label="联系手机" class="grid-item">
+                    <el-input 
+                       v-model="bookingForm.contactPhone" 
+                       placeholder="接收预订短信" 
+                       size="large"
+                       maxlength="11"
+                    />
+                 </el-form-item>
+              </div>
+
+              <el-form-item label="住客姓名" required>
+                 <el-input 
+                    v-model="bookingForm.guestName" 
+                    placeholder="请输入实际入住人姓名" 
+                    :prefix-icon="User" 
+                    size="large"
+                 />
+              </el-form-item>
+
+              <el-form-item label="身份证号" required>
+                 <el-input 
+                    v-model="bookingForm.idCard" 
+                    placeholder="请输入18位身份证号码" 
+                    :prefix-icon="Postcard" 
+                    size="large"
+                    maxlength="18"
+                 />
+              </el-form-item>
+           </el-form>
+        </div>
+      </div>
+
+      <template #footer>
+        <div class="dialog-footer-actions">
+           <div class="left-action">
+              <span class="price-text">¥{{ totalPrice }}</span>
+              <span class="detail-link">明细</span>
+           </div>
+           <div class="right-actions">
+              <el-button @click="showBookingDialog = false" size="large">取消</el-button>
+              <el-button 
+                 type="primary" 
+                 :loading="submitting" 
+                 @click="confirmBooking" 
+                 size="large" 
+                 class="confirm-pay-btn"
+              >
+                 立即支付
+              </el-button>
+           </div>
+        </div>
+      </template>
+    </el-dialog>
+
     <!-- Comment Dialog -->
     <el-dialog v-model="showCommentDialog" title="发表评价" width="500px">
       <el-form :model="commentForm">
@@ -326,10 +442,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed, onUnmounted } from 'vue'
+import { ref, onMounted, computed, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
-import { Location, Star, StarFilled, Position, MapLocation, Pointer, ArrowLeft, Timer, Phone, Ticket, Picture, Loading, Check, User, Calendar } from '@element-plus/icons-vue'
+import { Location, Star, StarFilled, Position, MapLocation, Pointer, ArrowLeft, Timer, Phone, Ticket, Picture, Loading, Check, User, Calendar, Close, Plus, Minus, Postcard, Menu, Right } from '@element-plus/icons-vue'
 import defaultImage from '@/assets/images/login.jpg'
 import { ElMessage } from 'element-plus'
 import { getHotelDetail, type HotelDetailVO, type RoomVO } from '@/api/hotel'
@@ -473,6 +589,20 @@ const openNavigation = () => {
   window.open(`https://uri.amap.com/marker?position=${lng},${lat}&name=${hotelData.value.hotelName}`)
 }
 
+const initMapLazy = () => {
+  const mapElement = document.getElementById('hotel-map')
+  if (!mapElement) return
+
+  const observer = new IntersectionObserver((entries) => {
+    const entry = entries[0]
+    if (entry && entry.isIntersecting) {
+      initMap()
+      observer.disconnect()
+    }
+  })
+  observer.observe(mapElement)
+}
+
 const scrollToRooms = () => {
   document.getElementById('rooms-anchor')?.scrollIntoView({ behavior: 'smooth' })
 }
@@ -500,8 +630,6 @@ const fetchDetail = async () => {
               { id: 3, name: '行政套房', price: 1288, imageUrl: defaultImage, tags: ['行政礼遇', '浴缸'], area: '60m²', bed: '1张2米特大床', stock: 2 }
           ]
       }
-
-      initMap()
     }
   } catch (error) {
     console.error(error)
@@ -516,9 +644,11 @@ const fetchDetail = async () => {
               { id: 2, name: '豪华双床房', price: 568, imageUrl: defaultImage, tags: ['含早', '立即确认'], area: '35m²', bed: '2张1.35米床', stock: 0 }
         ]
     }
-    initMap()
   } finally {
     loading.value = false
+    nextTick(() => {
+        initMapLazy()
+    })
   }
 }
 
@@ -577,7 +707,65 @@ const toggleLike = () => {
 }
 
 const handleBookRoom = (room: RoomVO) => {
-  ElMessage.success(`正在预订：${room.name}`)
+  bookingRoom.value = room
+  bookingForm.value = {
+    roomCount: 1,
+    guestName: '张三', // Default for demo
+    idCard: '',
+    contactPhone: '13800138000'
+  }
+  showBookingDialog.value = true
+}
+
+const submitting = ref(false)
+const showBookingDialog = ref(false)
+const bookingRoom = ref<RoomVO | null>(null)
+const bookingForm = ref({
+  roomCount: 1,
+  guestName: '',
+  idCard: '',
+  contactPhone: ''
+})
+
+const totalPrice = computed(() => {
+  if (!bookingRoom.value) return 0
+  return bookingRoom.value.price * bookingForm.value.roomCount * stayDays.value
+})
+
+const confirmBooking = () => {
+  if (!bookingForm.value.guestName) {
+    ElMessage.warning('请输入入住人姓名')
+    return
+  }
+  if (!bookingForm.value.idCard) {
+    ElMessage.warning('请输入身份证号')
+    return
+  }
+  // Simple ID Card Regex
+  if (!/(^\d{15}$)|(^\d{18}$)|(^\d{17}(\d|X|x)$)/.test(bookingForm.value.idCard)) {
+    ElMessage.warning('身份证号格式不正确')
+    return
+  }
+
+  if (!bookingForm.value.contactPhone) {
+    ElMessage.warning('请输入联系手机')
+    return
+  }
+  if (!/^1[3-9]\d{9}$/.test(bookingForm.value.contactPhone)) {
+    ElMessage.warning('手机号格式不正确')
+    return
+  }
+
+  submitting.value = true
+  setTimeout(() => {
+    submitting.value = false
+    showBookingDialog.value = false
+    ElMessage.success({
+      message: '预订成功！订单确认短信已发送',
+      type: 'success',
+      duration: 3000
+    })
+  }, 1500)
 }
 
 const submitComment = () => {
@@ -1192,4 +1380,188 @@ const submitComment = () => {
     grid-template-columns: 1fr;
   }
 }
+
+/* Booking Dialog Premium */
+:deep(.premium-dialog) {
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+}
+
+:deep(.premium-dialog .el-dialog__header) {
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+:deep(.premium-dialog .el-dialog__body) {
+  padding: 0;
+}
+
+:deep(.premium-dialog .el-dialog__footer) {
+  padding: 0;
+}
+
+.booking-dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px;
+  background: #fff;
+}
+
+.header-title {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.title-main { font-size: 18px; font-weight: 700; color: #111827; }
+
+.booking-content-premium {
+  background: #fff;
+}
+
+/* Top Summary Section */
+.booking-top-summary {
+  background: #f8f9fc;
+  padding: 20px 24px;
+  border-bottom: 1px solid #eaecf0;
+}
+
+.room-summary-row {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.room-thumb-mini {
+  width: 80px;
+  height: 60px;
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1px solid #e5e7eb;
+}
+
+.room-thumb-mini .el-image { width: 100%; height: 100%; }
+
+.room-info-mini {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ri-name { font-size: 16px; font-weight: 700; color: #111827; }
+.ri-tags { font-size: 13px; color: #6b7280; }
+.ri-dates { font-size: 12px; color: #3b82f6; background: #eff6ff; display: inline-block; padding: 2px 6px; border-radius: 4px; width: fit-content; }
+
+.price-total-mini {
+  text-align: right;
+}
+
+.pt-label { font-size: 12px; color: #6b7280; margin-bottom: 2px; }
+.pt-amount { font-size: 24px; font-weight: 800; color: #ef4444; line-height: 1; }
+.pt-amount .curr { font-size: 14px; font-weight: 600; margin-right: 2px; }
+
+.policy-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #059669;
+  background: #fff;
+  border: 1px solid #d1fae5;
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+
+/* Form Container */
+.booking-form-container {
+  padding: 24px 24px 8px;
+}
+
+.form-grid-row {
+  display: flex;
+  gap: 20px;
+}
+
+.grid-item {
+  flex: 1;
+}
+
+.elegant-form :deep(.el-form-item) {
+  margin-bottom: 20px;
+}
+
+.elegant-form :deep(.el-form-item__label) {
+  font-weight: 500;
+  color: #374151;
+  padding-bottom: 6px;
+}
+
+.elegant-form :deep(.el-input__wrapper),
+.elegant-form :deep(.el-input-number__decrease),
+.elegant-form :deep(.el-input-number__increase) {
+  box-shadow: 0 0 0 1px #e5e7eb inset;
+}
+
+.elegant-form :deep(.el-input__wrapper:hover) {
+  box-shadow: 0 0 0 1px #d1d5db inset;
+}
+
+.elegant-form :deep(.el-input__wrapper.is-focus) {
+  box-shadow: 0 0 0 2px #3b82f6 inset !important;
+}
+
+/* Footer Actions */
+.dialog-footer-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px;
+  border-top: 1px solid #f0f0f0;
+  background: #fff;
+}
+
+.left-action {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.price-text {
+  font-size: 20px;
+  font-weight: 700;
+  color: #ef4444;
+}
+
+.detail-link {
+  font-size: 13px;
+  color: #3b82f6;
+  cursor: pointer;
+}
+
+.right-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.confirm-pay-btn {
+  padding: 10px 24px;
+  font-weight: 600;
+  font-size: 15px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  border: none;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+}
+
+.confirm-pay-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3);
+}
+
 </style>

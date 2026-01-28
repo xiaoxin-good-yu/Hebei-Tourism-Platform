@@ -392,7 +392,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed, onUnmounted } from 'vue'
+import { ref, onMounted, computed, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
 import { Location, Star, StarFilled, Position, MapLocation, Pointer, ArrowLeft, Timer, Phone, Ticket, Picture, Loading, Sunny, Cloudy, Pouring, Lightning, PartlyCloudy, User, Postcard, Check, Plus, Minus } from '@element-plus/icons-vue'
@@ -500,6 +500,20 @@ const openNavigation = () => {
   window.open(`https://uri.amap.com/marker?position=${lng},${lat}&name=${scenicData.value.name}`)
 }
 
+const initMapLazy = () => {
+  const mapElement = document.getElementById('scenic-map')
+  if (!mapElement) return
+
+  const observer = new IntersectionObserver((entries) => {
+    const entry = entries[0]
+    if (entry && entry.isIntersecting) {
+      initMap()
+      observer.disconnect()
+    }
+  })
+  observer.observe(mapElement)
+}
+
 onMounted(async () => {
   const id = route.params.id as string
   loading.value = true
@@ -510,16 +524,17 @@ onMounted(async () => {
       if (res.data.commentList) {
         comments.value = res.data.commentList
       }
-      // 初始化地图
-      if (res.data.location) {
-        initMap()
-      }
     }
   } catch (error) {
     console.error(error)
     ElMessage.error('获取详情失败')
   } finally {
     loading.value = false
+    nextTick(() => {
+      if (scenicData.value.location) {
+        initMapLazy()
+      }
+    })
   }
 })
 
