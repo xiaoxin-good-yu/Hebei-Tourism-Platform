@@ -410,25 +410,74 @@
     </el-dialog>
 
     <!-- Comment Dialog -->
-    <el-dialog v-model="showCommentDialog" title="发表评价" width="500px">
-      <el-form :model="commentForm">
-        <el-form-item label="评分">
-          <el-rate v-model="commentForm.rating" />
-        </el-form-item>
-        <el-form-item label="内容">
-          <el-input 
-            v-model="commentForm.content" 
-            type="textarea" 
-            :rows="4" 
-            placeholder="分享您的入住体验..." 
-          />
-        </el-form-item>
-      </el-form>
+    <el-dialog 
+      v-model="showCommentDialog" 
+      title="发表评价" 
+      width="600px"
+      class="comment-dialog-premium"
+      align-center
+      destroy-on-close
+    >
+      <div class="comment-form-container">
+        <el-form :model="commentForm" label-position="top">
+          <!-- 评分区域 -->
+          <div class="rating-section-premium">
+            <div class="rating-title">入住体验</div>
+            <el-rate 
+              v-model="commentForm.rating" 
+              size="large" 
+              :colors="['#99A9BF', '#F7BA2A', '#FF9900']"
+              show-text
+              :texts="['极差', '失望', '一般', '满意', '超棒']"
+            />
+          </div>
+          
+          <!-- 内容区域 -->
+          <div class="content-section">
+            <el-form-item class="content-item">
+              <el-input 
+                v-model="commentForm.content" 
+                type="textarea" 
+                :rows="5" 
+                placeholder="分享您的入住体验，房间环境、服务质量如何？" 
+                maxlength="500"
+                show-word-limit
+                class="premium-textarea"
+              />
+            </el-form-item>
+          </div>
+
+          <!-- 图片上传区域 -->
+          <div class="upload-section">
+            <div class="upload-header">
+              <span class="upload-label">添加图片</span>
+              <span class="upload-tip">最多上传 9 张</span>
+            </div>
+            <el-upload
+              v-model:file-list="commentForm.fileList"
+              action="#"
+              list-type="picture-card"
+              :http-request="handleUpload"
+              :on-preview="handlePreview"
+              :on-remove="handleRemove"
+              accept="image/*"
+              :limit="9"
+              class="premium-upload"
+            >
+              <div class="upload-placeholder">
+                <el-icon class="upload-icon"><Camera /></el-icon>
+                <span class="upload-text">添加图片</span>
+              </div>
+            </el-upload>
+          </div>
+        </el-form>
+      </div>
+      
       <template #footer>
-        <span class="dialog-footer">
-          <el-button @click="showCommentDialog = false">取消</el-button>
-          <el-button type="primary" @click="submitComment">提交</el-button>
-        </span>
+        <div class="dialog-footer-premium">
+          <el-button @click="showCommentDialog = false" size="large" class="cancel-btn">取消</el-button>
+          <el-button type="primary" @click="submitComment" size="large" class="submit-btn-premium">发布评价</el-button>
+        </div>
       </template>
     </el-dialog>
     
@@ -445,10 +494,11 @@
 import { ref, onMounted, computed, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
-import { Location, Star, StarFilled, Position, MapLocation, Pointer, ArrowLeft, Timer, Phone, Ticket, Picture, Loading, Check, User, Calendar, Close, Plus, Minus, Postcard, Menu, Right } from '@element-plus/icons-vue'
+import { Location, Star, StarFilled, Position, MapLocation, Pointer, ArrowLeft, Timer, Phone, Ticket, Picture, Loading, Check, User, Calendar, Close, Plus, Minus, Postcard, Menu, Right, Camera } from '@element-plus/icons-vue'
 import defaultImage from '@/assets/images/login.jpg'
-import { ElMessage } from 'element-plus'
+import { ElMessage, type UploadRequestOptions, type UploadUserFile, type UploadFile, type UploadFiles } from 'element-plus'
 import { getHotelDetail, type HotelDetailVO, type RoomVO } from '@/api/hotel'
+import { uploadAvatar } from '@/api/user'
 import AMapLoader from '@amap/amap-jsapi-loader'
 
 const Heart = Star
@@ -537,10 +587,37 @@ const bannerImages = computed(() => {
 
 const commentForm = ref({
   rating: 5,
-  content: ''
+  content: '',
+  fileList: [] as UploadUserFile[]
 })
 
 const comments = ref<any[]>([])
+
+// 上传图片处理
+const handleUpload = async (options: UploadRequestOptions) => {
+  try {
+    const res = await uploadAvatar(options.file)
+    if (res.code === 200 && res.data) {
+      options.onSuccess(res.data)
+    } else {
+      ElMessage.error(res.msg || '上传失败')
+      options.onError(new Error(res.msg) as any)
+    }
+  } catch (e) {
+    ElMessage.error('上传出错')
+    options.onError(e as any)
+  }
+}
+
+const handleRemove = (uploadFile: UploadFile, uploadFiles: UploadFiles) => {
+  console.log('Remove file:', uploadFile)
+}
+
+const handlePreview = (uploadFile: UploadFile) => {
+  if (uploadFile.url) {
+    window.open(uploadFile.url, '_blank')
+  }
+}
 
 const initMap = () => {
   let lng, lat;
@@ -774,10 +851,16 @@ const submitComment = () => {
     return
   }
   
+  // 提取上传成功的图片 URL
+  const uploadedImages = commentForm.value.fileList
+    .map(file => file.response as string)
+    .filter(url => url)
+    .join(',')
+
   comments.value.unshift({
     nickName: '当前用户',
     avatar: '',
-    imageUrl: '',
+    imageUrl: uploadedImages,
     commentTime: Math.floor(Date.now() / 1000),
     content: commentForm.value.content,
     likeCount: 0
@@ -786,6 +869,7 @@ const submitComment = () => {
   showCommentDialog.value = false
   commentForm.value.content = ''
   commentForm.value.rating = 5
+  commentForm.value.fileList = []
   ElMessage.success('评价发表成功')
 }
 </script>
@@ -1562,6 +1646,184 @@ const submitComment = () => {
 .confirm-pay-btn:hover {
   transform: translateY(-1px);
   box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3);
+}
+
+/* Premium Comment Dialog */
+:deep(.comment-dialog-premium) {
+  border-radius: 20px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+}
+
+:deep(.comment-dialog-premium .el-dialog__header) {
+  margin: 0;
+  padding: 24px 32px;
+  border-bottom: 1px solid #f3f4f6;
+  background: #fff;
+}
+
+:deep(.comment-dialog-premium .el-dialog__title) {
+  font-weight: 700;
+  font-size: 20px;
+  color: #111827;
+  letter-spacing: -0.5px;
+}
+
+:deep(.comment-dialog-premium .el-dialog__body) {
+  padding: 32px;
+  background: #fff;
+}
+
+:deep(.comment-dialog-premium .el-dialog__footer) {
+  padding: 20px 32px;
+  border-top: 1px solid #f3f4f6;
+  background: #f9fafb;
+}
+
+.comment-form-container {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+/* Rating Section */
+.rating-section-premium {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding-bottom: 24px;
+  margin-bottom: 24px;
+  border-bottom: 1px dashed #e5e7eb;
+}
+
+.rating-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #374151;
+  min-width: 80px;
+}
+
+/* Content Section */
+.content-section {
+  width: 100%;
+  margin-bottom: 28px;
+}
+
+:deep(.premium-textarea .el-textarea__inner) {
+  border-radius: 12px;
+  padding: 16px;
+  font-size: 15px;
+  background-color: #f9fafb;
+  border: 1px solid #e5e7eb;
+  transition: all 0.2s;
+  box-shadow: none;
+}
+
+:deep(.premium-textarea .el-textarea__inner:focus) {
+  background-color: #fff;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+}
+
+/* Upload Section */
+.upload-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.upload-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.upload-label {
+  font-size: 16px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.upload-tip {
+  font-size: 13px;
+  color: #9ca3af;
+}
+
+.upload-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #9ca3af;
+  gap: 6px;
+}
+
+.upload-icon {
+  font-size: 24px;
+  color: #d1d5db;
+  transition: color 0.2s;
+}
+
+.upload-text {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+:deep(.premium-upload .el-upload--picture-card) {
+  width: 110px;
+  height: 110px;
+  border-radius: 12px;
+  border: 1px dashed #d1d5db;
+  background-color: #f9fafb;
+  transition: all 0.2s;
+}
+
+:deep(.premium-upload .el-upload--picture-card:hover) {
+  border-color: #3b82f6;
+  background-color: #eff6ff;
+}
+
+:deep(.premium-upload .el-upload--picture-card:hover .upload-icon) {
+  color: #3b82f6;
+}
+
+:deep(.premium-upload .el-upload-list--picture-card .el-upload-list__item) {
+  width: 110px;
+  height: 110px;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+}
+
+/* Footer Buttons */
+.dialog-footer-premium {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+}
+
+.cancel-btn {
+  padding: 0 32px;
+  border-radius: 8px;
+  font-weight: 500;
+  color: #4b5563;
+}
+
+.submit-btn-premium {
+  padding: 0 40px;
+  border-radius: 8px;
+  font-weight: 600;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  border: none;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+  transition: all 0.2s;
+}
+
+.submit-btn-premium:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
 }
 
 </style>

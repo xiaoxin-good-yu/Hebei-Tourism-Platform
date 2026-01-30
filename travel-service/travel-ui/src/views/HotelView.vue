@@ -6,8 +6,16 @@
       <el-main class="main-content-wrapper">
         <div class="hotel-page-container">
           <!-- 顶部搜索栏 - 悬浮胶囊样式 -->
-          <div class="search-banner">
-            <div class="search-box">
+          <div class="hero-header">
+             <div class="hero-bg"></div>
+             <div class="hero-content">
+                <h1 class="page-title">探索理想下榻之处</h1>
+                <p class="page-subtitle">为您精选高品质酒店，享受舒适旅程</p>
+             </div>
+          </div>
+          
+          <div class="search-section-wrapper">
+             <div class="search-box">
             <el-popover
                 placement="bottom-start"
                 :width="600"
@@ -209,7 +217,7 @@
               </div>
 
               <!-- 酒店列表 -->
-              <div class="hotel-list" v-loading="loading">
+              <div class="hotel-list" v-infinite-scroll="loadMore" :infinite-scroll-disabled="disabled" :infinite-scroll-distance="50">
                 <div class="hotel-card" v-for="hotel in hotels" :key="hotel.hotelId || hotel.id || Math.random()">
                   <div class="card-left">
                     <img :src="hotel.imageUrl" :alt="hotel.hotelName" class="hotel-img" />
@@ -264,19 +272,10 @@
                     </div>
                   </div>
                 </div>
-                <el-empty v-if="!loading && hotels.length === 0" description="暂无符合条件的酒店" />
                 
-                <!-- Pagination -->
-                <div class="pagination-container" v-if="totalHotels > 0">
-                  <el-pagination
-                    v-model:current-page="pageNum"
-                    :page-size="5" 
-                    :total="totalHotels"
-                    layout="prev, pager, next, jumper"
-                    background
-                    @current-change="handlePageChange"
-                  />
-                </div>
+                <div v-if="loading" class="loading-status">加载中...</div>
+                <div v-if="noMore && hotels.length > 0" class="no-more-status">没有更多了</div>
+                <el-empty v-if="!loading && hotels.length === 0" description="暂无符合条件的酒店" />
               </div>
             </main>
           </div>
@@ -341,6 +340,11 @@ const TYPE_CODE_MAP: Record<string, string> = {
 const hotels = ref<HotelVO[]>([])
 const totalHotels = ref(0)
 const loading = ref(false)
+
+const noMore = computed(() => {
+  return totalHotels.value > 0 && hotels.value.length >= totalHotels.value
+})
+const disabled = computed(() => loading.value || noMore.value)
 
 // ... Date Logic (Keep existing code) ...
 const today = new Date()
@@ -455,8 +459,8 @@ const updateUrlState = () => {
 }
 
 // Main Search Function
-const searchHotels = async () => {
-  updateUrlState() // Persist state to URL
+const loadHotels = async (isLoadMore = false) => {
+  if (loading.value) return
   loading.value = true
   try {
     // Parse inputs
@@ -495,14 +499,24 @@ const searchHotels = async () => {
     if (res.code === 200 && res.data) {
       // Handle the nested structure from backend: data.data.list
       const resultData = res.data as any
+      let newHotels: HotelVO[] = []
+      let total = 0
+
       if (resultData.list) {
-        hotels.value = resultData.list
-        totalHotels.value = resultData.total
+        newHotels = resultData.list
+        total = resultData.total
       } else {
         // Fallback if structure matches interface
-        hotels.value = res.data.list || []
-        totalHotels.value = res.data.total || 0
+        newHotels = res.data.list || []
+        total = res.data.total || 0
       }
+
+      if (isLoadMore) {
+        hotels.value.push(...newHotels)
+      } else {
+        hotels.value = newHotels
+      }
+      totalHotels.value = total
     }
   } catch (e) {
     console.error(e)
@@ -511,14 +525,22 @@ const searchHotels = async () => {
   }
 }
 
+const searchHotels = () => {
+  updateUrlState() // Persist state to URL
+  pageNum.value = 1
+  // 如果是筛选条件变化，可以清空列表，也可以不清空（覆盖）
+  // hotels.value = [] 
+  loadHotels(false)
+}
+
+const loadMore = () => {
+  if (noMore.value || loading.value) return
+  pageNum.value += 1
+  loadHotels(true)
+}
+
 const handlePageChange = (val: number) => {
-  pageNum.value = val
-  searchHotels()
-  // Scroll to top of list
-  const listElement = document.querySelector('.hotel-list-section')
-  if (listElement) {
-    listElement.scrollIntoView({ behavior: 'smooth' })
-  }
+  // Deprecated for infinite scroll, but keeping function signature if needed
 }
 
 const navigateToDetail = (hotel: HotelVO) => {
@@ -586,57 +608,101 @@ onMounted(() => {
 
 <style scoped>
 .common-layout {
-  height: 100vh;
-  background-color: #f6f9fc;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  overflow: hidden;
+  min-height: 100vh;
+  background-color: #f5f7fa;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
 .page-container {
-  height: 100%;
+  min-height: 100vh;
 }
 
 .main-content-wrapper {
   padding: 0;
-  overflow: hidden;
-  height: 100%;
   display: flex;
   flex-direction: column;
+  overflow: visible;
 }
 
 .hotel-page-container {
   display: flex;
   flex-direction: column;
   align-items: center;
-  height: 100%;
-  overflow: hidden;
+  position: relative;
 }
 
-/* 顶部搜索栏 - 悬浮胶囊 */
-.search-banner {
+/* Hero Header */
+.hero-header {
   width: 100%;
-  background: #fff;
-  padding: 24px 0;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.03);
+  height: 280px;
+  position: relative;
+  flex-shrink: 0;
   display: flex;
   justify-content: center;
-  z-index: 100;
+  align-items: center;
+}
+
+.hero-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-image: url('https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-1.2.1&auto=format&fit=crop&w=1920&q=80');
+  background-size: cover;
+  background-position: center;
+  filter: brightness(0.7);
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  color: #fff;
+  margin-bottom: 40px;
+}
+
+.page-title {
+  font-size: 36px;
+  font-weight: 700;
+  margin: 0 0 12px;
+  letter-spacing: 1px;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+}
+
+.page-subtitle {
+  font-size: 16px;
+  font-weight: 400;
+  opacity: 0.9;
+  margin: 0;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.3);
+}
+
+/* Search Section Wrapper */
+.search-section-wrapper {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  margin-top: -36px;
+  z-index: 10;
+  padding: 0 20px;
   flex-shrink: 0;
 }
 
 .search-box {
-  background: #fff;
-  border: 1px solid #e4e7ed;
-  border-radius: 50px;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid #ebeef5;
+  border-radius: 16px;
   display: flex;
   align-items: center;
-  padding: 8px;
-  box-shadow: 0 8px 30px rgba(0,0,0,0.06);
+  padding: 12px 16px;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.08);
   transition: all 0.3s ease;
+  backdrop-filter: blur(10px);
 }
 
 .search-box:hover {
-  box-shadow: 0 12px 40px rgba(0,0,0,0.1);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.12);
   transform: translateY(-2px);
 }
 
@@ -647,7 +713,8 @@ onMounted(() => {
   justify-content: center;
   cursor: pointer;
   transition: background 0.2s;
-  border-radius: 32px;
+  border-radius: 12px;
+  position: relative;
 }
 
 .search-field:hover {
@@ -658,40 +725,42 @@ onMounted(() => {
   font-size: 12px;
   color: #909399;
   font-weight: 500;
-  margin-bottom: 2px;
+  margin-bottom: 4px;
 }
 
 .value {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   color: #303133;
 }
 
 .icon {
-  font-size: 16px;
-  color: #409eff;
+  font-size: 18px;
+  color: #3b82f6;
 }
 
 .tag {
-  background: #ecf5ff;
-  color: #409eff;
+  background: #e0f2fe;
+  color: #0369a1;
   font-size: 12px;
-  padding: 1px 6px;
+  padding: 2px 6px;
   border-radius: 4px;
   margin-left: 4px;
+  font-weight: 500;
 }
 
 .divider {
   width: 1px;
   height: 32px;
   background: #ebeef5;
+  margin: 0 4px;
 }
 
 .transparent-input {
-  width: 140px;
+  width: 160px;
 }
 
 .transparent-input :deep(.el-input__wrapper) {
@@ -703,210 +772,179 @@ onMounted(() => {
 .transparent-input :deep(.el-input__inner) {
   font-weight: 600;
   color: #303133;
+  font-size: 16px;
 }
 
 .search-btn {
-  height: 52px;
-  border-radius: 40px;
-  padding: 0 32px;
-  font-size: 16px;
+  height: 56px;
+  border-radius: 12px;
+  padding: 0 40px;
+  font-size: 18px;
   font-weight: 600;
-  margin-left: 12px;
+  margin-left: 16px;
   background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
   border: none;
   box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+  letter-spacing: 1px;
 }
 
 .search-btn:hover {
-  transform: scale(1.02);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.4);
 }
 
-/* 主体内容 */
+/* Content Body */
 .content-body {
   width: 1200px;
-  margin-top: 32px;
+  margin-top: 24px;
   display: flex;
   gap: 32px;
   padding: 0 20px;
-  flex: 1;
-  overflow: hidden;
-  padding-bottom: 20px;
+  padding-bottom: 40px;
+  align-items: flex-start; /* Important for sticky sidebar */
 }
 
-/* 侧边栏 */
+/* Sidebar */
 .filters-sidebar {
   width: 280px;
   flex-shrink: 0;
-  overflow-y: auto;
-  padding: 4px; /* Slight padding for shadow */
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
+  position: sticky;
+  top: 20px;
 }
 
-/* Hide scrollbar for sidebar */
-.filters-sidebar::-webkit-scrollbar {
-  width: 0; /* 隐藏滚动条 */
-  background: transparent;
-}
-/* 兼容 Firefox */
-.filters-sidebar {
-  scrollbar-width: none;
-}
+.filters-sidebar::-webkit-scrollbar { width: 0; background: transparent; }
+.filters-sidebar { scrollbar-width: none; }
 
-/* 统一的筛选大卡片容器 */
 .filters-container-card {
   background: #fff;
   border-radius: 16px;
   padding: 24px;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.04);
   display: flex;
   flex-direction: column;
   gap: 28px;
-  border: 1px solid rgba(0,0,0,0.02);
+  border: 1px solid #f0f0f0;
+  min-height: 700px;
 }
 
-/* Map Card 保持独立或放入其中均可，这里保持独立在上方 */
 .map-card {
-  height: 140px; /* 增加高度 */
-  border-radius: 16px; /* 更圆润的角 */
+  height: 160px;
+  border-radius: 16px;
   overflow: hidden;
   position: relative;
   cursor: pointer;
   background-image: url('https://images.unsplash.com/photo-1524661135-423995f22d0b?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80');
   background-size: cover;
   background-position: center;
-  box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.08);
   transition: all 0.3s ease;
   flex-shrink: 0;
-  border: 2px solid #fff; /* 增加白边提升质感 */
+  border: 2px solid #fff;
 }
 
 .map-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 28px rgba(0,0,0,0.15);
+  box-shadow: 0 12px 32px rgba(0,0,0,0.12);
 }
 
 .map-content {
   width: 100%;
   height: 100%;
-  background: linear-gradient(rgba(0,0,0,0.1), rgba(0,0,0,0.5)); /* 渐变遮罩 */
+  background: linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.6) 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   color: #fff;
   font-weight: 600;
-  gap: 10px;
-  backdrop-filter: blur(0px); /* 去除模糊，保持图片清晰 */
+  gap: 12px;
 }
 
 .map-icon {
-  font-size: 20px;
-  background: rgba(255,255,255,0.95);
-  color: #409eff; /* 品牌色 */
-  padding: 10px;
-  border-radius: 12px; /* 方圆形 */
-  box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+  font-size: 24px;
+  background: #fff;
+  color: #3b82f6;
+  padding: 12px;
+  border-radius: 50%;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
 }
 
-/* 筛选组样式重置 */
 .filter-group {
   background: transparent;
   padding: 0;
-  box-shadow: none;
-  border-radius: 0;
 }
 
-/* 优化分割线 */
 .filter-group:not(:last-child) {
-  border-bottom: 1px dashed #ebeef5; /* 虚线分割更柔和 */
+  border-bottom: 1px solid #f0f0f0;
   padding-bottom: 24px;
 }
 
 .group-title {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
-  color: #1f2d3d; /* 更深的颜色 */
-  margin-bottom: 18px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  letter-spacing: 0.5px;
+  color: #111827;
+  margin-bottom: 16px;
 }
 
-/* 自定义 Checkbox 样式优化 */
+/* Chip Style Checkboxes */
 .checkbox-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.checkbox-grid :deep(.el-checkbox-group) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .custom-checkbox {
   margin-right: 0 !important;
-  height: auto;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  transition: all 0.2s;
+}
+
+.custom-checkbox.is-checked {
+  background: #eff6ff;
+  border-color: #3b82f6;
 }
 
 .custom-checkbox :deep(.el-checkbox__label) {
   font-size: 13px;
-  color: #606266;
-  padding-left: 8px;
+  color: #4b5563;
+  padding-left: 6px;
 }
 
-.custom-checkbox:hover :deep(.el-checkbox__label) {
-  color: #409eff;
+.custom-checkbox.is-checked :deep(.el-checkbox__label) {
+  color: #3b82f6;
+  font-weight: 500;
 }
 
-/* 价格滑块优化 */
 .price-slider {
-  padding: 0 8px;
-}
-
-.price-range-text {
-  margin-top: 12px;
-  text-align: center;
-  color: #409eff;
-  font-weight: 600;
-  font-size: 14px;
-  background: #ecf5ff;
-  padding: 6px;
-  border-radius: 6px;
+  padding: 0 12px;
 }
 
 .price-range-text {
   text-align: right;
   font-size: 14px;
-  color: #606266;
-  margin-top: 8px;
-  font-weight: 500;
+  color: #3b82f6;
+  margin-top: 12px;
+  font-weight: 600;
 }
 
-.checkbox-grid {
-  display: flex;
-  flex-direction: column;
-}
-
-.checkbox-grid :deep(.el-checkbox-group) {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px 8px;
-}
-
-.custom-checkbox {
-  margin-right: 0;
-  height: auto;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  justify-content: flex-start;
-}
-
-/* 列表区域 */
+/* Hotel List Section */
 .hotel-list-section {
   flex: 1;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 }
 
 .list-toolbar {
@@ -914,107 +952,83 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 20px;
-  background: #fff;
-  padding: 16px 24px;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.02);
-  flex-shrink: 0;
+  background: transparent;
+  padding: 0 8px;
 }
 
 .result-count {
-  font-size: 14px;
-  color: #606266;
+  font-size: 15px;
+  color: #6b7280;
 }
 
 .result-count span {
   font-weight: 700;
-  color: #303133;
-  font-size: 16px;
+  color: #111827;
+  font-size: 18px;
 }
 
 .sort-tabs {
   display: flex;
-  gap: 24px;
+  gap: 32px;
+  background: #fff;
+  padding: 8px 24px;
+  border-radius: 30px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.03);
 }
 
 .sort-item {
   font-size: 14px;
-  color: #606266;
+  color: #6b7280;
   cursor: pointer;
-  position: relative;
-  padding-bottom: 4px;
+  font-weight: 500;
   transition: all 0.2s;
+  padding: 4px 0;
 }
 
 .sort-item:hover {
-  color: #409eff;
+  color: #3b82f6;
 }
 
 .sort-item.active {
-  color: #409eff;
+  color: #3b82f6;
   font-weight: 600;
 }
 
-.sort-item.active::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: #409eff;
-  border-radius: 2px;
-}
-
-/* 酒店列表 */
 .hotel-list {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 24px;
+  padding: 4px 8px 24px;
+  height: 850px;
   overflow-y: auto;
-  padding: 4px;
-  padding-bottom: 20px;
-  flex: 1;
+  overscroll-behavior: contain;
 }
 
-.hotel-list::-webkit-scrollbar {
-  width: 8px;
-}
-
-.hotel-list::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.hotel-list::-webkit-scrollbar-thumb {
-  background: #dcdfe6;
-  border-radius: 4px;
-}
-
-.hotel-list::-webkit-scrollbar-thumb:hover {
-  background: #c0c4cc;
-}
+.hotel-list::-webkit-scrollbar { width: 6px; }
+.hotel-list::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+.hotel-list::-webkit-scrollbar-track { background: transparent; }
 
 .hotel-card {
   background: #fff;
   border-radius: 16px;
-  padding: 20px;
+  padding: 24px;
   display: flex;
   gap: 24px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
   transition: all 0.3s ease;
-  border: 1px solid transparent;
+  border: 1px solid #f3f4f6;
 }
 
 .hotel-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 32px rgba(0,0,0,0.08);
-  border-color: #e4e7ed;
+  box-shadow: 0 16px 32px rgba(0,0,0,0.08);
+  border-color: #e5e7eb;
 }
 
 .card-left {
   position: relative;
-  width: 260px;
-  height: 190px;
+  width: 280px;
+  height: 200px;
   flex-shrink: 0;
   border-radius: 12px;
   overflow: hidden;
@@ -1024,31 +1038,32 @@ onMounted(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.5s;
+  transition: transform 0.6s ease;
 }
 
 .hotel-card:hover .hotel-img {
-  transform: scale(1.05);
+  transform: scale(1.08);
 }
 
 .favorite-btn {
   position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 32px;
-  height: 32px;
-  background: rgba(255,255,255,0.9);
+  top: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  background: rgba(255,255,255,0.95);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: #909399;
+  color: #9ca3af;
   transition: all 0.2s;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
 }
 
 .favorite-btn:hover {
-  color: #ff9900;
+  color: #ef4444;
   transform: scale(1.1);
 }
 
@@ -1066,47 +1081,51 @@ onMounted(() => {
 }
 
 .hotel-name {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
-  color: #1f2f3d;
+  color: #111827;
   margin: 0;
+  line-height: 1.3;
 }
 
 .hotel-badges {
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
 
 .badge {
   font-size: 12px;
-  padding: 2px 6px;
+  padding: 2px 8px;
   border-radius: 4px;
-  background: #f4f4f5;
-  color: #909399;
+  background: #f3f4f6;
+  color: #6b7280;
+  font-weight: 500;
 }
 
 .badge.diamond {
-  background: linear-gradient(135deg, #303133 0%, #606266 100%);
-  color: #ffd700;
+  background: linear-gradient(135deg, #1f2937 0%, #374151 100%);
+  color: #fcd34d;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.1);
 }
 
 .hotel-rating-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
 .score-badge {
-  background: #409eff;
+  background: #3b82f6;
   color: #fff;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 16px;
-  padding: 4px 8px;
+  padding: 4px 10px;
   border-radius: 8px 8px 8px 2px;
+  box-shadow: 0 4px 10px rgba(59, 130, 246, 0.25);
 }
 
 .rating-info {
@@ -1116,30 +1135,24 @@ onMounted(() => {
 
 .rating-text {
   font-weight: 600;
-  color: #409eff;
-  font-size: 14px;
-  line-height: 1.2;
-}
-
-.review-count {
-  font-size: 12px;
-  color: #909399;
+  color: #3b82f6;
+  font-size: 15px;
 }
 
 .hotel-location {
   font-size: 14px;
-  color: #606266;
+  color: #4b5563;
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin-bottom: 16px;
+  gap: 6px;
+  margin-bottom: 20px;
 }
 
 .map-link {
-  color: #409eff;
+  color: #3b82f6;
   margin-left: 8px;
   cursor: pointer;
-  text-decoration: underline;
+  font-weight: 500;
 }
 
 .hotel-tags {
@@ -1151,82 +1164,93 @@ onMounted(() => {
 
 .tag {
   font-size: 12px;
-  color: #606266;
-  border: 1px solid #dcdfe6;
-  padding: 2px 8px;
-  border-radius: 4px;
+  color: #6b7280;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  padding: 4px 10px;
+  border-radius: 6px;
 }
 
 .card-right {
-  width: 160px;
+  width: 180px;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   align-items: flex-end;
-  border-left: 1px dashed #ebeef5;
-  padding-left: 20px;
+  padding-left: 24px;
+  border-left: 1px dashed #e5e7eb;
 }
 
 .price-section {
   text-align: right;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
 }
 
 .original-price {
   text-decoration: line-through;
-  color: #c0c4cc;
+  color: #9ca3af;
   font-size: 13px;
+  margin-bottom: 4px;
 }
 
 .current-price {
-  color: #f56c6c;
+  color: #ef4444;
   display: flex;
   align-items: baseline;
   justify-content: flex-end;
+  line-height: 1;
 }
 
 .symbol {
-  font-size: 14px;
+  font-size: 18px;
   font-weight: 600;
+  margin-right: 2px;
 }
 
 .num {
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 800;
-  line-height: 1;
-  margin: 0 2px;
+  letter-spacing: -1px;
 }
 
 .unit {
-  font-size: 12px;
-  color: #909399;
+  font-size: 13px;
+  color: #6b7280;
+  margin-left: 4px;
+  font-weight: 400;
 }
 
 .tax-info {
   font-size: 12px;
-  color: #909399;
-  margin-top: 4px;
+  color: #9ca3af;
+  margin-top: 6px;
+}
+
+.action-section {
+  width: 100%;
 }
 
 .book-btn {
   width: 100%;
   font-weight: 600;
-  background: #409eff;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
   border: none;
-  height: 40px;
+  height: 44px;
+  border-radius: 10px;
+  font-size: 15px;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
   transition: all 0.2s;
 }
 
 .book-btn:hover {
-  background: #66b1ff;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.4);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3);
 }
 
 @media (max-width: 1200px) {
   .content-body {
     width: 100%;
-    padding: 0 16px;
+    padding: 0 20px;
   }
 }
 
@@ -1234,14 +1258,15 @@ onMounted(() => {
   .search-box {
     flex-wrap: wrap;
     border-radius: 24px;
-    padding: 16px;
+    padding: 20px;
     justify-content: center;
-    gap: 8px;
+    gap: 12px;
   }
   
   .search-field {
-    padding: 8px 16px;
+    padding: 10px 16px;
     width: calc(50% - 12px);
+    background: #f9fafb;
   }
   
   .divider { display: none; }
@@ -1249,7 +1274,7 @@ onMounted(() => {
   .search-btn {
     width: 100%;
     margin-left: 0;
-    margin-top: 12px;
+    margin-top: 16px;
   }
 
   .content-body {
@@ -1265,16 +1290,29 @@ onMounted(() => {
 
   .map-card {
     width: 100%;
+    height: 120px;
   }
 
   .filter-group {
     flex: 1;
-    min-width: 200px;
+    min-width: 240px;
     margin-bottom: 0;
   }
 }
 
 @media (max-width: 768px) {
+  .hero-header {
+    height: 200px;
+  }
+  
+  .page-title {
+    font-size: 24px;
+  }
+  
+  .search-section-wrapper {
+    margin-top: -20px;
+  }
+
   .search-field {
     width: 100%;
   }
@@ -1282,17 +1320,18 @@ onMounted(() => {
   .hotel-card {
     flex-direction: column;
     gap: 16px;
+    padding: 16px;
   }
 
   .card-left {
     width: 100%;
-    height: 220px;
+    height: 200px;
   }
 
   .card-right {
     width: 100%;
     border-left: none;
-    border-top: 1px dashed #ebeef5;
+    border-top: 1px dashed #e5e7eb;
     padding-left: 0;
     padding-top: 16px;
     flex-direction: row;
@@ -1314,28 +1353,12 @@ onMounted(() => {
   }
 }
 
-.pagination-container {
-  display: flex;
-  justify-content: center;
-  margin-top: 32px;
-  padding-bottom: 24px;
-}
-
-.pagination-container :deep(.el-pagination.is-background .el-pager li:not(.is-disabled).is-active) {
-  background-color: #409eff;
-}
-
-.pagination-container :deep(.el-pagination.is-background .el-pager li) {
-  background-color: #fff;
-  border-radius: 8px;
-  font-weight: 500;
-  transition: all 0.2s;
-}
-
-.pagination-container :deep(.el-pagination.is-background .btn-prev),
-.pagination-container :deep(.el-pagination.is-background .btn-next) {
-  background-color: #fff;
-  border-radius: 8px;
+.loading-status,
+.no-more-status {
+  text-align: center;
+  padding: 16px;
+  color: #909399;
+  font-size: 14px;
 }
 </style>
 

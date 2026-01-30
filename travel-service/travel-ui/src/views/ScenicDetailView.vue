@@ -166,6 +166,16 @@
                         <span class="date">{{ new Date(comment.commentTime * 1000).toLocaleDateString() }}</span>
                       </div>
                       <p class="comment-text">{{ comment.content }}</p>
+                      <div class="comment-images" v-if="comment.imageUrl">
+                        <el-image 
+                          v-for="(img, idx) in comment.imageUrl.split(',')" 
+                          :key="idx" 
+                          :src="img" 
+                          :preview-src-list="comment.imageUrl.split(',')"
+                          fit="cover"
+                          class="comment-img-item"
+                        />
+                      </div>
                       <div class="comment-actions">
                         <span class="like-action">
                           <el-icon><Pointer /></el-icon> {{ comment.likeCount }}
@@ -367,25 +377,76 @@
     </el-dialog>
 
     <!-- 评价弹窗 -->
-    <el-dialog v-model="showCommentDialog" title="发表评价" width="500px">
-      <el-form :model="commentForm">
-        <el-form-item label="评分">
-          <el-rate v-model="commentForm.rating" />
-        </el-form-item>
-        <el-form-item label="内容">
-          <el-input 
-            v-model="commentForm.content" 
-            type="textarea" 
-            :rows="4" 
-            placeholder="分享您的游玩体验..." 
-          />
-        </el-form-item>
-      </el-form>
+    <el-dialog 
+      v-model="showCommentDialog" 
+      title="发表评价" 
+      width="640px"
+      class="comment-dialog"
+      align-center
+      destroy-on-close
+    >
+      <div class="comment-form-container">
+        <el-form :model="commentForm" label-position="top">
+          <!-- 评分区域 -->
+          <div class="rating-section">
+            <div class="rating-title">您的评分</div>
+            <div class="rating-wrapper">
+              <el-rate 
+                v-model="commentForm.rating" 
+                size="large" 
+                :colors="['#99A9BF', '#F7BA2A', '#FF9900']"
+                show-text
+                :texts="['极差', '失望', '一般', '满意', '超赞']"
+              />
+            </div>
+          </div>
+          
+          <!-- 内容区域 -->
+          <div class="content-section">
+            <el-form-item label="评价内容" class="content-item">
+              <el-input 
+                v-model="commentForm.content" 
+                type="textarea" 
+                :rows="5" 
+                placeholder="分享您的游玩体验，帮助更多人..." 
+                maxlength="500"
+                show-word-limit
+                class="custom-textarea"
+              />
+            </el-form-item>
+          </div>
+
+          <!-- 图片上传区域 -->
+          <div class="upload-section">
+            <div class="upload-header">
+              <span class="upload-label">添加图片</span>
+              <span class="upload-tip">支持 jpg/png 格式，最多上传 9 张</span>
+            </div>
+            <el-upload
+              v-model:file-list="commentForm.fileList"
+              action="#"
+              list-type="picture-card"
+              :http-request="handleUpload"
+              :on-preview="handlePreview"
+              :on-remove="handleRemove"
+              accept="image/*"
+              :limit="9"
+              class="custom-upload"
+            >
+              <div class="upload-placeholder">
+                <el-icon class="upload-icon"><Camera /></el-icon>
+                <span class="upload-text">上传图片</span>
+              </div>
+            </el-upload>
+          </div>
+        </el-form>
+      </div>
+      
       <template #footer>
-        <span class="dialog-footer">
-          <el-button @click="showCommentDialog = false">取消</el-button>
-          <el-button type="primary" @click="submitComment">提交</el-button>
-        </span>
+        <div class="dialog-footer">
+          <el-button @click="showCommentDialog = false" size="large" class="cancel-btn">取消</el-button>
+          <el-button type="primary" @click="submitComment" size="large" class="submit-btn">发布评价</el-button>
+        </div>
       </template>
     </el-dialog>
   </div>
@@ -395,15 +456,16 @@
 import { ref, onMounted, computed, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
-import { Location, Star, StarFilled, Position, MapLocation, Pointer, ArrowLeft, Timer, Phone, Ticket, Picture, Loading, Sunny, Cloudy, Pouring, Lightning, PartlyCloudy, User, Postcard, Check, Plus, Minus } from '@element-plus/icons-vue'
+import { Location, Star, StarFilled, Position, MapLocation, Pointer, ArrowLeft, Timer, Phone, Ticket, Picture, Loading, Sunny, Cloudy, Pouring, Lightning, PartlyCloudy, User, Postcard, Check, Plus, Minus, Camera } from '@element-plus/icons-vue'
 // 由于 Element Plus 没有 Heart 图标，这里用 Star 代替或需要自行引入
 // 为了演示，假设已存在 Heart 图标，实际代码中使用 Star 替代 Like 的心形
 const Heart = Star
 const HeartWithType = StarFilled
 
 import defaultImage from '@/assets/images/login.jpg'
-import { ElMessage } from 'element-plus'
+import { ElMessage, type UploadRequestOptions, type UploadUserFile, type UploadFile, type UploadFiles } from 'element-plus'
 import { getViewDetail, type ViewDetailVO, type Comment } from '@/api/view'
+import { uploadAvatar } from '@/api/user'
 import AMapLoader from '@amap/amap-jsapi-loader'
 import { watch } from 'vue'
 
@@ -453,10 +515,37 @@ const weatherIcon = computed(() => {
 
 const commentForm = ref({
   rating: 5,
-  content: ''
+  content: '',
+  fileList: [] as UploadUserFile[]
 })
 
 const comments = ref<Comment[]>([])
+
+// 上传图片处理
+const handleUpload = async (options: UploadRequestOptions) => {
+  try {
+    const res = await uploadAvatar(options.file)
+    if (res.code === 200 && res.data) {
+      options.onSuccess(res.data)
+    } else {
+      ElMessage.error(res.msg || '上传失败')
+      options.onError(new Error(res.msg) as any)
+    }
+  } catch (e) {
+    ElMessage.error('上传出错')
+    options.onError(e as any)
+  }
+}
+
+const handleRemove = (uploadFile: UploadFile, uploadFiles: UploadFiles) => {
+  console.log('Remove file:', uploadFile)
+}
+
+const handlePreview = (uploadFile: UploadFile) => {
+  if (uploadFile.url) {
+    window.open(uploadFile.url, '_blank')
+  }
+}
 
 const initMap = () => {
   if (!scenicData.value.location) return
@@ -721,10 +810,16 @@ const submitComment = () => {
     return
   }
   
+  // 提取上传成功的图片 URL
+  const uploadedImages = commentForm.value.fileList
+    .map(file => file.response as string)
+    .filter(url => url)
+    .join(',')
+
   comments.value.unshift({
     nickName: '当前用户',
     avatar: '',
-    imageUrl: '',
+    imageUrl: uploadedImages,
     commentTime: Math.floor(Date.now() / 1000),
     content: commentForm.value.content,
     likeCount: 0
@@ -733,6 +828,7 @@ const submitComment = () => {
   showCommentDialog.value = false
   commentForm.value.content = ''
   commentForm.value.rating = 5
+  commentForm.value.fileList = []
   ElMessage.success('评价发表成功')
 }
 </script>
@@ -1530,5 +1626,183 @@ const submitComment = () => {
 /* Validity Notice */
 .validity-notice {
   margin-bottom: 24px;
+}
+/* Comment Images */
+.comment-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.comment-img-item {
+  width: 100px;
+  height: 100px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+/* Comment Dialog Styles */
+:deep(.comment-dialog) {
+  border-radius: 20px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+}
+
+:deep(.comment-dialog .el-dialog__header) {
+  margin: 0;
+  padding: 24px 32px;
+  border-bottom: 1px solid #f3f4f6;
+  background: #fff;
+}
+
+:deep(.comment-dialog .el-dialog__title) {
+  font-weight: 700;
+  font-size: 20px;
+  color: #111827;
+}
+
+:deep(.comment-dialog .el-dialog__body) {
+  padding: 32px;
+  background: #fff;
+}
+
+:deep(.comment-dialog .el-dialog__footer) {
+  padding: 20px 32px;
+  border-top: 1px solid #f3f4f6;
+  background: #f9fafb;
+}
+
+.comment-form-container {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+/* Rating Section */
+.rating-section {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 24px;
+  margin-bottom: 24px;
+  border-bottom: 1px dashed #e5e7eb;
+}
+
+.rating-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #374151;
+  min-width: 70px; /* 固定宽度对齐 */
+}
+
+/* Content Section */
+.content-section {
+  width: 100%;
+  margin-bottom: 28px;
+}
+
+:deep(.custom-textarea .el-textarea__inner) {
+  border-radius: 12px;
+  padding: 16px;
+  font-size: 15px;
+  background-color: #f9fafb;
+  border: 1px solid #e5e7eb;
+  transition: all 0.2s;
+  margin-top: 8px; /* 输入框与标题间距 */
+}
+
+:deep(.el-form-item__label) {
+  font-size: 16px;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 0; /* 移除默认margin，由内部元素控制 */
+  line-height: 1.5;
+}
+
+/* Upload Section */
+.upload-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.upload-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.upload-label {
+  font-size: 16px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.upload-tip {
+  font-size: 13px;
+  color: #9ca3af;
+}
+
+.upload-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #9ca3af;
+  gap: 4px;
+}
+
+.upload-icon {
+  font-size: 24px;
+}
+
+.upload-text {
+  font-size: 12px;
+}
+
+:deep(.custom-upload .el-upload--picture-card) {
+  width: 100px;
+  height: 100px;
+  border-radius: 12px;
+  border: 1px dashed #d1d5db;
+  background-color: #f9fafb;
+  transition: all 0.2s;
+}
+
+:deep(.custom-upload .el-upload--picture-card:hover) {
+  border-color: #3b82f6;
+  background-color: #eff6ff;
+  color: #3b82f6;
+}
+
+:deep(.custom-upload .el-upload-list--picture-card .el-upload-list__item) {
+  width: 100px;
+  height: 100px;
+  border-radius: 12px;
+  border: none;
+}
+
+/* Footer Buttons */
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+}
+
+.cancel-btn {
+  padding: 0 32px;
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+.submit-btn {
+  padding: 0 40px;
+  border-radius: 8px;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
 }
 </style>

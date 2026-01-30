@@ -82,7 +82,7 @@
       </div>
 
       <!-- 结果列表 -->
-      <div class="results-container">
+      <div class="results-container" v-infinite-scroll="loadMore" :infinite-scroll-disabled="disabled" :infinite-scroll-distance="50">
         <transition-group name="list" tag="div" class="card-grid">
           <div v-for="item in data" :key="item.id" class="scenic-card" @click="goToDetail(item.id)">
             <div class="card-cover">
@@ -138,17 +138,9 @@
           </div>
         </transition-group>
         
-        <div class="pagination-area" v-if="total > 0">
-          <el-pagination
-            background
-            layout="prev, pager, next"
-            :total="total"
-            :page-size="pageSize"
-            v-model:current-page="currentPage"
-            @current-change="handlePageChange"
-          />
-        </div>
-
+        <div v-if="loading" class="loading-status">加载中...</div>
+        <div v-if="noMore && data.length > 0" class="no-more-status">没有更多了</div>
+        
         <div v-if="data.length === 0 && !loading" class="empty-state">
           <img src="@/assets/images/login.jpg" class="empty-img" alt="empty" />
           <p>暂无符合条件的景点，换个关键词试试吧~</p>
@@ -159,7 +151,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
 import { Location, Search, ArrowDown, Star, LocationInformation } from '@element-plus/icons-vue'
@@ -233,13 +225,19 @@ const currentPage = ref(1)
 const pageSize = ref(10)
 const total = ref(0)
 
+const noMore = computed(() => {
+  return total.value > 0 && data.value.length >= total.value
+})
+const disabled = computed(() => loading.value || noMore.value)
+
 /**
  * 加载景点数据
  * 后端采用了双重保障策略计算距离：
  * 1. 优先使用高德驾车路径规划接口（准确，考虑路况）
  * 2. 若接口调用失败或无结果，降级使用 Haversine 公式计算直线距离（兜底，保证有数据）
  */
-const loadData = async () => {
+const loadData = async (isLoadMore = false) => {
+  if (loading.value) return
   loading.value = true
   try {
     const keyword = query.value || ''
@@ -258,9 +256,13 @@ const loadData = async () => {
       const records = res.data?.list || []
       
       // 注意：此处 total 暂时硬编码为 1000 以支持无限滚动体验，后续可对接真实 total
-      total.value = 1000
+      // total.value = 1000
+      // 修正为真实 total 或保持 mock
+      // 这里先假设 res.data.total 存在
+      const realTotal = res.data?.total || 1000
+      total.value = realTotal
       
-      data.value = records.map((item: ViewListVO) => {
+      const newItems = records.map((item: ViewListVO) => {
         // 拼接位置信息：市 · 县/区
         let locationText = '未知'
         if (item.cityName && item.adName) {
@@ -284,6 +286,12 @@ const loadData = async () => {
           image: item.url || defaultImage
         }
       })
+
+      if (isLoadMore) {
+        data.value.push(...newItems)
+      } else {
+        data.value = newItems
+      }
     }
   } catch (error) {
     console.error('Failed to load scenic spots', error)
@@ -311,7 +319,7 @@ const fetchCity = async () => {
           currentLocation.value = city || '定位中'
           
           // 携带坐标刷新数据
-          loadData()
+          loadData(false)
         },
         async (error) => {
           console.warn('Geolocation failed, falling back to IP location', error)
@@ -319,7 +327,7 @@ const fetchCity = async () => {
           const { city } = await getUserCity()
           currentLocation.value = city || '上海'
           // 即使只有城市名，后端现在也能通过地理编码计算距离
-          loadData()
+          loadData(false)
         },
         { timeout: 5000 }
       )
@@ -327,11 +335,11 @@ const fetchCity = async () => {
       // 浏览器不支持定位
       const { city } = await getUserCity()
       currentLocation.value = city || '上海'
-      loadData()
+      loadData(false)
     }
   } catch {
     currentLocation.value = '上海'
-    loadData()
+    loadData(false)
   }
 }
 
@@ -341,15 +349,19 @@ const detectLocation = async () => {
   ElMessage.success(`当前定位：${currentLocation.value}`)
 }
 
+const loadMore = () => {
+  if (disabled.value) return
+  currentPage.value += 1
+  loadData(true)
+}
+
 const handleSearch = () => {
   currentPage.value = 1
-  loadData()
+  loadData(false)
 }
 
 const handlePageChange = (page: number) => {
-  currentPage.value = page
-  loadData()
-  document.querySelector('.results-section .el-scrollbar__wrap')?.scrollTo({ top: 0 })
+  // Deprecated
 }
 
 onMounted(() => {
@@ -397,7 +409,7 @@ const goToDetail = (id: string) => {
 /* 顶部背景区 */
 .page-header-bg {
   position: relative;
-  height: 320px;
+  height: 280px;
   background-image: url('https://images.unsplash.com/photo-1493246507139-91e8fad9978e?q=80&w=2070&auto=format&fit=crop');
   background-size: cover;
   background-position: center;
@@ -445,7 +457,7 @@ const goToDetail = (id: string) => {
 .main-container {
   max-width: 1200px;
   width: 100%;
-  margin: -60px auto 40px; /* 向上重叠背景 */
+  margin: -36px auto 40px; /* 向上重叠背景 */
   padding: 0 20px;
   z-index: 10;
   position: relative;
@@ -878,5 +890,13 @@ const goToDetail = (id: string) => {
   .card-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.loading-status,
+.no-more-status {
+  text-align: center;
+  padding: 16px;
+  color: #909399;
+  font-size: 14px;
 }
 </style>
