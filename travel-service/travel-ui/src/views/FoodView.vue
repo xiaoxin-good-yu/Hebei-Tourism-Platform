@@ -1,139 +1,256 @@
 <template>
   <div class="common-layout">
-    <HeaderBar />
+    <HeaderBar class="fixed-header" />
     
-    <div class="food-page-container">
-      <!-- 顶部 Banner 与搜索 -->
-      <div class="banner-section">
-        <div class="banner-content">
-          <h1 class="page-title">寻味河北</h1>
-          <p class="page-subtitle">探索地道风味 · 发现身边美食</p>
-          
-          <div class="search-box-wrapper">
-            <div class="location-trigger" @click="detectLocation">
-              <el-icon><Location /></el-icon>
-              <span>{{ currentLocation }}</span>
+    <!-- 顶部装饰背景 -->
+    <div class="page-header-bg">
+      <div class="header-overlay"></div>
+      <div class="header-content">
+        <h1 class="page-title">寻味河北</h1>
+        <p class="page-subtitle">探索地道风味 · 发现身边美食</p>
+      </div>
+    </div>
+
+    <div class="main-container">
+      <!-- 悬浮搜索筛选面板 -->
+      <div class="filter-panel">
+        <div class="search-row">
+          <!-- 城市选择 -->
+          <el-popover
+            placement="bottom-start"
+            :width="600"
+            trigger="click"
+            popper-class="city-popover-card"
+            :show-arrow="false"
+            :offset="10"
+          >
+            <template #reference>
+              <div class="location-trigger">
+                <el-icon class="loc-icon"><Location /></el-icon>
+                <span class="loc-text">{{ currentLocation }}</span>
+                <el-icon class="arrow-icon"><ArrowDown /></el-icon>
+              </div>
+            </template>
+
+            <div class="city-selector-content">
+              <div class="location-row" @click="useCurrentLocation">
+                <div class="loc-label">当前位置</div>
+                <div class="loc-value">
+                  <el-icon><Position /></el-icon>
+                  {{ locationCity }}
+                </div>
+              </div>
+              
+              <div class="province-section">
+                <div class="section-title">河北省城市列表</div>
+                <div class="selector-body">
+                  <!-- Left: Cities -->
+                  <div class="city-column">
+                    <div 
+                      v-for="city in HEBEI_CITIES" 
+                      :key="city.name"
+                      class="city-item"
+                      :class="{ active: activeCity?.name === city.name }"
+                      @mouseenter="handleCityClick(city)"
+                    >
+                      <span>{{ city.name }}</span>
+                      <el-icon class="arrow"><ArrowRight /></el-icon>
+                    </div>
+                  </div>
+                  
+                  <!-- Right: Districts -->
+                  <div class="district-column">
+                    <template v-if="activeCity">
+                      <div class="district-header">
+                        <span class="curr-city">{{ activeCity.name }}</span>
+                        <span class="sub-text">选择具体区县</span>
+                      </div>
+                      <div class="district-grid">
+                        <div class="district-item all-item" @click="selectCity(activeCity.name, activeCity.adcode)">
+                          全城
+                        </div>
+                        <div 
+                          v-for="dist in activeCity.districts" 
+                          :key="dist.adcode" 
+                          class="district-item"
+                          @click="selectCity(dist.name, dist.adcode)"
+                        >
+                          {{ dist.name }}
+                        </div>
+                      </div>
+                    </template>
+                    <div class="district-placeholder" v-else>
+                      <el-icon class="placeholder-icon"><MapLocation /></el-icon>
+                      <div>请点击左侧城市选择区域</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div class="divider"></div>
-            <el-icon class="search-icon"><Search /></el-icon>
+          </el-popover>
+
+          <div class="divider"></div>
+          <div class="search-input-wrapper">
+            <el-icon class="search-prefix"><Search /></el-icon>
             <input 
               v-model="searchQuery" 
               type="text" 
               placeholder="搜索美食、餐厅..." 
+              class="search-input"
               @keyup.enter="handleSearch"
             />
-            <button class="search-btn" @click="handleSearch">搜索</button>
+          </div>
+          <button class="search-button" @click="handleSearch">搜索</button>
+        </div>
+      </div>
+
+      <!-- 特色美食推荐 -->
+      <div class="section-container">
+        <div class="section-header">
+          <div class="header-left">
+            <h2 class="section-title">必吃榜单</h2>
+            <span class="section-desc">本地人推荐的地道风味</span>
+          </div>
+          <span class="more-link" @click="openFoodDialog">查看更多 <el-icon><ArrowRight /></el-icon></span>
+        </div>
+        
+        <div class="food-grid">
+          <div v-for="food in featuredFoods" :key="food.id" class="food-card">
+            <div class="food-img-box">
+              <img :src="food.image" :alt="food.name" />
+              <div class="food-overlay">
+                <span class="food-tag">特色</span>
+              </div>
+            </div>
+            <div class="food-info">
+              <h3>{{ food.name }}</h3>
+              <p>{{ food.description }}</p>
+            </div>
           </div>
         </div>
       </div>
 
-      <div class="main-content-area">
-        <!-- 特色美食推荐 (横向滚动卡片) -->
-        <div class="section featured-section">
-          <div class="section-header">
-            <div class="header-left">
-              <h2 class="section-title">必吃榜单</h2>
-              <span class="section-desc">本地人推荐的地道风味</span>
-            </div>
-            <a href="#" class="more-link">查看更多 <el-icon><ArrowRight /></el-icon></a>
-          </div>
-          <div class="food-grid">
-            <div v-for="food in featuredFoods" :key="food.id" class="food-card">
-              <div class="food-img-box">
-                <img :src="food.image" :alt="food.name" />
-                <div class="food-overlay">
-                  <span class="food-tag">特色</span>
-                </div>
-              </div>
-              <div class="food-info">
-                <h3>{{ food.name }}</h3>
-                <p>{{ food.description }}</p>
-              </div>
-            </div>
+      <!-- 热门餐厅列表 -->
+      <div class="section-container" id="restaurant-section">
+        <div class="section-header">
+          <div class="header-left">
+            <h2 class="section-title">热门餐厅</h2>
+            <span class="section-desc">探寻城市角落的美味惊喜</span>
           </div>
         </div>
 
-        <!-- 饭店列表 -->
-        <div class="section restaurant-section">
-          <div class="section-header">
-            <div class="header-left">
-              <h2 class="section-title">热门餐厅</h2>
-              <span class="section-desc">探寻城市角落的美味惊喜</span>
-            </div>
-          </div>
-          
-          <div class="filter-bar">
+        <div class="filter-bar">
+          <span class="filter-label">分类：</span>
+          <div class="filter-chips">
             <span 
               v-for="tab in filterTabs" 
               :key="tab"
-              class="filter-chip"
+              class="chip"
               :class="{ active: activeTab === tab }"
               @click="activeTab = tab"
             >
               {{ tab }}
             </span>
           </div>
+        </div>
 
-          <div class="restaurant-list">
-            <div v-for="restaurant in filteredRestaurants" :key="restaurant.id" class="restaurant-card">
-              <div class="res-img-wrapper">
-                <img :src="restaurant.image" :alt="restaurant.name" />
-                <div class="res-rating-badge">{{ restaurant.rating }}分</div>
+        <div class="restaurant-list">
+          <div v-for="restaurant in filteredRestaurants" :key="restaurant.id" class="restaurant-card">
+            <div class="res-img-wrapper">
+              <img :src="restaurant.image" :alt="restaurant.name" />
+              <div class="res-rating-badge">{{ restaurant.rating }}分</div>
+            </div>
+            
+            <div class="res-content">
+              <div class="res-header">
+                <div class="res-title-row">
+                  <h3>{{ restaurant.name }}</h3>
+                  <el-tag size="small" type="danger" effect="dark" round v-if="restaurant.isTop" class="top-tag">
+                    <el-icon><Trophy /></el-icon> 必吃榜
+                  </el-tag>
+                </div>
+                <div class="res-price">
+                  <span class="currency">¥</span>
+                  <span class="amount">{{ restaurant.pricePerPerson }}</span>
+                  <span class="unit">/人</span>
+                </div>
               </div>
               
-              <div class="res-content">
-                <div class="res-header">
-                  <div class="res-title-row">
-                    <h3>{{ restaurant.name }}</h3>
-                    <el-tag size="small" type="danger" effect="dark" round v-if="restaurant.isTop" class="top-tag">
-                      <el-icon><Trophy /></el-icon> 必吃榜
-                    </el-tag>
-                  </div>
-                  <div class="res-price">
-                    <span class="currency">¥</span>
-                    <span class="amount">{{ restaurant.pricePerPerson }}</span>
-                    <span class="unit">/人</span>
-                  </div>
+              <div class="res-meta-row">
+                <div class="res-stars">
+                  <el-rate 
+                    v-model="restaurant.rating" 
+                    disabled 
+                    show-score 
+                    text-color="#ff9900"
+                    score-template="{value}"
+                    size="small"
+                  />
                 </div>
-                
-                <div class="res-meta-row">
-                  <div class="res-stars">
-                    <el-rate 
-                      v-model="restaurant.rating" 
-                      disabled 
-                      show-score 
-                      text-color="#ff9900"
-                      score-template="{value}"
-                      size="small"
-                    />
-                  </div>
-                  <span class="separator">|</span>
-                  <span class="meta-text">{{ restaurant.cuisine }}</span>
-                  <span class="separator">|</span>
-                  <span class="meta-text">{{ restaurant.area }}</span>
-                </div>
+                <span class="separator">|</span>
+                <span class="meta-text">{{ restaurant.cuisine }}</span>
+                <span class="separator">|</span>
+                <span class="meta-text">{{ restaurant.area }}</span>
+              </div>
 
-                <div class="res-tags-row">
-                  <span class="feature-tag">味道赞</span>
-                  <span class="feature-tag">环境好</span>
-                  <span class="feature-tag" v-if="restaurant.pricePerPerson < 100">性价比高</span>
+              <div class="res-tags-row">
+                <span class="feature-tag">味道赞</span>
+                <span class="feature-tag">环境好</span>
+                <span class="feature-tag" v-if="restaurant.pricePerPerson < 100">性价比高</span>
+              </div>
+              
+              <div class="res-footer">
+                <div class="res-address">
+                  <el-icon><LocationInformation /></el-icon>
+                  {{ restaurant.address }}
+                  <span class="distance">距您 {{ restaurant.distance }}km</span>
                 </div>
-                
-                <div class="res-footer">
-                  <div class="res-address">
-                    <el-icon><LocationInformation /></el-icon>
-                    {{ restaurant.address }}
-                    <span class="distance">距您 {{ restaurant.distance }}km</span>
-                  </div>
-                  <button class="book-btn" @click="handleBooking(restaurant.name)">
-                    立即预订
-                  </button>
-                </div>
+                <button class="book-btn" @click="handleBooking(restaurant.name)">
+                  立即预订
+                </button>
               </div>
             </div>
           </div>
         </div>
       </div>
+
+      <!-- 更多美食弹窗 -->
+      <el-dialog
+        v-model="dialogVisible"
+        width="80%"
+        :show-close="false"
+        class="food-dialog"
+        align-center
+        destroy-on-close
+      >
+        <template #header="{ close }">
+          <div class="dialog-header-bg">
+            <div class="dialog-header-content">
+              <h3>燕赵风味图鉴</h3>
+              <p>汇集河北各地经典美食，探寻舌尖上的非遗记忆</p>
+            </div>
+            <button class="close-btn" @click="close">
+              <el-icon><Close /></el-icon>
+            </button>
+          </div>
+        </template>
+        
+        <div class="dialog-body">
+          <div class="dialog-food-grid">
+            <div v-for="food in allFeaturedFoods" :key="food.id" class="dialog-food-card">
+              <div class="dialog-img-box">
+                <img :src="food.image" :alt="food.name" loading="lazy" />
+              </div>
+              <div class="dialog-card-content">
+                <div class="card-top">
+                  <h4>{{ food.name }}</h4>
+                </div>
+                <p class="desc">{{ food.description }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </el-dialog>
     </div>
   </div>
 </template>
@@ -142,19 +259,27 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
-import { Search, Location, ArrowRight, LocationInformation, Trophy } from '@element-plus/icons-vue'
+import { Search, Location, ArrowRight, LocationInformation, Trophy, ArrowDown, MapLocation, Position } from '@element-plus/icons-vue'
 import { getUserCity } from '@/api/user'
 import { ElMessage } from 'element-plus'
+import { HEBEI_CITIES, type City } from '@/constants/cities'
 
 const route = useRoute()
 
 const searchQuery = ref('')
 const currentLocation = ref('定位中')
+const locationCity = ref('上海')
+const locationAdCode = ref('')
+const activeCity = ref<City | null>(null)
+const selectedAdCode = ref('')
+
 const activeTab = ref('全部')
-const filterTabs = ['全部', '本帮菜', '烧烤', '火锅', '小吃快餐', '创意菜', '自助餐']
+const filterTabs = ['全部', '地方菜', '烧烤', '火锅', '西餐', '快餐', '自助']
 
 // Mock Data for Featured Food
-const featuredFoods = ref([
+const dialogVisible = ref(false)
+
+const allFeaturedFoods = ref([
   {
     id: 1,
     name: '张家口莜面窝窝',
@@ -180,6 +305,18 @@ const featuredFoods = ref([
     image: 'https://images.unsplash.com/photo-1563245372-f21724e3856d?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=80',
   }
 ])
+
+const featuredFoods = computed(() => allFeaturedFoods.value.slice(0, 4))
+
+const openFoodDialog = () => {
+  console.log('Opening food dialog...')
+  try {
+    dialogVisible.value = true
+  } catch (e) {
+    console.error('Error opening dialog:', e)
+    ElMessage.error('无法打开弹窗')
+  }
+}
 
 // Mock Data for Restaurants
 const restaurants = ref([
@@ -235,7 +372,12 @@ const restaurants = ref([
 
 const filteredRestaurants = computed(() => {
   if (activeTab.value === '全部') return restaurants.value
-  return restaurants.value.filter(r => r.cuisine.includes(activeTab.value) || (activeTab.value === '小吃快餐' && ['小吃快餐'].includes(r.cuisine)))
+  return restaurants.value.filter(r => {
+    // 简单映射逻辑，实际项目应由后端返回对应分类
+    if (activeTab.value === '地方菜' && (r.cuisine.includes('本帮菜') || r.cuisine.includes('冀菜'))) return true
+    if (activeTab.value === '快餐' && r.cuisine.includes('小吃快餐')) return true
+    return r.cuisine.includes(activeTab.value)
+  })
 })
 
 const handleSearch = () => {
@@ -244,6 +386,14 @@ const handleSearch = () => {
     return
   }
   ElMessage.success(`正在搜索：${searchQuery.value}`)
+  scrollToRestaurants()
+}
+
+const scrollToRestaurants = () => {
+  const element = document.getElementById('restaurant-section')
+  if (element) {
+    element.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 }
 
 const handleBooking = (name: string) => {
@@ -252,16 +402,39 @@ const handleBooking = (name: string) => {
 
 const fetchCity = async () => {
   try {
-    const { city } = await getUserCity()
-    currentLocation.value = city || '上海'
+    const { city, adcode } = await getUserCity()
+    locationCity.value = city || '上海'
+    locationAdCode.value = adcode || ''
+    
+    // 如果没有手动选择过，则默认使用定位城市
+    if (currentLocation.value === '定位中' && !route.query.city) {
+      currentLocation.value = locationCity.value
+      selectedAdCode.value = locationAdCode.value
+      // 这里可以触发一次默认搜索，如果需要的话
+    }
   } catch {
     currentLocation.value = '上海'
   }
 }
 
-const detectLocation = async () => {
-  ElMessage.info('正在刷新位置...')
-  await fetchCity()
+const handleCityClick = (city: City) => {
+  activeCity.value = city
+}
+
+const selectCity = (name: string, adcode: string) => {
+  currentLocation.value = name
+  selectedAdCode.value = adcode
+  activeCity.value = null
+  document.body.click() // 关闭 Popover
+  // TODO: 触发搜索逻辑，根据 selectedAdCode 筛选饭店
+  console.log('Selected city:', name, adcode)
+}
+
+const useCurrentLocation = () => {
+  currentLocation.value = locationCity.value
+  selectedAdCode.value = locationAdCode.value
+  document.body.click()
+  // TODO: 触发搜索逻辑
 }
 
 onMounted(() => {
@@ -273,77 +446,290 @@ onMounted(() => {
 })
 </script>
 
+<style>
+/* Global Popover Styles */
+.city-popover-card {
+  padding: 0 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.12) !important;
+  border: none !important;
+  overflow: hidden;
+}
+
+.city-selector-content {
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+}
+
+.location-row {
+  padding: 16px 20px;
+  background: #f9fafb;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  border-bottom: 1px solid #ebeef5;
+  transition: background 0.2s;
+}
+
+.location-row:hover {
+  background: #f0f2f5;
+}
+
+.loc-label {
+  font-size: 13px;
+  color: #909399;
+}
+
+.loc-value {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: #409eff;
+  font-size: 15px;
+}
+
+.province-section {
+  padding: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.section-title {
+  padding: 12px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #909399;
+  background: #fff;
+  border-bottom: 1px solid #f2f6fc;
+}
+
+.selector-body {
+  display: flex;
+  height: 400px;
+}
+
+.city-column {
+  width: 160px;
+  overflow-y: auto;
+  border-right: 1px solid #f2f6fc;
+  background: #fcfcfc;
+}
+
+.city-item {
+  padding: 12px 20px;
+  font-size: 14px;
+  color: #606266;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  transition: all 0.2s;
+}
+
+.city-item:hover {
+  background: #ecf5ff;
+  color: #409eff;
+}
+
+.city-item.active {
+  background: #fff;
+  color: #409eff;
+  font-weight: 600;
+  position: relative;
+  box-shadow: inset 3px 0 0 #409eff;
+}
+
+.city-item .arrow {
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.city-item:hover .arrow,
+.city-item.active .arrow {
+  opacity: 1;
+}
+
+.district-column {
+  flex: 1;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+}
+
+.district-header {
+  padding: 16px 24px;
+  border-bottom: 1px dashed #ebeef5;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.curr-city {
+  font-size: 18px;
+  font-weight: 700;
+  color: #303133;
+}
+
+.sub-text {
+  font-size: 12px;
+  color: #909399;
+}
+
+.district-grid {
+  padding: 20px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  overflow-y: auto;
+  align-content: flex-start;
+}
+
+.district-item {
+  padding: 8px 16px;
+  background: #f5f7fa;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #606266;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: 1px solid transparent;
+}
+
+.district-item:hover {
+  background: #ecf5ff;
+  color: #409eff;
+  border-color: #d9ecff;
+}
+
+.district-item.all-item {
+  background: #ecf5ff;
+  color: #409eff;
+  font-weight: 600;
+}
+
+.district-placeholder {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #c0c4cc;
+  font-size: 14px;
+  gap: 12px;
+}
+
+.placeholder-icon {
+  font-size: 48px;
+  color: #e4e7ed;
+}
+
+.city-column::-webkit-scrollbar,
+.district-grid::-webkit-scrollbar {
+  width: 6px;
+}
+
+.city-column::-webkit-scrollbar-thumb,
+.district-grid::-webkit-scrollbar-thumb {
+  background: #e4e7ed;
+  border-radius: 3px;
+}
+
+.city-column::-webkit-scrollbar-track,
+.district-grid::-webkit-scrollbar-track {
+  background: transparent;
+}
+</style>
+
 <style scoped>
 .common-layout {
-  display: flex;
-  flex-direction: column;
   min-height: 100vh;
   background-color: #f5f7fa;
-  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
-}
-
-.food-page-container {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  padding-bottom: 60px;
 }
 
-/* Banner Section */
-.banner-section {
-  width: 100%;
-  height: 400px;
-  background: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.4)), url('https://images.unsplash.com/photo-1504674900247-0877df9cc836?ixlib=rb-1.2.1&auto=format&fit=crop&w=1920&q=80') center/cover no-repeat;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+.fixed-header {
+  z-index: 100;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+}
+
+/* 顶部背景区 */
+.page-header-bg {
   position: relative;
-  margin-bottom: -40px; /* Overlap effect */
-  z-index: 1;
+  height: 280px;
+  background-image: url('https://images.unsplash.com/photo-1504674900247-0877df9cc836?ixlib=rb-1.2.1&auto=format&fit=crop&w=1920&q=80');
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.banner-content {
+.header-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.header-content {
   text-align: center;
-  color: white;
-  width: 100%;
-  max-width: 800px;
-  padding: 0 20px;
+  z-index: 1;
   transform: translateY(-20px);
-}
-
-.page-title {
-  font-size: 56px;
-  font-weight: 800;
-  margin-bottom: 12px;
-  text-shadow: 0 4px 12px rgba(0,0,0,0.4);
-  letter-spacing: 4px;
-}
-
-.page-subtitle {
-  font-size: 22px;
-  margin-bottom: 48px;
-  opacity: 0.95;
-  font-weight: 300;
+  color: white;
   text-shadow: 0 2px 4px rgba(0,0,0,0.3);
 }
 
-.search-box-wrapper {
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  height: 64px;
-  border-radius: 32px;
-  display: flex;
-  align-items: center;
-  padding: 0 8px 0 28px;
-  box-shadow: 0 12px 32px rgba(0,0,0,0.15);
-  max-width: 720px;
-  margin: 0 auto;
-  transition: transform 0.3s;
+.page-title {
+  font-size: 48px;
+  font-weight: 800;
+  color: white;
+  margin-bottom: 12px;
+  letter-spacing: 2px;
 }
 
-.search-box-wrapper:hover {
-  transform: translateY(-2px);
-  background: #fff;
+.page-subtitle {
+  font-size: 20px;
+  color: rgba(255, 255, 255, 0.95);
+  font-weight: 500;
+  letter-spacing: 1px;
+}
+
+/* 主容器 */
+.main-container {
+  max-width: 1200px;
+  width: 100%;
+  margin: -36px auto 40px;
+  padding: 0 20px;
+  z-index: 10;
+  position: relative;
+  box-sizing: border-box;
+}
+
+/* 筛选面板 */
+.filter-panel {
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 24px 32px;
+  box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.08);
+  margin-bottom: 32px;
+}
+
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 
 .location-trigger {
@@ -351,131 +737,180 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  color: #333;
-  font-weight: 600;
-  font-size: 15px;
-  white-space: nowrap;
+  padding: 8px 12px;
+  border-radius: 8px;
+  transition: background 0.2s;
 }
+
+.location-trigger:hover {
+  background: #f8fafc;
+}
+
+.loc-icon { font-size: 18px; color: #ff7e5f; }
+.loc-text { font-weight: 600; color: #334155; font-size: 15px; }
+.arrow-icon { font-size: 12px; color: #94a3b8; }
 
 .divider {
   width: 1px;
   height: 24px;
-  background: #e0e0e0;
-  margin: 0 20px;
+  background: #e2e8f0;
 }
 
-.search-icon {
-  font-size: 20px;
-  color: #909399;
-  margin-right: 12px;
-}
-
-.search-box-wrapper input {
+.search-input-wrapper {
   flex: 1;
-  border: none;
-  outline: none;
-  font-size: 16px;
-  color: #333;
-  height: 100%;
-  background: transparent;
+  position: relative;
+  display: flex;
+  align-items: center;
 }
 
-.search-btn {
+.search-prefix {
+  position: absolute;
+  left: 12px;
+  font-size: 18px;
+  color: #94a3b8;
+}
+
+.search-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px 0 40px;
+  border: 2px solid #e2e8f0;
+  border-radius: 12px;
+  font-size: 16px;
+  color: #334155;
+  outline: none;
+  transition: all 0.2s;
+  background: #f8fafc;
+}
+
+.search-input:focus {
+  border-color: #ff7e5f;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(255, 126, 95, 0.1);
+}
+
+.search-button {
+  height: 48px;
+  padding: 0 32px;
   background: linear-gradient(135deg, #ff7e5f 0%, #feb47b 100%);
   color: white;
   border: none;
-  height: 48px;
-  padding: 0 36px;
-  border-radius: 24px;
+  border-radius: 12px;
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.3s;
+  transition: transform 0.1s, box-shadow 0.2s;
+}
+
+.search-button:hover {
+  transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(255, 126, 95, 0.3);
 }
 
-.search-btn:hover {
-  transform: scale(1.02);
-  box-shadow: 0 6px 16px rgba(255, 126, 95, 0.4);
-}
-
-/* Main Content */
-.main-content-area {
-  width: 100%;
-  max-width: 1200px;
-  padding: 0 24px 60px;
-  position: relative;
-  z-index: 2;
-}
-
-.section {
-  margin-bottom: 40px;
+.filter-bar {
+  display: flex;
+  align-items: center;
+  margin-bottom: 24px;
   background: #fff;
-  border-radius: 24px;
-  padding: 32px;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.02);
+  padding: 16px 20px;
+  border-radius: 16px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+}
+
+.filter-label {
+  font-size: 14px;
+  color: #64748b;
+  font-weight: 500;
+  margin-right: 12px;
+  white-space: nowrap;
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 4px;
+  /* Hide scrollbar but keep functionality */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.filter-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-size: 14px;
+  color: #475569;
+  cursor: pointer;
+  background: #f1f5f9;
+  transition: all 0.2s;
+  user-select: none;
+}
+
+.chip:hover {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.chip.active {
+  background: #fff5f2;
+  color: #ff7e5f;
+  font-weight: 600;
+  box-shadow: 0 0 0 1px #ff7e5f;
+}
+
+/* Section Common */
+.section-container {
+  margin-bottom: 40px;
 }
 
 .section-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 28px;
+  margin-bottom: 24px;
 }
 
 .header-left {
   display: flex;
-  flex-direction: row;
-  align-items: center;
+  align-items: baseline;
   gap: 12px;
 }
 
 .section-title {
   font-size: 24px;
   font-weight: 800;
-  color: #1a1a1a;
-  line-height: 1.2;
-  margin-bottom: 0;
-  padding-left: 0;
-}
-
-.section-title::before {
-  display: none;
+  color: #1e293b;
+  margin: 0;
 }
 
 .section-desc {
   font-size: 13px;
-  color: #ff7e5f;
-  font-weight: 600;
-  background: #fff5f2;
-  padding: 4px 10px;
+  color: #64748b;
+  background: #f1f5f9;
+  padding: 4px 12px;
   border-radius: 20px;
-  display: inline-block;
-  line-height: 1;
 }
 
 .more-link {
-  color: #606266;
+  color: #64748b;
   text-decoration: none;
   display: flex;
   align-items: center;
   gap: 4px;
   font-size: 14px;
-  transition: all 0.3s;
-  font-weight: 600;
-  padding: 6px 12px;
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+  transition: color 0.2s;
 }
 
 .more-link:hover {
   color: #ff7e5f;
-  box-shadow: 0 4px 10px rgba(255, 126, 95, 0.15);
-  transform: translateX(2px);
 }
 
-/* Featured Food Grid */
+/* Food Grid */
 .food-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -486,16 +921,14 @@ onMounted(() => {
   background: #fff;
   border-radius: 16px;
   overflow: hidden;
-  box-shadow: none;
-  border: 1px solid #ebeef5;
-  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: pointer;
 }
 
 .food-card:hover {
   transform: translateY(-8px);
-  box-shadow: 0 16px 32px rgba(0,0,0,0.08);
-  border-color: transparent;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
 }
 
 .food-img-box {
@@ -513,7 +946,7 @@ onMounted(() => {
 }
 
 .food-card:hover .food-img-box img {
-  transform: scale(1.08);
+  transform: scale(1.1);
 }
 
 .food-overlay {
@@ -523,68 +956,34 @@ onMounted(() => {
 }
 
 .food-tag {
-  background: rgba(255, 255, 255, 0.9);
-  color: #1a1a1a;
+  background: rgba(255, 255, 255, 0.95);
+  color: #ff7e5f;
   padding: 4px 10px;
   border-radius: 6px;
   font-size: 12px;
   font-weight: 700;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
 }
 
 .food-info {
-  padding: 20px;
+  padding: 16px;
 }
 
 .food-info h3 {
   font-size: 18px;
   font-weight: 700;
+  color: #1e293b;
   margin-bottom: 8px;
-  color: #1a1a1a;
 }
 
 .food-info p {
   font-size: 13px;
-  color: #606266;
-  line-height: 1.6;
+  color: #64748b;
+  line-height: 1.5;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-
-/* Filter Bar */
-.filter-bar {
-  display: flex;
-  gap: 12px;
-  margin-bottom: 24px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-}
-
-.filter-chip {
-  padding: 8px 20px;
-  background: #fff;
-  border: 1px solid #ebeef5;
-  border-radius: 20px;
-  font-size: 14px;
-  color: #606266;
-  cursor: pointer;
-  transition: all 0.3s;
-  white-space: nowrap;
-}
-
-.filter-chip:hover {
-  color: #ff7e5f;
-  border-color: #ff7e5f;
-}
-
-.filter-chip.active {
-  background: linear-gradient(135deg, #ff7e5f 0%, #feb47b 100%);
-  color: white;
-  border-color: transparent;
-  box-shadow: 0 4px 12px rgba(255, 126, 95, 0.2);
-  font-weight: 600;
 }
 
 /* Restaurant List */
@@ -600,19 +999,19 @@ onMounted(() => {
   border-radius: 16px;
   padding: 20px;
   gap: 24px;
-  box-shadow: none;
-  border: 1px solid #ebeef5;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
   transition: all 0.3s;
+  border: 1px solid transparent;
 }
 
 .restaurant-card:hover {
-  box-shadow: 0 12px 24px rgba(0,0,0,0.06);
-  border-color: transparent;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
   transform: translateY(-2px);
+  border-color: #f1f5f9;
 }
 
 .res-img-wrapper {
-  width: 220px;
+  width: 240px;
   height: 160px;
   border-radius: 12px;
   overflow: hidden;
@@ -635,13 +1034,14 @@ onMounted(() => {
   position: absolute;
   top: 10px;
   right: 10px;
-  background: white;
+  background: rgba(255, 255, 255, 0.95);
   color: #ff7e5f;
   padding: 4px 8px;
   border-radius: 8px;
   font-weight: 800;
   font-size: 14px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  backdrop-filter: blur(4px);
 }
 
 .res-content {
@@ -667,21 +1067,17 @@ onMounted(() => {
 .res-title-row h3 {
   font-size: 20px;
   font-weight: 700;
-  color: #1a1a1a;
+  color: #1e293b;
   margin: 0;
 }
 
-.top-tag {
-  font-weight: 600;
-}
-
 .res-price {
-  color: #ff5722;
+  color: #f43f5e;
 }
 
 .currency { font-size: 14px; font-weight: 600; }
-.amount { font-size: 24px; font-weight: 800; }
-.unit { font-size: 12px; color: #909399; }
+.amount { font-size: 24px; font-weight: 800; font-family: 'DIN Alternate', sans-serif; }
+.unit { font-size: 12px; color: #94a3b8; }
 
 .res-meta-row {
   display: flex;
@@ -691,13 +1087,13 @@ onMounted(() => {
 }
 
 .separator {
-  color: #e4e7ed;
+  color: #e2e8f0;
   font-size: 12px;
 }
 
 .meta-text {
   font-size: 14px;
-  color: #606266;
+  color: #64748b;
 }
 
 .res-tags-row {
@@ -710,15 +1106,15 @@ onMounted(() => {
   font-size: 12px;
   padding: 2px 8px;
   border-radius: 4px;
-  background: #fff5f2;
-  color: #ff7e5f;
+  background: #fff1f2;
+  color: #f43f5e;
 }
 
 .res-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-top: 1px dashed #ebeef5;
+  border-top: 1px dashed #e2e8f0;
   padding-top: 16px;
 }
 
@@ -726,21 +1122,21 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #909399;
+  color: #94a3b8;
   font-size: 13px;
 }
 
 .distance {
   margin-left: 8px;
   padding-left: 8px;
-  border-left: 1px solid #e4e7ed;
+  border-left: 1px solid #e2e8f0;
 }
 
 .book-btn {
   background: #3b82f6;
   color: white;
   border: none;
-  padding: 0 20px;
+  padding: 0 24px;
   height: 36px;
   border-radius: 18px;
   font-weight: 600;
@@ -752,29 +1148,202 @@ onMounted(() => {
 .book-btn:hover {
   background: #2563eb;
   transform: translateY(-1px);
-  box-shadow: 0 4px 10px rgba(59, 130, 246, 0.3);
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
 }
 
 @media (max-width: 992px) {
-  .page-title { font-size: 42px; }
   .food-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 768px) {
-  .banner-section { height: 320px; }
-  .page-title { font-size: 32px; letter-spacing: 2px; }
-  .page-subtitle { font-size: 16px; margin-bottom: 24px; }
-  .search-box-wrapper { height: 52px; padding: 0 12px; }
+  .page-header-bg { height: 240px; }
+  .page-title { font-size: 32px; }
+  .main-container { padding: 0 12px; }
+  
+  .filter-panel { padding: 16px; }
+  .search-row { flex-direction: column; align-items: stretch; gap: 12px; }
+  .location-trigger { justify-content: space-between; background: #f8fafc; }
   .divider { display: none; }
-  .search-btn { padding: 0 20px; height: 36px; font-size: 14px; }
+  .search-button { width: 100%; }
   
-  .section-title { font-size: 24px; }
-  .food-grid { grid-template-columns: 1fr; gap: 16px; }
+  .food-grid { grid-template-columns: 1fr; }
   
-  .restaurant-card { flex-direction: column; padding: 16px; gap: 16px; }
+  .restaurant-card { flex-direction: column; padding: 16px; }
   .res-img-wrapper { width: 100%; height: 180px; }
   .res-footer { flex-direction: column; gap: 12px; align-items: flex-start; }
   .res-address { width: 100%; justify-content: space-between; }
   .book-btn { width: 100%; }
+}
+
+/* 弹窗样式 */
+:deep(.food-dialog) {
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  padding: 0;
+}
+
+:deep(.el-dialog__header) {
+  padding: 0;
+  margin: 0;
+}
+
+:deep(.el-dialog__body) {
+  padding: 0;
+}
+
+.dialog-header-bg {
+  height: 200px;
+  background: linear-gradient(120deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%), url('https://images.unsplash.com/photo-1504674900247-0877df9cc836?ixlib=rb-1.2.1&auto=format&fit=crop&w=1920&q=80');
+  background-size: cover;
+  background-position: center;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  padding: 30px 40px;
+}
+
+.dialog-header-bg::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.2) 100%);
+}
+
+.dialog-header-content {
+  position: relative;
+  z-index: 2;
+  color: white;
+}
+
+.dialog-header-content h3 {
+  font-size: 36px;
+  font-weight: 800;
+  margin: 0 0 8px 0;
+  letter-spacing: 1px;
+}
+
+.dialog-header-content p {
+  font-size: 16px;
+  opacity: 0.9;
+  margin: 0;
+}
+
+.close-btn {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.2);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,0.3);
+  color: white;
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s;
+  z-index: 10;
+}
+
+.close-btn:hover {
+  background: rgba(255,255,255,0.4);
+  transform: rotate(90deg);
+}
+
+.dialog-body {
+  padding: 40px;
+  background: #f8fafc;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+/* Custom Scrollbar for Dialog Body */
+.dialog-body::-webkit-scrollbar {
+  width: 8px;
+}
+.dialog-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+.dialog-body::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 4px;
+}
+
+.dialog-food-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 24px;
+}
+
+.dialog-food-card {
+  background: white;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  transition: all 0.3s;
+  border: 1px solid #f1f5f9;
+}
+
+.dialog-food-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 20px -5px rgba(0, 0, 0, 0.1);
+}
+
+.dialog-img-box {
+  height: 160px;
+  position: relative;
+  overflow: hidden;
+}
+
+.dialog-img-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s;
+}
+
+.dialog-food-card:hover .dialog-img-box img {
+  transform: scale(1.1);
+}
+
+.dialog-card-content {
+  padding: 16px 16px 20px;
+  display: flex;
+  flex-direction: column;
+}
+
+.card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+
+.card-top h4 {
+  font-size: 16px;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 0;
+  flex: 1;
+  line-height: 1.4;
+}
+
+.desc {
+  font-size: 13px;
+  color: #64748b;
+  line-height: 1.5;
+  margin-bottom: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  height: 38px;
 }
 </style>

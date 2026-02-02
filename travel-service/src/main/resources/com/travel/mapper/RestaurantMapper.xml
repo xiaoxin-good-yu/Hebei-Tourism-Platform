@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.travel.mapper.RestaurantMapper">
+
+    <resultMap id="BaseResultMap" type="com.pojo.domain.Restaurant">
+            <id property="id" column="id" />
+            <result property="restaurantId" column="restaurant_id" />
+            <result property="name" column="name" />
+            <result property="location" column="location" />
+            <result property="naviPoiid" column="navi_poiid" />
+            <result property="cityName" column="city_name" />
+            <result property="adName" column="ad_name" />
+            <result property="address" column="address" />
+            <result property="openTimeToday" column="open_time_today" />
+            <result property="openTimeWeek" column="open_time_week" />
+            <result property="tel" column="tel" />
+            <result property="rating" column="rating" />
+            <result property="cost" column="cost" />
+            <result property="imageUrl" column="image_url" />
+            <result property="typeCode" column="type_code" />
+            <result property="type" column="type" />
+            <result property="tag" column="tag" />
+            <result property="locationPoint" column="location_point" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,restaurant_id,name,location,navi_poiid,city_name,
+        ad_name,address,open_time_today,open_time_week,tel,
+        rating,cost,image_url,type_code,type,
+        tag,location_point
+    </sql>
+
+    <insert id="insertOrUpdateBatch">
+        INSERT INTO restaurant (
+        restaurant_id, name, location, navi_poiid, city_name,
+        ad_name, address, open_time_today, open_time_week, tel,
+        rating, cost, image_url, type_code, type, tag, location_point
+        ) VALUES
+        <foreach collection="list" item="item" separator=",">
+            (
+            #{item.restaurantId}, #{item.name}, #{item.location}, #{item.naviPoiid}, #{item.cityName},
+            #{item.adName}, #{item.address}, #{item.openTimeToday}, #{item.openTimeWeek}, #{item.tel},
+            #{item.rating}, #{item.cost}, #{item.imageUrl}, #{item.typeCode}, #{item.type}, #{item.tag}, #{ST_PointFromText(CONCAT('POINT(', REPLACE(item.location, ',', ' '), ')'))}
+            )
+        </foreach>
+        ON DUPLICATE KEY UPDATE
+        name = VALUES(name),
+        location = VALUES(location),
+        navi_poiid = VALUES(navi_poiid),
+        city_name = VALUES(city_name),
+        ad_name = VALUES(ad_name),
+        address = VALUES(address),
+        open_time_today = VALUES(open_time_today),
+        open_time_week = VALUES(open_time_week),
+        tel = VALUES(tel),
+        rating = VALUES(rating),
+        cost = VALUES(cost),
+        image_url = VALUES(image_url),
+        type_code = VALUES(type_code),
+        type = VALUES(type),
+        tag = VALUES(tag),
+        location_point = VALUES(location_point)
+    </insert>
+
+    <select id="getRestaurantCountWithCityName" resultType="java.lang.Integer">
+        select count(1) from restaurant
+        <where>
+            <if test="name != null and name != ''">
+                name like concat('%', #{name}, '%')
+            </if>
+            <if test="cityName != null and cityName != ''">
+                and city_name = #{cityName}
+            </if>
+            <if test="type != null">
+                and type = #{type}
+            </if>
+        </where>
+    </select>
+    <select id="getRestaurantListWithCityName" resultType="com.pojo.vo.RestaurantVO">
+        select
+            restaurant_id, restaurantId,
+            name,
+            city_name cityName,
+            ad_name adName,
+            address,
+            open_time_today openTimeToday,
+            open_time_week openTimeWeek,
+            tel,
+            rating,
+            cost,
+            image_url imageUrl,
+            tag,
+            <if test="userLat != null and userLng != null">
+                ST_Distance_Sphere(
+                location_point,
+                POINT(#{userLng}, #{userLat})
+                ) AS distance,
+            </if>
+            <if test="userLat == null or userLng == null">
+                null AS distance,
+            </if>
+        from restaurant
+        <where>
+            <if test="name != null and name != ''">
+                name like concat('%', #{name}, '%')
+            </if>
+            <if test="cityName != null and cityName != ''">
+                and city_name = #{cityName}
+            </if>
+            <if test="type != null">
+                and type = #{type}
+            </if>
+        </where>
+        order by distance
+        limit #{fromIndex}, #{pageSize}
+    </select>
+    <select id="getRestaurantCountWithAdName" resultType="java.lang.Integer">
+        select count(1) from restaurant
+        <where>
+            <if test="name != null and name != ''">
+                name like concat('%', #{name}, '%')
+            </if>
+            <if test="adName != null and adName != ''">
+                and ad_name = #{adName}
+            </if>
+            <if test="type != null">
+                and type = #{type}
+            </if>
+        </where>
+    </select>
+    <select id="getRestaurantListWithAdName" resultType="com.pojo.vo.RestaurantVO">
+        select
+        restaurant_id, restaurantId,
+        name,
+        city_name cityName,
+        ad_name adName,
+        address,
+        open_time_today openTimeToday,
+        open_time_week openTimeWeek,
+        tel,
+        rating,
+        cost,
+        image_url imageUrl,
+        tag,
+        <if test="userLat != null and userLng != null">
+            ST_Distance_Sphere(
+            location_point,
+            POINT(#{userLng}, #{userLat})
+            ) AS distance,
+        </if>
+        <if test="userLat == null or userLng == null">
+            null AS distance,
+        </if>
+        from restaurant
+        <where>
+            <if test="name != null and name != ''">
+                name like concat('%', #{name}, '%')
+            </if>
+            <if test="adName != null and adName != ''">
+                and ad_name = #{adName}
+            </if>
+            <if test="type != null">
+                and type = #{type}
+            </if>
+        </where>
+        order by distance
+        limit #{fromIndex}, #{pageSize}
+    </select>
+</mapper>
