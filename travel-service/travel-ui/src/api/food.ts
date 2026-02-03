@@ -65,7 +65,7 @@ export const getFeaturedFoodList = async (): Promise<ApiResponse<FoodItem[]>> =>
     setTimeout(() => {
       resolve({
         code: 200,
-        message: 'success',
+        msg: 'success',
         data: MOCK_FEATURED_FOODS
       });
     }, 500);

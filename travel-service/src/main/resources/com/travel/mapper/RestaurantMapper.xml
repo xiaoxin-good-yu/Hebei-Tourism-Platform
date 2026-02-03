@@ -23,26 +23,29 @@
             <result property="type" column="type" />
             <result property="tag" column="tag" />
             <result property="locationPoint" column="location_point" />
+            <result property="createTime" column="create_time" />
+            <result property="updateTime" column="update_time" />
     </resultMap>
 
     <sql id="Base_Column_List">
         id,restaurant_id,name,location,navi_poiid,city_name,
         ad_name,address,open_time_today,open_time_week,tel,
         rating,cost,image_url,type_code,type,
-        tag,location_point
+        tag,location_point,create_time,update_time
     </sql>
 
     <insert id="insertOrUpdateBatch">
         INSERT INTO restaurant (
         restaurant_id, name, location, navi_poiid, city_name,
         ad_name, address, open_time_today, open_time_week, tel,
-        rating, cost, image_url, type_code, type, tag, location_point
+        rating, cost, image_url, type_code, type, tag, location_point, create_time, update_time
         ) VALUES
         <foreach collection="list" item="item" separator=",">
             (
             #{item.restaurantId}, #{item.name}, #{item.location}, #{item.naviPoiid}, #{item.cityName},
             #{item.adName}, #{item.address}, #{item.openTimeToday}, #{item.openTimeWeek}, #{item.tel},
-            #{item.rating}, #{item.cost}, #{item.imageUrl}, #{item.typeCode}, #{item.type}, #{item.tag}, #{ST_PointFromText(CONCAT('POINT(', REPLACE(item.location, ',', ' '), ')'))}
+            #{item.rating}, #{item.cost}, #{item.imageUrl}, #{item.typeCode}, #{item.type}, #{item.tag},
+            #{ST_PointFromText(CONCAT('POINT(', REPLACE(item.location, ',', ' '), ')'))}, now(), now()
             )
         </foreach>
         ON DUPLICATE KEY UPDATE
@@ -61,7 +64,8 @@
         type_code = VALUES(type_code),
         type = VALUES(type),
         tag = VALUES(tag),
-        location_point = VALUES(location_point)
+        location_point = VALUES(location_point),
+        update_time = now()
     </insert>
 
     <select id="getRestaurantCountWithCityName" resultType="java.lang.Integer">

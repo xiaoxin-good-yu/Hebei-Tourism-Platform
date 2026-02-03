@@ -2,6 +2,7 @@ package com.travel.controller;
 
 import com.common.domain.R;
 import com.common.domain.dto.PageDTO;
+import com.pojo.vo.RestaurantDetailVO;
 import com.pojo.vo.RestaurantListVO;
 import com.travel.service.RestaurantService;
 import io.swagger.annotations.Api;
@@ -32,10 +33,10 @@ public class FoodController {
         return R.ok(restaurantService.restaurantListQuery(name, adCode, pageNum, currentLocation, type));
     }
 
-    /*@ApiOperation("美食餐厅详细信息")
+    @ApiOperation("美食餐厅详细信息")
     @GetMapping("/detail")
-    public R<FoodDetailVO> foodDetailQuery(@RequestParam("foodId") String foodId) {
-        return R.ok(foodService.foodDetailQuery(foodId));
-    }*/
+    public R<RestaurantDetailVO> restaurantDetailQuery(@RequestParam("restaurantId") String restaurantId) {
+        return R.ok(restaurantService.restaurantDetailQuery(restaurantId));
+    }
 
 }

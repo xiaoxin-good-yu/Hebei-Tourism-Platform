@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import lombok.Data;
 
 /**
@@ -122,6 +123,18 @@ public class Restaurant {
     @TableField(value = "location_point")
     private Integer locationPoint;
 
+    /**
+     * 
+     */
+    @TableField(value = "create_time")
+    private LocalDateTime createTime;
+
+    /**
+     * 
+     */
+    @TableField(value = "update_time")
+    private LocalDateTime updateTime;
+
     @Override
     public boolean equals(Object that) {
         if (this == that) {
@@ -151,7 +164,9 @@ public class Restaurant {
             && (this.getTypeCode() == null ? other.getTypeCode() == null : this.getTypeCode().equals(other.getTypeCode()))
             && (this.getType() == null ? other.getType() == null : this.getType().equals(other.getType()))
             && (this.getTag() == null ? other.getTag() == null : this.getTag().equals(other.getTag()))
-            && (this.getLocationPoint() == null ? other.getLocationPoint() == null : this.getLocationPoint().equals(other.getLocationPoint()));
+            && (this.getLocationPoint() == null ? other.getLocationPoint() == null : this.getLocationPoint().equals(other.getLocationPoint()))
+            && (this.getCreateTime() == null ? other.getCreateTime() == null : this.getCreateTime().equals(other.getCreateTime()))
+            && (this.getUpdateTime() == null ? other.getUpdateTime() == null : this.getUpdateTime().equals(other.getUpdateTime()));
     }
 
     @Override
@@ -176,6 +191,8 @@ public class Restaurant {
         result = prime * result + ((getType() == null) ? 0 : getType().hashCode());
         result = prime * result + ((getTag() == null) ? 0 : getTag().hashCode());
         result = prime * result + ((getLocationPoint() == null) ? 0 : getLocationPoint().hashCode());
+        result = prime * result + ((getCreateTime() == null) ? 0 : getCreateTime().hashCode());
+        result = prime * result + ((getUpdateTime() == null) ? 0 : getUpdateTime().hashCode());
         return result;
     }
 
@@ -203,6 +220,8 @@ public class Restaurant {
         sb.append(", type=").append(type);
         sb.append(", tag=").append(tag);
         sb.append(", locationPoint=").append(locationPoint);
+        sb.append(", createTime=").append(createTime);
+        sb.append(", updateTime=").append(updateTime);
         sb.append("]");
         return sb.toString();
     }

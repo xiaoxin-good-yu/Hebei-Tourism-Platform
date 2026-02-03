@@ -7,12 +7,13 @@ import com.common.constants.ApiConstants;
 import com.common.domain.dto.PageDTO;
 import com.common.utils.StringUtils;
 import com.pojo.domain.CityCode;
-import com.pojo.domain.Restaurant;
+import com.pojo.vo.RestaurantDetailVO;
 import com.pojo.vo.RestaurantListVO;
 import com.pojo.vo.RestaurantVO;
-import com.travel.mapper.RestaurantMapper;
+import com.pojo.domain.Restaurant;
 import com.travel.service.CityCodeService;
 import com.travel.service.RestaurantService;
+import com.travel.mapper.RestaurantMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,7 +25,7 @@ import java.util.stream.Collectors;
 /**
 * @author 86151
 * @description 针对表【restaurant(饭店表)】的数据库操作Service实现
-* @createDate 2026-02-02 16:25:20
+* @createDate 2026-02-02 17:40:20
 */
 @Service
 @Slf4j
@@ -121,12 +122,20 @@ public class RestaurantServiceImpl extends ServiceImpl<RestaurantMapper, Restaur
             restaurantListVO.setTel(restaurantVO.getTel());
             restaurantListVO.setRating(restaurantVO.getRating());
             restaurantListVO.setCost(restaurantVO.getCost());
-            restaurantListVO.setImageUrl(restaurantVO.getImageUrl());
+            String imageUrl = restaurantVO.getImageUrl();
+            if (StringUtils.isNotBlank(imageUrl)) {
+                restaurantListVO.setImageUrl(imageUrl.split(",")[0]);
+            }
             restaurantListVO.setTag(restaurantVO.getTag());
             restaurantListVO.setDistance(restaurantVO.getDistance());
         }
 
         return PageDTO.of(new Page<>(pageNum, pageSize, total), restaurantListVOList);
+    }
+
+    @Override
+    public RestaurantDetailVO restaurantDetailQuery(String restaurantId) {
+        return null;
     }
 }
 

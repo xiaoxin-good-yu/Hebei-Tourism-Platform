@@ -1,8 +1,8 @@
 package com.travel.mapper;
 
+import com.pojo.vo.RestaurantVO;
 import com.pojo.domain.Restaurant;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.pojo.vo.RestaurantVO;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
@@ -10,7 +10,7 @@ import java.util.List;
 /**
 * @author 86151
 * @description 针对表【restaurant(饭店表)】的数据库操作Mapper
-* @createDate 2026-02-02 16:25:20
+* @createDate 2026-02-02 17:40:20
 * @Entity com.pojo.domain.Restaurant
 */
 public interface RestaurantMapper extends BaseMapper<Restaurant> {
