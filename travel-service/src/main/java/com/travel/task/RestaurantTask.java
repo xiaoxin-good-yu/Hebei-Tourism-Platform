@@ -73,7 +73,6 @@ public class RestaurantTask {
 
     // 每天凌晨2点执行
     @Scheduled(cron = "0 0 2 1/1 * ?")
-    @PostConstruct
     public void foodListUpdate() {
         log.info("开始更新美食餐厅列表到数据库");
 
