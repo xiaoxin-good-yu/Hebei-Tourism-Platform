@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.content.mapper.HotelRoomInventoryHistoryMapper">
+
+    <resultMap id="BaseResultMap" type="com.content.domain.po.HotelRoomInventoryHistory">
+            <id property="id" column="id" />
+            <result property="hotelId" column="hotel_id" />
+            <result property="roomTypeId" column="room_type_id" />
+            <result property="date" column="date" />
+            <result property="price" column="price" />
+            <result property="stock" column="stock" />
+            <result property="status" column="status" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,hotel_id,room_type_id,date,price,stock,
+        status
+    </sql>
+
+    <insert id="archive">
+        insert into hotel_room_inventory_history (hotel_id, room_type_id, date, price, stock, status)
+        values
+        <foreach item="item" collection="expiredList" separator=",">
+            (#{item.hotelId},#{item.roomTypeId},#{item.date},#{item.price},#{item.stock},#{item.status})
+        </foreach>
+    </insert>
+
+</mapper>

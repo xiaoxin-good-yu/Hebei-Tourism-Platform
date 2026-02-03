@@ -8,6 +8,8 @@
     <artifactId>travel</artifactId>
     <version>1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
+
+    <!--继承spring boot 父工程-->
     <parent>
         <artifactId>spring-boot-starter-parent</artifactId>
         <groupId>org.springframework.boot</groupId>
@@ -15,8 +17,9 @@
     </parent>
     <modules>
         <module>travel-common</module>
-        <module>travel-service</module>
-        <module>travel-pojo</module>
+        <module>travel-content</module>
+        <module>travel-remark</module>
+        <module>travel-auth</module>
     </modules>
 
     <properties>
