@@ -23,6 +23,11 @@
             <artifactId>travel-common</artifactId>
             <version>1.0-SNAPSHOT</version>
         </dependency>
+        <dependency>
+            <groupId>com.travel</groupId>
+            <artifactId>travel-auth-sdk</artifactId>
+            <version>1.0-SNAPSHOT</version>
+        </dependency>
         <!--spring boot web-->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -42,6 +47,16 @@
         <dependency>
             <groupId>com.squareup.okhttp3</groupId>
             <artifactId>okhttp</artifactId>
+        </dependency>
+        <!--discovery-->
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
+        </dependency>
+        <!--config-->
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
         </dependency>
     </dependencies>
 

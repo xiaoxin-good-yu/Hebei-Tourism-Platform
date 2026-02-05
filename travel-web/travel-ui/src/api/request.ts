@@ -40,6 +40,7 @@ export interface ApiResponse<T = any> {
   code: number;
   msg: string;
   data?: T;
+  requestId?: string;
 }
 
 export default instance;

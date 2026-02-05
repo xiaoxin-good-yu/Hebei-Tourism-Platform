@@ -1,0 +1,27 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: travel-content-service #服务名称
+  cloud:
+    nacos:
+      server-addr: 127.0.0.1:8848 #nacos地址
+      discovery:
+        namespace: public
+        group: DEFAULT_GROUP
+      config:
+        file-extension: yaml
+        shared-configs:
+          - data-id: base.yaml
+            refresh: true
+
+travel:
+  auth:
+    path:
+      exclude-path:
+        - /travel/upload
+        - /travel/ip/city
+        - /travel/view/**
+        - /travel/hotel/**
+        - /travel/food/**

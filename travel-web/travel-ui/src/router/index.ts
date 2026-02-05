@@ -66,11 +66,14 @@ const router = createRouter({
   ]
 })
 
+import { useUserStore } from '@/stores/user';
+
 // 路由白名单（无需登录即可访问的页面）
 const whiteList = ['home', 'login', 'register', 'scenic', 'scenic-detail', 'hotel', 'hotel-detail', 'hotel-map', 'food', 'points', 'reset-password']
 
-router.beforeEach((to, from, next) => {
-  const token = localStorage.getItem('token')
+router.beforeEach(async (to, from, next) => {
+  const userStore = useUserStore();
+  const token = userStore.token;
   
   // 如果已登录
   if (token) {
@@ -78,7 +81,11 @@ router.beforeEach((to, from, next) => {
       // 已登录状态下访问登录/注册页，重定向到首页
       next('/')
     } else {
-      next()
+        // Ensure user info is loaded
+        if (!userStore.userInfo) {
+            await userStore.fetchUserInfo();
+        }
+        next()
     }
   } else {
     // 未登录

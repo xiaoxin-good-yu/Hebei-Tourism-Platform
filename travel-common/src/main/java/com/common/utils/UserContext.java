@@ -1,13 +1,13 @@
 package com.common.utils;
 
 public class UserContext {
-    private static final ThreadLocal<Long> TL = new ThreadLocal<>();
+    private static final ThreadLocal<Integer> TL = new ThreadLocal<>();
 
     /**
      * 保存用户信息
      * @param userId 用户id
      */
-    public static void setUser(Long userId){
+    public static void setUser(Integer userId){
         TL.set(userId);
     }
 
@@ -15,7 +15,7 @@ public class UserContext {
      * 获取用户
      * @return 用户id
      */
-    public static Long getUser(){
+    public static Integer getUser(){
         return TL.get();
     }
 

@@ -1,11 +1,12 @@
 <script setup>
 import { reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
-import { login as userLogin } from '@/api/user.ts';
 import { useRouter } from 'vue-router';
+import { useUserStore } from '@/stores/user';
 import { User, Lock, Iphone } from '@element-plus/icons-vue';
 
 const router = useRouter();
+const userStore = useUserStore();
 const loginFormRef = ref();
 
 const loginForm = reactive({
@@ -48,15 +49,12 @@ const login = async () => {
     if (valid) {
       loading.value = true;
       try {
-        const response = await userLogin(loginForm.phoneNumber, loginForm.password);
-        if (response.code === 200) {
+        const success = await userStore.login(loginForm.phoneNumber, loginForm.password);
+        if (success) {
           ElMessage.success('登录成功');
-          if (response.data && typeof response.data === 'string') {
-            localStorage.setItem('token', response.data);
-          }
           router.replace('/');
         } else {
-          ElMessage.error(response.msg || '登录失败');
+          ElMessage.error('登录失败');
         }
       } catch (error) {
         if (error.response) {
@@ -87,6 +85,7 @@ const login = async () => {
           :rules="rules"
           class="login-form"
           size="large"
+          @submit.prevent
         >
           <el-form-item prop="phoneNumber">
             <el-input 
@@ -117,6 +116,7 @@ const login = async () => {
             <el-button 
               type="primary" 
               class="login-button" 
+              native-type="button"
               :loading="loading" 
               @click="login" 
               round

@@ -10,29 +10,17 @@
     </parent>
 
     <artifactId>travel-auth</artifactId>
+    <packaging>pom</packaging>
+    <modules>
+        <module>travel-auth-sdk</module>
+        <module>travel-auth-service</module>
+        <module>travel-auth-common</module>
+    </modules>
 
     <properties>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
-
-    <dependencies>
-        <dependency>
-            <groupId>com.travel</groupId>
-            <artifactId>travel-common</artifactId>
-            <version>1.0-SNAPSHOT</version>
-        </dependency>
-        <!--spring boot web-->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
-        </dependency>
-        <!--mybatis plus-->
-        <dependency>
-            <groupId>com.baomidou</groupId>
-            <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
-        </dependency>
-    </dependencies>
 
 </project>

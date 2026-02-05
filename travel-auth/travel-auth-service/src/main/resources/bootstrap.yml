@@ -1,0 +1,27 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: travel-auth-service
+  cloud:
+    nacos:
+      server-addr: 127.0.0.1:8848
+      discovery:
+        namespace: public
+        group: DEFAULT_GROUP
+      config:
+        file-extension: yaml
+        shared-configs:
+          - data-id: base.yaml
+            refresh: true
+
+travel:
+  auth:
+    user-secret: travel-user  # jwt密钥
+    path:
+      exclude-path:
+        - /jwks
+        - /travel/user/login
+        - /travel/user/register
+        - /travel/user/resetPassword

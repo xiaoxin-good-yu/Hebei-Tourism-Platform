@@ -72,9 +72,12 @@ import { ElMessage, ElUpload, ElAvatar, ElInput, ElButton, ElForm, ElFormItem, E
 import { InfoFilled } from '@element-plus/icons-vue';
 import { getUserInfo, updateUserInfo, changePassword, uploadAvatar } from '@/api/user';
 
+import { useUserStore } from '@/stores/user';
+
 const activeTab = ref('basicInfo');
 const formRef = ref<InstanceType<typeof ElForm>>();
 const passwordFormRef = ref<InstanceType<typeof ElForm>>();
+const userStore = useUserStore();
 
 const userInfo = reactive({
   userName: '',
@@ -82,6 +85,25 @@ const userInfo = reactive({
   userMobile: '',
   avatar: '',
   points: 0,
+});
+
+onMounted(async () => {
+  // Try to use data from store first
+  if (userStore.userInfo) {
+    Object.assign(userInfo, userStore.userInfo);
+  }
+  
+  // Fetch latest info from server
+  try {
+    const res = await getUserInfo();
+    if (res.code === 200) {
+      Object.assign(userInfo, res.data);
+      // Update store
+      userStore.setUserInfo(res.data);
+    }
+  } catch (error) {
+    console.error('Failed to refresh user info', error);
+  }
 });
 
 // const tempAvatarUrl = ref(''); // 移除临时头像URL变量
@@ -137,22 +159,6 @@ const rules = reactive({
   ]
 });
 
-const fetchUserInfo = async () => {
-  try {
-    const response = await getUserInfo();
-    if (response.code === 200) {
-      Object.assign(userInfo, response.data);
-      if (userInfo.avatar === null) {
-        userInfo.avatar = '';
-      }
-    } else {
-      ElMessage.error(response.msg);
-    }
-  } catch (error) {
-    ElMessage.error('获取用户信息失败');
-  }
-};
-
 const handleAvatarSuccess = (response: any) => {
   if (response.code === 200) {
     userInfo.avatar = response.data; // 直接将上传成功的URL赋值给userInfo.avatar
@@ -202,9 +208,6 @@ const saveBasicInfo = async () => {
         });
         if (response.code === 200) {
           ElMessage.success('个人信息保存成功');
-          localStorage.removeItem('token');
-          localStorage.setItem('token', response.data);
-          fetchUserInfo(); // 重新获取用户信息以更新显示
         } else {
           ElMessage.error(response.msg);
         }
@@ -243,10 +246,6 @@ const changeThePassword = async () => {
     }
   });
 };
-
-onMounted(() => {
-  fetchUserInfo();
-});
 </script>
 
 <style scoped>
