@@ -6,11 +6,14 @@ import com.auth.domain.dto.UserUpdateDTO;
 import com.auth.domain.vo.UserBaseInfoVO;
 import com.auth.service.UserService;
 import com.common.domain.R;
+import com.common.domain.vo.UserVO;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/travel/user")
@@ -57,5 +60,10 @@ public class UserController {
     @PostMapping("/changePassword")
     public R<Void> changePassword(@RequestBody UserPasswordDTO dto) {
         return R.ok(userService.changePassword(dto));
+    }
+
+    @GetMapping("/list")
+    List<UserVO> getUserList(@RequestParam("userIdList") List<Integer> userIdList) {
+        return userService.getUserList(userIdList);
     }
 }

@@ -6,6 +6,9 @@ import com.auth.domain.dto.UserUpdateDTO;
 import com.auth.domain.po.User;
 import com.auth.domain.vo.UserBaseInfoVO;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.common.domain.vo.UserVO;
+
+import java.util.List;
 
 /**
 * @author 86151
@@ -25,4 +28,6 @@ public interface UserService extends IService<User> {
     Void updateUserBaseInfo(UserUpdateDTO dto);
 
     Void changePassword(UserPasswordDTO dto);
+
+    List<UserVO> getUserList(List<Integer> userIdList);
 }

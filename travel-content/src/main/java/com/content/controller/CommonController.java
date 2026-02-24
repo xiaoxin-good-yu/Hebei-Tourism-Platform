@@ -1,7 +1,7 @@
 package com.content.controller;
 
 import com.common.domain.R;
-import com.content.properties.AliOssProperties;
+import com.common.properties.AliOssProperties;
 import com.common.utils.AliOssUtil;
 import com.content.domain.vo.CityVO;
 import com.content.service.CommonService;

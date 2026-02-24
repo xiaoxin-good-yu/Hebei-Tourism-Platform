@@ -12,15 +12,14 @@ import com.authcommon.domain.LoginUserVO;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.common.constants.ErrorInfo;
 import com.common.constants.RoleConstants;
+import com.common.domain.vo.UserVO;
 import com.common.exceptions.BadRequestException;
-import com.common.utils.DateUtils;
-import com.common.utils.RandomUtils;
-import com.common.utils.StringUtils;
-import com.common.utils.UserContext;
+import com.common.utils.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.Date;
+import java.util.List;
 
 /**
 * @author 86151
@@ -173,6 +172,19 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         user.setPassword(dto.getNewPassword());
         updateById(user);
         return null;
+    }
+
+    @Override
+    public List<UserVO> getUserList(List<Integer> userIdList) {
+        if (CollUtils.isEmpty(userIdList)) {
+            return null;
+        }
+
+        List<User> list = this.lambdaQuery()
+                .in(User::getId, userIdList)
+                .list();
+
+        return BeanUtils.copyList(list, UserVO.class);
     }
 }
 

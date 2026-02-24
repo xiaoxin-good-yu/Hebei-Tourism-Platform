@@ -24,6 +24,10 @@ spring:
           uri: lb://travel-auth-service
           predicates:
             - Path=/travel/user/**
+        - id: travel-remark
+          uri: lb://travel-remark-service
+          predicates:
+            - Path=/travel/remark/**
         - id: travel-content
           uri: lb://travel-content-service
           predicates:

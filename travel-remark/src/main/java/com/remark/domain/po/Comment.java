@@ -4,6 +4,9 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
+import java.io.Serial;
+import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import lombok.Data;
@@ -15,6 +18,7 @@ import lombok.Data;
 @TableName(value ="comment")
 @Data
 public class Comment {
+
     /**
      * 主键ID
      */
@@ -31,7 +35,7 @@ public class Comment {
      * 用户ID
      */
     @TableField(value = "user_id")
-    private Long userId;
+    private Integer userId;
 
     /**
      * 评价内容
@@ -46,10 +50,10 @@ public class Comment {
     private BigDecimal rating;
 
     /**
-     * 评价图片URL集合(JSON数组)
+     * 评价图片URL集合
      */
     @TableField(value = "images")
-    private Object images;
+    private String images;
 
     /**
      * 父评论ID: 0表示这是一条对景点的根评论; 否则是对其他评论的回复
@@ -67,7 +71,7 @@ public class Comment {
      * 被回复者ID: 冗余字段，方便前端展示 "A 回复 B"
      */
     @TableField(value = "reply_to_user_id")
-    private Long replyToUserId;
+    private Integer replyToUserId;
 
     /**
      * 点赞数

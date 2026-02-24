@@ -401,9 +401,26 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
         viewDetailVO.setDescription(view.getDescription());
 
         String adName = view.getAdName();
-        CityCode cityCode = cityCodeService.lambdaQuery()
-                .eq(CityCode::getName, adName).one();
-        WeatherResponse weatherResponse = this.getWeather(cityCode.getAdCode());
+        List<CityCode> cityCodeList = cityCodeService.lambdaQuery()
+                .eq(CityCode::getName, adName).list();
+        if (CollectionUtil.isEmpty(cityCodeList)) {
+            throw new BadRequestException("该景点内容暂时不进行开放浏览");
+        }
+        CityCode cityCode = cityCodeList.get(0);
+        String adCode = cityCode.getAdCode();
+
+        if (cityCodeList.size() > 1) {
+            //处理石家庄和张家口存在相同区名称的问题
+            String cityName = view.getCityName();
+            if (cityName != null && cityName.equals("石家庄市")) {
+                adCode = "130104";
+            }
+            if (cityName != null && cityName.equals("张家口市")) {
+                adCode = "130703";
+            }
+        }
+
+        WeatherResponse weatherResponse = this.getWeather(adCode);
         if (weatherResponse != null) {
             List<WeatherResponse.LiveWeather> lives = weatherResponse.getLives();
             if (CollectionUtil.isNotEmpty(lives)) {

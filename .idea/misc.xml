@@ -10,6 +10,7 @@
     <option name="ignoredFiles">
       <set>
         <option value="$PROJECT_DIR$/travel-pojo/pom.xml" />
+        <option value="$PROJECT_DIR$/travel-review/pom.xml" />
         <option value="$PROJECT_DIR$/travel-service/pom.xml" />
       </set>
     </option>

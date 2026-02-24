@@ -157,8 +157,7 @@ onUnmounted(() => {
 
       <div class="user-info">
         <div class="user-actions">
-          <a href="javascript:void(0)" class="action-link"><el-icon><Cellphone /></el-icon> 手机版</a>
-          <div class="vertical-divider"></div>
+
           <template v-if="isLoggedIn">
             <a href="javascript:void(0)" @click="goToMyOrders" class="action-link">我的订单</a>
             <div class="vertical-divider"></div>

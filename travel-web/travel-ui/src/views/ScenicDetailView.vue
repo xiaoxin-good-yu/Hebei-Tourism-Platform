@@ -163,26 +163,98 @@
                       <div class="comment-header">
                         <span class="username">{{ comment.nickName }}</span>
                         <!-- <el-rate v-model="comment.rating" disabled size="small" /> -->
-                        <span class="date">{{ new Date(comment.commentTime * 1000).toLocaleDateString() }}</span>
+                        <span class="date">{{ new Date(comment.createTime).toLocaleDateString() }}</span>
                       </div>
                       <p class="comment-text">{{ comment.content }}</p>
-                      <div class="comment-images" v-if="comment.imageUrl">
+                      <div class="comment-images" v-if="comment.images && comment.images.length > 0">
                         <el-image 
-                          v-for="(img, idx) in comment.imageUrl.split(',')" 
+                          v-for="(img, idx) in comment.images" 
                           :key="idx" 
                           :src="img" 
-                          :preview-src-list="comment.imageUrl.split(',')"
+                          :preview-src-list="comment.images"
+                          :initial-index="idx"
                           fit="cover"
                           class="comment-img-item"
+                          :preview-teleported="true"
+                          :hide-on-click-modal="true"
                         />
                       </div>
                       <div class="comment-actions">
-                        <span class="like-action">
-                          <el-icon><Pointer /></el-icon> {{ comment.likeCount }}
+                        <span class="action-btn-text" @click="toggleReplyInput(comment.commentId, { id: comment.userId, name: comment.nickName }, comment.commentId)">
+                          <el-icon><ChatDotRound /></el-icon> {{ comment.replyCount > 0 ? comment.replyCount : '回复' }}
+                        </span>
+                        <span class="like-action" @click="toggleCommentLike(comment)" :class="{ 'is-liked': comment.isLiked }">
+                          <el-icon v-if="comment.isLiked"><StarFilled /></el-icon>
+                          <el-icon v-else><Star /></el-icon> 
+                          {{ comment.likeCount }}
                         </span>
                       </div>
+
+                      <!-- 回复列表区域 -->
+                      <div class="reply-section" v-if="comment.replyCount > 0">
+                        <div class="reply-trigger" @click="toggleReplies(comment)" v-if="!replyMap[comment.commentId]">
+                          查看 {{ comment.replyCount }} 条回复 <el-icon><ArrowDown /></el-icon>
+                        </div>
+                        
+                        <div class="reply-list" v-else>
+                          <div v-for="reply in replyMap[comment.commentId]" :key="reply.commentId" class="reply-item">
+                            <el-avatar :size="24" :src="reply.avatar" class="reply-avatar">{{ reply.nickName ? reply.nickName.charAt(0) : 'U' }}</el-avatar>
+                            <div class="reply-content-box">
+                              <div class="reply-user-line">
+                                <span class="reply-username">{{ reply.nickName }}</span>
+                                <span v-if="reply.replyUserName && reply.replyToUserId !== comment.userId" class="reply-to-text">
+                                  回复 <span class="reply-target">@{{ reply.replyUserName }}</span>
+                                </span>
+                              </div>
+                              <div class="reply-text">{{ reply.content }}</div>
+                              <div class="reply-footer">
+                                <span class="reply-time">{{ new Date(reply.createTime).toLocaleDateString() }}</span>
+                                <div class="reply-actions-right">
+                                  <span class="like-action-small" @click="toggleCommentLike(reply)" :class="{ 'is-liked': reply.isLiked }">
+                                    <el-icon v-if="reply.isLiked"><StarFilled /></el-icon>
+                                    <el-icon v-else><Star /></el-icon> 
+                                    {{ reply.likeCount || 0 }}
+                                  </span>
+                                  <span class="reply-action" @click="toggleReplyInput(comment.commentId, { id: reply.userId, name: reply.nickName }, reply.commentId)">
+                                    回复
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          <!-- 加载更多回复按钮 -->
+                          <div v-if="replyHasMoreMap[comment.commentId]" class="reply-trigger load-more-trigger" @click.stop="loadMoreReplies(comment.commentId)">
+                             查看更多回复 <el-icon><ArrowDown /></el-icon>
+                          </div>
+                          <!-- 收起回复按钮 -->
+                          <div class="reply-trigger collapse-trigger" @click="toggleReplies(comment)">
+                            收起回复 <el-icon><ArrowUp /></el-icon>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- 回复输入框 -->
+                      <div class="reply-input-box" v-if="showReplyInput === comment.commentId">
+                        <el-input
+                          v-model="replyContent"
+                          :placeholder="replyTargetUser ? `回复 @${replyTargetUser.name}` : '发布你的回复...'"
+                          class="reply-input"
+                          @keyup.enter="submitReply(comment.commentId)"
+                        >
+                          <template #append>
+                            <el-button @click="submitReply(comment.commentId)">发送</el-button>
+                          </template>
+                        </el-input>
+                      </div>
+
                     </div>
                   </div>
+                  <!-- 评论列表的加载更多按钮 -->
+                  <div v-if="hasMoreComments" class="load-more-comments" @click="loadMoreComments">
+                    <span v-if="!isFetchingComments">查看更多评论 <el-icon><ArrowDown /></el-icon></span>
+                    <span v-else>加载中... <el-icon class="is-loading"><Loading /></el-icon></span>
+                  </div>
+                  <p v-else-if="comments.length > 0" class="no-more-text">没有更多评论了</p>
                 </div>
               </div>
             </div>
@@ -427,6 +499,7 @@
               action="#"
               list-type="picture-card"
               :http-request="handleUpload"
+              :on-success="handleUploadSuccess"
               :on-preview="handlePreview"
               :on-remove="handleRemove"
               accept="image/*"
@@ -445,7 +518,7 @@
       <template #footer>
         <div class="dialog-footer">
           <el-button @click="showCommentDialog = false" size="large" class="cancel-btn">取消</el-button>
-          <el-button type="primary" @click="submitComment" size="large" class="submit-btn">发布评价</el-button>
+          <el-button type="primary" :loading="isSubmittingComment" @click="submitComment" size="large" class="submit-btn">发布评价</el-button>
         </div>
       </template>
     </el-dialog>
@@ -453,10 +526,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed, onUnmounted, nextTick } from 'vue'
+import { ref, onMounted, computed, onUnmounted, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
-import { Location, Star, StarFilled, Position, MapLocation, Pointer, ArrowLeft, Timer, Phone, Ticket, Picture, Loading, Sunny, Cloudy, Pouring, Lightning, PartlyCloudy, User, Postcard, Check, Plus, Minus, Camera } from '@element-plus/icons-vue'
+import { Location, Star, StarFilled, Position, MapLocation, Pointer, ArrowLeft, Timer, Phone, Ticket, Picture, Loading, Sunny, Cloudy, Pouring, Lightning, PartlyCloudy, User, Postcard, Check, Plus, Minus, Camera, ChatDotRound, ArrowDown, ArrowUp } from '@element-plus/icons-vue'
 // 由于 Element Plus 没有 Heart 图标，这里用 Star 代替或需要自行引入
 // 为了演示，假设已存在 Heart 图标，实际代码中使用 Star 替代 Like 的心形
 const Heart = Star
@@ -464,10 +537,10 @@ const HeartWithType = StarFilled
 
 import defaultImage from '@/assets/images/login.jpg'
 import { ElMessage, type UploadRequestOptions, type UploadUserFile, type UploadFile, type UploadFiles } from 'element-plus'
-import { getViewDetail, type ViewDetailVO, type Comment } from '@/api/view'
+import { getViewDetail, type ViewDetailVO } from '@/api/view'
+import { getCommentList, publishComment, publishReply, likeComment, checkLikes, type CommentVO, type ReplyVO, getReplyList } from '@/api/remark'
 import { uploadAvatar } from '@/api/user'
 import AMapLoader from '@amap/amap-jsapi-loader'
-import { watch } from 'vue'
 
 // 声明 window 上的 AMapSecurityConfig 属性
 declare global {
@@ -496,6 +569,7 @@ const isCollected = ref(false)
 const isLiked = ref(false)
 const showCommentDialog = ref(false)
 const showBuyDialog = ref(false)
+const isSubmittingComment = ref(false)
 
 const bannerImages = computed(() => {
   if (scenicData.value.url) {
@@ -519,13 +593,218 @@ const commentForm = ref({
   fileList: [] as UploadUserFile[]
 })
 
-const comments = ref<Comment[]>([])
+const comments = ref<CommentVO[]>([])
+// 新增回复相关的状态
+const replyMap = ref<Record<string, ReplyVO[]>>({}) // 存储每个评论的回复列表
+const replyPageMap = ref<Record<string, number>>({}) // 存储每个评论的回复分页
+const replyHasMoreMap = ref<Record<string, boolean>>({}) // 存储每个评论是否有更多回复
+const showReplyInput = ref<string>('') // 当前正在回复的评论ID（一级评论ID）
+const replyContent = ref('') // 回复内容
+const replyTargetUser = ref<{ id: string, name: string } | null>(null) // 被回复的用户信息
+const currentReplyPid = ref<string>('') // 当前回复的父级ID (可以是rootId或二级评论Id)
+
+// 评论分页相关
+const commentPage = ref(1)
+const hasMoreComments = ref(true)
+const isFetchingComments = ref(false)
+const commentTotal = ref(0)
+
+// 获取评论列表
+const fetchComments = async (id: string, isLoadMore = false) => {
+  if (isFetchingComments.value) return
+  isFetchingComments.value = true
+
+  try {
+    const page = isLoadMore ? commentPage.value + 1 : 1
+    const res = await getCommentList(id, page)
+    if (res.data.code === 200) {
+      const data = res.data.data || { list: [], total: 0 }
+      const list = data.list || []
+      
+      // 检查当前页评论的点赞状态
+      const ids = list.map(c => c.commentId)
+      if (ids.length > 0) {
+        try {
+          const checkRes = await checkLikes(ids)
+          if (checkRes.data.code === 200) {
+            const likedSet = new Set(checkRes.data.data)
+            list.forEach(c => {
+              c.isLiked = likedSet.has(c.commentId)
+            })
+          }
+        } catch (e) {
+          console.error('检查点赞状态失败', e)
+        }
+      }
+
+      if (isLoadMore) {
+        comments.value.push(...list)
+        commentPage.value = page
+      } else {
+        comments.value = list
+        commentPage.value = 1
+      }
+      
+      commentTotal.value = data.total || 0
+      // 如果返回列表长度小于5，说明没有更多了
+      hasMoreComments.value = list.length === 5 && comments.value.length < (data.total || 0)
+    }
+  } catch (e) {
+    console.error('获取评论失败', e)
+  } finally {
+    isFetchingComments.value = false
+  }
+}
+
+// 加载更多评论
+const loadMoreComments = () => {
+  if (hasMoreComments.value && !isFetchingComments.value) {
+    fetchComments(route.params.id as string, true)
+  }
+}
+
+// 获取回复列表
+const fetchReplies = async (rootId: string, isLoadMore = false) => {
+  const currentPage = replyPageMap.value[rootId] || 1
+  const page = isLoadMore ? currentPage + 1 : 1
+
+  try {
+    const res = await getReplyList(route.params.id as string, rootId, page)
+    if (res.data.code === 200) {
+      const data = res.data.data || { list: [], total: 0 }
+      const list = data.list || []
+      
+      // 检查回复点赞状态
+      const ids = list.map(r => r.commentId)
+      if (ids.length > 0) {
+        try {
+          const checkRes = await checkLikes(ids)
+          if (checkRes.data.code === 200) {
+            const likedSet = new Set(checkRes.data.data)
+            list.forEach(r => {
+              r.isLiked = likedSet.has(r.commentId)
+            })
+          }
+        } catch (e) {
+          console.error('检查回复点赞状态失败', e)
+        }
+      }
+
+      if (isLoadMore) {
+        if (!replyMap.value[rootId]) replyMap.value[rootId] = []
+        replyMap.value[rootId].push(...list)
+        replyPageMap.value[rootId] = page
+      } else {
+        replyMap.value[rootId] = list
+        replyPageMap.value[rootId] = 1
+      }
+      
+      // Check if more replies exist
+      replyHasMoreMap.value[rootId] = list.length === 5 && replyMap.value[rootId].length < (data.total || 0)
+    }
+  } catch (e) {
+    console.error('获取回复失败', e)
+  }
+}
+
+// 加载更多回复
+const loadMoreReplies = (rootId: string) => {
+  fetchReplies(rootId, true)
+}
+
+// 切换回复框显示
+const toggleReplyInput = (commentId: string, user?: { id: string, name: string }, pid?: string) => {
+  if (showReplyInput.value === commentId && !user) {
+    // 如果点击的是同一个评论且没有指定回复对象（即点击的是一级评论的回复按钮），则关闭
+    showReplyInput.value = ''
+    replyContent.value = ''
+    replyTargetUser.value = null
+    return
+  }
+  
+  showReplyInput.value = commentId
+  replyContent.value = ''
+  
+  if (user) {
+    replyTargetUser.value = user
+    // 如果传递了pid则使用传递的pid，否则默认使用commentId作为pid
+    currentReplyPid.value = pid || commentId
+    // 自动聚焦并添加 @前缀
+    // replyContent.value = `回复 @${user.name}：`
+  } else {
+    // 默认回复楼主
+    const comment = comments.value.find(c => c.commentId === commentId)
+    if (comment) {
+      replyTargetUser.value = { id: comment.userId, name: comment.nickName }
+    } else {
+      replyTargetUser.value = null
+    }
+    currentReplyPid.value = commentId
+  }
+}
+
+// 提交回复
+const submitReply = async (rootId: string) => {
+  if (!replyContent.value.trim()) {
+    ElMessage.warning('请输入回复内容')
+    return
+  }
+
+  try {
+    const res = await publishReply({
+      targetId: route.params.id as string,
+      content: replyContent.value,
+      replyToUserId: replyTargetUser.value?.id || '',
+      pid: currentReplyPid.value,
+      rootId: rootId
+    })
+
+    if (res.data.code === 200) {
+      ElMessage.success('回复成功')
+      replyContent.value = ''
+      showReplyInput.value = ''
+      replyTargetUser.value = null
+      // 刷新该评论的回复列表
+      await fetchReplies(rootId)
+      // 更新评论回复数（本地乐观更新）
+      const comment = comments.value.find(c => c.commentId === rootId)
+      if (comment) {
+        comment.replyCount = (comment.replyCount || 0) + 1
+      }
+    } else {
+      ElMessage.error(res.data.msg || '回复失败')
+    }
+  } catch (e) {
+    ElMessage.error('回复出错')
+    console.error(e)
+  }
+}
+
+// 展开/收起回复
+const toggleReplies = async (comment: CommentVO) => {
+  // 如果已经加载过且显示中，这部分逻辑可以根据需求调整，比如是否隐藏
+  if (replyMap.value[comment.commentId]) {
+    // 收起逻辑：直接从 map 中删除该评论的回复列表，触发 v-else 显示“查看回复”按钮
+    delete replyMap.value[comment.commentId]
+    return
+  }
+  await fetchReplies(comment.commentId)
+}
+
 
 // 上传图片处理
 const handleUpload = async (options: UploadRequestOptions) => {
   try {
     const res = await uploadAvatar(options.file)
     if (res.code === 200 && res.data) {
+      // 显式更新 fileList 中的文件状态和 url
+      // 注意：必须直接修改 commentForm.value.fileList 中的对象，以确保响应式更新
+      const file = commentForm.value.fileList.find(f => f.uid === options.file.uid)
+      if (file) {
+        file.url = res.data // 直接将远程 URL 赋值给 url 属性
+        file.status = 'success'
+        file.response = res.data
+      }
       options.onSuccess(res.data)
     } else {
       ElMessage.error(res.msg || '上传失败')
@@ -534,6 +813,16 @@ const handleUpload = async (options: UploadRequestOptions) => {
   } catch (e) {
     ElMessage.error('上传出错')
     options.onError(e as any)
+  }
+}
+
+const handleUploadSuccess = (response: any, uploadFile: UploadFile, uploadFiles: UploadFiles) => {
+  // 仅做状态同步，避免覆盖已设置的 url
+  if (response && uploadFile.status === 'success') {
+     // 再次确认 url 已设置
+     if (!uploadFile.url && typeof response === 'string') {
+        uploadFile.url = response
+     }
   }
 }
 
@@ -610,9 +899,8 @@ onMounted(async () => {
     const res = await getViewDetail(id)
     if (res.data) {
       scenicData.value = res.data
-      if (res.data.commentList) {
-        comments.value = res.data.commentList
-      }
+      // 获取评论列表
+      fetchComments(id)
     }
   } catch (error) {
     console.error(error)
@@ -641,6 +929,31 @@ const toggleCollection = () => {
 const toggleLike = () => {
   isLiked.value = !isLiked.value
   ElMessage.success(isLiked.value ? '点赞成功' : '已取消点赞')
+}
+
+const toggleCommentLike = async (comment: CommentVO | ReplyVO) => {
+  const isLiked = !!comment.isLiked
+  try {
+    const res = await likeComment({
+      liked: !isLiked,
+      commentId: comment.commentId
+    })
+    
+    if (res.data.code === 200) {
+      comment.isLiked = !isLiked
+      if (comment.isLiked) {
+        comment.likeCount = (comment.likeCount || 0) + 1
+        ElMessage.success('点赞成功')
+      } else {
+        comment.likeCount = Math.max((comment.likeCount || 0) - 1, 0)
+        ElMessage.success('取消点赞')
+      }
+    } else {
+      ElMessage.error(res.data.msg || '操作失败')
+    }
+  } catch (e) {
+    ElMessage.error('操作失败')
+  }
 }
 
 // 票种定义
@@ -804,32 +1117,57 @@ const handleBuyTicket = () => {
   showBuyDialog.value = true
 }
 
-const submitComment = () => {
+const submitComment = async () => {
   if (!commentForm.value.content) {
     ElMessage.warning('请输入评价内容')
     return
   }
-  
-  // 提取上传成功的图片 URL
-  const uploadedImages = commentForm.value.fileList
-    .map(file => file.response as string)
-    .filter(url => url)
-    .join(',')
 
-  comments.value.unshift({
-    nickName: '当前用户',
-    avatar: '',
-    imageUrl: uploadedImages,
-    commentTime: Math.floor(Date.now() / 1000),
-    content: commentForm.value.content,
-    likeCount: 0
-  })
+  isSubmittingComment.value = true
   
-  showCommentDialog.value = false
-  commentForm.value.content = ''
-  commentForm.value.rating = 5
-  commentForm.value.fileList = []
-  ElMessage.success('评价发表成功')
+  try {
+    // 检查是否有正在上传的图片
+    const uploadingFiles = commentForm.value.fileList.filter(f => f.status === 'uploading' || f.status === 'ready')
+    if (uploadingFiles.length > 0) {
+      ElMessage.warning('图片正在上传中，请稍候...')
+      isSubmittingComment.value = false
+      return
+    }
+
+    // 提取上传成功的图片 URL
+    // 直接使用文件的 url 属性，因为我们在 handleUpload 中已经将其设置为远程地址
+    const uploadedImages = commentForm.value.fileList
+      .filter(file => file.status === 'success' && file.url && file.url.startsWith('http'))
+      .map(file => file.url as string)
+      .join(',')
+
+    // 实际调用发布接口
+    const res = await publishComment({
+      targetId: route.params.id as string,
+      rating: commentForm.value.rating,
+      content: commentForm.value.content,
+      imageUrl: uploadedImages ? uploadedImages.split(',') : []
+    })
+    
+    if (res.data.code === 200) {
+      ElMessage.success('评价发表成功')
+      
+      // 刷新列表
+      await fetchComments(route.params.id as string)
+      
+      showCommentDialog.value = false
+      commentForm.value.content = ''
+      commentForm.value.rating = 5
+      commentForm.value.fileList = []
+    } else {
+      ElMessage.error(res.data.msg || '评价失败')
+    }
+  } catch(e) {
+    console.error(e)
+    ElMessage.error('评价提交出错')
+  } finally {
+    isSubmittingComment.value = false
+  }
 }
 </script>
 
@@ -1159,17 +1497,178 @@ const submitComment = () => {
   justify-content: flex-end;
 }
 
+.action-btn-text {
+  font-size: 13px;
+  color: #6b7280;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 16px;
+  transition: color 0.2s;
+}
+
+.action-btn-text:hover {
+  color: #3b82f6;
+}
+
 .like-action {
-  font-size: 12px;
+  font-size: 13px;
   color: #9ca3af;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transition: color 0.2s;
+}
+
+.like-action.is-liked {
+  color: #F7BA2A;
+}
+
+.like-action:hover {
+  color: #F7BA2A;
+}
+
+/* Reply Section */
+.reply-section {
+  margin-top: 12px;
+  background-color: #f9fafb;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.reply-trigger {
+  font-size: 13px;
+  color: #6b7280;
   cursor: pointer;
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
-.like-action:hover {
+.reply-trigger:hover {
   color: #3b82f6;
+}
+
+.reply-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reply-item {
+  display: flex;
+  gap: 12px;
+}
+
+.reply-avatar {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.reply-content-box {
+  flex: 1;
+}
+
+.reply-user-line {
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+
+.reply-username {
+  font-weight: 600;
+  color: #374151;
+  margin-right: 6px;
+}
+
+.reply-to-text {
+  color: #6b7280;
+}
+
+.reply-target {
+  color: #3b82f6;
+  font-weight: 500;
+}
+
+.reply-text {
+  font-size: 13px;
+  color: #4b5563;
+  line-height: 1.5;
+  margin-bottom: 4px;
+}
+
+.reply-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+.reply-actions-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.reply-time {
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+.like-action-small {
+  font-size: 12px;
+  color: #9ca3af;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  transition: color 0.2s;
+}
+
+.like-action-small.is-liked {
+  color: #F7BA2A;
+}
+
+.like-action-small:hover {
+  color: #F7BA2A;
+}
+
+.collapse-trigger {
+  margin-top: 8px;
+  justify-content: center;
+  padding: 8px 0;
+  border-top: 1px dashed #e5e7eb;
+}
+
+.collapse-trigger:hover {
+  background-color: rgba(0,0,0,0.02);
+}
+
+.reply-action {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.reply-action:hover {
+  color: #3b82f6;
+}
+
+.reply-input-box {
+  margin-top: 12px;
+}
+
+.reply-input :deep(.el-input-group__append) {
+  background-color: #3b82f6;
+  color: white;
+  border-color: #3b82f6;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reply-input :deep(.el-input-group__append:hover) {
+  background-color: #2563eb;
+  border-color: #2563eb;
 }
 
 /* Right Column */
@@ -1646,10 +2145,15 @@ const submitComment = () => {
 }
 
 .comment-img-item {
-  width: 100px;
-  height: 100px;
+  width: 80px;
+  height: 80px;
   border-radius: 8px;
   cursor: pointer;
+  transition: transform 0.2s;
+}
+
+.comment-img-item:hover {
+  transform: scale(1.05);
 }
 
 /* Comment Dialog Styles */
@@ -1814,5 +2318,43 @@ const submitComment = () => {
   border-radius: 8px;
   font-weight: 600;
   box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+}
+
+.loading-text, .no-more-text {
+  text-align: center;
+  color: #9ca3af;
+  font-size: 13px;
+  padding: 12px 0;
+}
+
+.load-more-trigger {
+  margin-top: 8px;
+  justify-content: center;
+  padding: 8px 0;
+  border-top: 1px dashed #e5e7eb;
+}
+
+.load-more-trigger:hover {
+  background-color: rgba(0,0,0,0.02);
+}
+.load-more-comments {
+  text-align: center;
+  padding: 12px 0;
+  color: #6b7280;
+  cursor: pointer;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: all 0.2s;
+  background-color: #f9fafb;
+  border-radius: 8px;
+  margin-top: 16px;
+}
+
+.load-more-comments:hover {
+  background-color: #f3f4f6;
+  color: #3b82f6;
 }
 </style>
