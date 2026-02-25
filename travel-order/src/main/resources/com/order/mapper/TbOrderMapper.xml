@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.order.mapper.TbOrderMapper">
+
+    <resultMap id="BaseResultMap" type="com.order.domain.po.TbOrder">
+            <id property="id" column="id" />
+            <result property="userId" column="user_id" />
+            <result property="type" column="type" />
+            <result property="targetId" column="target_id" />
+            <result property="targetName" column="target_name" />
+            <result property="contactName" column="contact_name" />
+            <result property="contactPhone" column="contact_phone" />
+            <result property="useStartTime" column="use_start_time" />
+            <result property="useEndTime" column="use_end_time" />
+            <result property="totalNum" column="total_num" />
+            <result property="totalFee" column="total_fee" />
+            <result property="status" column="status" />
+            <result property="payType" column="pay_type" />
+            <result property="tradeNo" column="trade_no" />
+            <result property="payTime" column="pay_time" />
+            <result property="createTime" column="create_time" />
+            <result property="updateTime" column="update_time" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,user_id,type,target_id,target_name,contact_name,
+        contact_phone,use_start_time,use_end_time,total_num,total_fee,
+        status,pay_type,trade_no,pay_time,create_time,
+        update_time
+    </sql>
+</mapper>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.order.mapper.TbOrderItemMapper">
+
+    <resultMap id="BaseResultMap" type="com.order.domain.po.TbOrderItem">
+            <id property="id" column="id" />
+            <result property="orderId" column="order_id" />
+            <result property="skuId" column="sku_id" />
+            <result property="skuName" column="sku_name" />
+            <result property="price" column="price" />
+            <result property="visitorName" column="visitor_name" />
+            <result property="visitorIdCard" column="visitor_id_card" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,order_id,sku_id,sku_name,price,visitor_name,
+        visitor_id_card
+    </sql>
+</mapper>

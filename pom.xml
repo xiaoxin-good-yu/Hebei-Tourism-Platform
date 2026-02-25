@@ -21,6 +21,7 @@
         <module>travel-remark</module>
         <module>travel-auth</module>
         <module>travel-gateway</module>
+        <module>travel-order</module>
     </modules>
 
     <properties>

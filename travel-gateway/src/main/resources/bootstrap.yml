@@ -28,6 +28,10 @@ spring:
           uri: lb://travel-remark-service
           predicates:
             - Path=/travel/remark/**
+        - id: travel-order
+          uri: lb://travel-order-service
+          predicates:
+            - Path=/travel/order/**, /travel/pay/**, /travel/mock/**
         - id: travel-content
           uri: lb://travel-content-service
           predicates:
@@ -56,6 +60,7 @@ auth:
       - /travel/user/login
       - /travel/user/register
       - /travel/user/resetPassword
+      - /travel/mock/**
     admin-paths:
       - /travel/admin/**
 

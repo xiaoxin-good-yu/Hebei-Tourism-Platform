@@ -8,6 +8,8 @@ import java.util.List;
 @Data
 public class HotelDetailVO {
 
+    private Long id;
+
     private String hotelName;
 
     private String location;

@@ -391,6 +391,7 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
         }
 
         ViewDetailVO viewDetailVO = new ViewDetailVO();
+        viewDetailVO.setId(view.getViewId());
         viewDetailVO.setName(view.getName());
         viewDetailVO.setLocation(view.getLocation());
         viewDetailVO.setAddress(view.getAddress());

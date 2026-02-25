@@ -8,6 +8,8 @@ import java.util.List;
 @Data
 public class ViewDetailVO {
 
+    private String id;
+
     private String name;
 
     private String location;

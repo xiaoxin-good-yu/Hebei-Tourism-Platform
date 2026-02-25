@@ -8,6 +8,7 @@ import com.content.domain.vo.HotelListVO;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 /**
 * @author 86151
@@ -21,4 +22,6 @@ public interface HotelService extends IService<Hotel> {
     PageDTO<HotelListVO> hotelListQuery(String adCode, Integer pageNum, String currentLocation, LocalDate startHousingTime, LocalDate endHousingTime, Integer peopleNum, String name, Integer minPrice, Integer maxPrice, List<String> typeCodeList, List<Integer> brandList, Integer sortType);
 
     HotelDetailVO hotelDetailQuery(String hotelId);
+
+    Map<String, Long> getRoomTypeMapping(String id);
 }

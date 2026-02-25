@@ -228,6 +228,7 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
         }
 
         HotelDetailVO hotelDetailVO = new HotelDetailVO();
+        hotelDetailVO.setId(Long.valueOf(hotel.getId()));
         hotelDetailVO.setHotelName(hotel.getName());
         hotelDetailVO.setLocation(hotel.getLocation());
         hotelDetailVO.setAddress(hotel.getAddress());
@@ -273,6 +274,31 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
             hotelDetailVO.setRoomList(roomList);
         }
         return hotelDetailVO;
+    }
+
+    @Override
+    public Map<String, Long> getRoomTypeMapping(String id) {
+        if (StringUtils.isBlank(id)) {
+            throw new BadRequestException("酒店不存在");
+        }
+
+        Hotel hotel = this.lambdaQuery()
+                .eq(Hotel::getId, Integer.parseInt(id))
+                .one();
+        if (hotel == null) {
+            throw new BadRequestException("酒店不存在");
+        }
+
+        List<HotelRoomType> list = hotelRoomTypeService.lambdaQuery()
+                .eq(HotelRoomType::getHotelId, hotel.getId())
+                .list();
+
+        if (CollectionUtil.isEmpty(list)) {
+            throw new BadRequestException("酒店暂无房型信息");
+        }
+
+        return list.stream()
+                .collect(Collectors.toMap(HotelRoomType::getName, HotelRoomType::getId));
     }
 }
 

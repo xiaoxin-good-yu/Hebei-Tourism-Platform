@@ -31,6 +31,7 @@ export interface Comment {
 }
 
 export interface ViewDetailVO {
+  id: string | number;
   name: string;
   location: string;
   address: string;

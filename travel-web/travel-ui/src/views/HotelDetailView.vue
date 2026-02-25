@@ -451,24 +451,45 @@
                  </el-form-item>
               </div>
 
-              <el-form-item label="住客姓名" required>
-                 <el-input 
-                    v-model="bookingForm.guestName" 
-                    placeholder="请输入实际入住人姓名" 
-                    :prefix-icon="User" 
-                    size="large"
-                 />
+              <!-- Payment Method Selection -->
+              <el-form-item label="支付方式" class="grid-item">
+                <el-radio-group v-model="bookingForm.payType" size="large">
+                  <el-radio :label="1" border>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                       <span style="font-weight: 500; color: #09bb07;">微信支付</span>
+                    </div>
+                  </el-radio>
+                  <el-radio :label="2" border>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                       <span style="font-weight: 500; color: #1678ff;">支付宝</span>
+                    </div>
+                  </el-radio>
+                </el-radio-group>
               </el-form-item>
 
-              <el-form-item label="身份证号" required>
-                 <el-input 
-                    v-model="bookingForm.idCard" 
-                    placeholder="请输入18位身份证号码" 
-                    :prefix-icon="Postcard" 
-                    size="large"
-                    maxlength="18"
-                 />
-              </el-form-item>
+              <template v-for="(guest, index) in bookingForm.guests" :key="index">
+                 <div class="guest-info-block">
+                    <div class="block-title">房间 {{ index + 1 }} 住客信息</div>
+                    <el-form-item label="住客姓名" required>
+                       <el-input 
+                          v-model="guest.name" 
+                          placeholder="请输入实际入住人姓名" 
+                          :prefix-icon="User" 
+                          size="large"
+                       />
+                    </el-form-item>
+      
+                    <el-form-item label="身份证号" required>
+                       <el-input 
+                          v-model="guest.idCard" 
+                          placeholder="请输入18位身份证号码" 
+                          :prefix-icon="Postcard" 
+                          size="large"
+                          maxlength="18"
+                       />
+                    </el-form-item>
+                 </div>
+              </template>
            </el-form>
         </div>
       </div>
@@ -577,7 +598,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed, onUnmounted, nextTick } from 'vue'
+import { ref, onMounted, computed, onUnmounted, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
 import { Location, Star, StarFilled, Position, MapLocation, Pointer, ArrowLeft, Timer, Phone, Ticket, Picture, Loading, Check, User, Calendar, Close, Plus, Minus, Postcard, Menu, Right, Camera, ChatDotRound, ArrowDown, ArrowUp } from '@element-plus/icons-vue'
@@ -586,6 +607,7 @@ import { ElMessage, type UploadRequestOptions, type UploadUserFile, type UploadF
 import { getHotelDetail, type HotelDetailVO, type RoomVO } from '@/api/hotel'
 import { getCommentList, publishComment, publishReply, likeComment, checkLikes, type CommentVO, type ReplyVO, getReplyList } from '@/api/remark'
 import { uploadAvatar } from '@/api/user'
+import { createOrder, payOrder, type OrderCreateDTO } from '@/api/order'
 import AMapLoader from '@amap/amap-jsapi-loader'
 
 const Heart = Star
@@ -1079,9 +1101,9 @@ const handleBookRoom = (room: RoomVO) => {
   bookingRoom.value = room
   bookingForm.value = {
     roomCount: 1,
-    guestName: '张三', // Default for demo
-    idCard: '',
-    contactPhone: '13800138000'
+    contactPhone: '13800138000',
+    payType: 2,
+    guests: [{ name: '张三', idCard: '' }]
   }
   showBookingDialog.value = true
 }
@@ -1091,9 +1113,20 @@ const showBookingDialog = ref(false)
 const bookingRoom = ref<RoomVO | null>(null)
 const bookingForm = ref({
   roomCount: 1,
-  guestName: '',
-  idCard: '',
-  contactPhone: ''
+  contactPhone: '',
+  payType: 2, // 默认支付宝
+  guests: [] as { name: string; idCard: string }[]
+})
+
+watch(() => bookingForm.value.roomCount, (newVal) => {
+  const diff = newVal - bookingForm.value.guests.length
+  if (diff > 0) {
+    for (let i = 0; i < diff; i++) {
+      bookingForm.value.guests.push({ name: '', idCard: '' })
+    }
+  } else if (diff < 0) {
+    bookingForm.value.guests.splice(newVal)
+  }
 })
 
 const totalPrice = computed(() => {
@@ -1101,21 +1134,7 @@ const totalPrice = computed(() => {
   return bookingRoom.value.price * bookingForm.value.roomCount * stayDays.value
 })
 
-const confirmBooking = () => {
-  if (!bookingForm.value.guestName) {
-    ElMessage.warning('请输入入住人姓名')
-    return
-  }
-  if (!bookingForm.value.idCard) {
-    ElMessage.warning('请输入身份证号')
-    return
-  }
-  // Simple ID Card Regex
-  if (!/(^\d{15}$)|(^\d{18}$)|(^\d{17}(\d|X|x)$)/.test(bookingForm.value.idCard)) {
-    ElMessage.warning('身份证号格式不正确')
-    return
-  }
-
+const confirmBooking = async () => {
   if (!bookingForm.value.contactPhone) {
     ElMessage.warning('请输入联系手机')
     return
@@ -1125,16 +1144,99 @@ const confirmBooking = () => {
     return
   }
 
+  // 验证每位住客信息
+  for (let i = 0; i < bookingForm.value.guests.length; i++) {
+    const guest = bookingForm.value.guests[i]
+    if (!guest) continue
+
+    if (!guest.name) {
+      ElMessage.warning(`请输入第 ${i + 1} 间房的住客姓名`)
+      return
+    }
+    if (!guest.idCard) {
+      ElMessage.warning(`请输入第 ${i + 1} 间房的住客身份证号`)
+      return
+    }
+    if (!/(^\d{15}$)|(^\d{18}$)|(^\d{17}(\d|X|x)$)/.test(guest.idCard)) {
+      ElMessage.warning(`第 ${i + 1} 间房的身份证号格式不正确`)
+      return
+    }
+  }
+
   submitting.value = true
-  setTimeout(() => {
-    submitting.value = false
-    showBookingDialog.value = false
-    ElMessage.success({
-      message: '预订成功！订单确认短信已发送',
-      type: 'success',
-      duration: 3000
-    })
-  }, 1500)
+  try {
+    // 1. 构建订单对象
+    const hotelId = hotelData.value.id || route.params.id as string
+    if (!bookingRoom.value || !hotelId) {
+        ElMessage.error('酒店信息缺失')
+        return
+    }
+    
+    if (bookingForm.value.guests.length === 0) {
+        ElMessage.error('请填写住客信息')
+        return
+    }
+
+    const orderDTO: OrderCreateDTO = {
+        type: 2, // 酒店
+        targetId: hotelId.toString(), // 酒店ID作为TargetId，或者使用RoomID? 通常订单关联SKU，这里关联酒店+SKU
+        // 修正：根据业务逻辑，targetId应该是HotelId，而Items里是SKU(Room)
+        targetName: hotelData.value.hotelName || '未知酒店',
+        contactName: bookingForm.value.guests[0]?.name || '', // 默认取第一个人作为联系人
+        contactPhone: bookingForm.value.contactPhone,
+        useStartTime: dateRange.value[0] + ' 14:00:00',
+        useEndTime: dateRange.value[1] + ' 12:00:00',
+        items: bookingForm.value.guests.map(guest => ({
+            skuId: bookingRoom.value!.id,
+            skuName: bookingRoom.value!.name,
+            price: bookingRoom.value!.price,
+            visitorName: guest.name,
+            visitorIdCard: guest.idCard
+        }))
+    }
+
+    // 2. 创建订单
+    const createRes = await createOrder(orderDTO)
+    if (createRes.data.code === 200) {
+        const orderId = createRes.data.data
+        ElMessage.success('订单创建成功，正在跳转支付...')
+        
+        // 3. 发起支付
+        const payRes = await payOrder(orderId, bookingForm.value.payType)
+        if (payRes.data.code === 200) {
+            const payContent = payRes.data.data
+            
+            // 无论是支付宝还是微信，模拟环境统一返回URL
+            if (payContent.startsWith('http')) {
+                // 使用新窗口打开支付页，避免当前页面被覆盖
+                window.open(payContent, '_blank')
+            } else {
+                // 兼容旧逻辑：如果是HTML表单
+                const div = document.createElement('div')
+                div.innerHTML = payContent
+                const form = div.getElementsByTagName('form')[0]
+                if (form) {
+                    document.body.appendChild(div)
+                    form.submit()
+                } else {
+                    ElMessage.error('支付数据解析失败')
+                    console.error('Pay Content:', payContent)
+                }
+            }
+            
+            showBookingDialog.value = false
+        } else {
+            ElMessage.error(payRes.data.msg || '发起支付失败')
+        }
+    } else {
+        ElMessage.error(createRes.data.msg || '创建订单失败')
+    }
+  } catch (e) {
+      console.error(e)
+      ElMessage.error('系统异常，请稍后重试')
+  } finally {
+      submitting.value = false
+  }
 }
 
 const submitComment = async () => {
@@ -1964,6 +2066,33 @@ const submitComment = async () => {
 
 .elegant-form :deep(.el-form-item) {
   margin-bottom: 20px;
+}
+
+.guest-info-block {
+  background-color: #f8fafc;
+  padding: 16px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  border: 1px solid #e2e8f0;
+}
+
+.block-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+}
+
+.block-title::before {
+  content: '';
+  display: block;
+  width: 4px;
+  height: 16px;
+  background-color: #3b82f6;
+  margin-right: 8px;
+  border-radius: 2px;
 }
 
 .elegant-form :deep(.el-form-item__label) {

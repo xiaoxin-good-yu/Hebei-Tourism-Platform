@@ -427,6 +427,12 @@
               </el-form-item>
             </el-col>
           </el-row>
+          
+          <div class="form-section-title">支付方式</div>
+          <el-radio-group v-model="bookingForm.payType" size="large">
+             <el-radio :label="2" border>支付宝</el-radio>
+             <el-radio :label="1" border>微信支付</el-radio>
+          </el-radio-group>
         </el-form>
       </div>
       
@@ -540,6 +546,7 @@ import { ElMessage, type UploadRequestOptions, type UploadUserFile, type UploadF
 import { getViewDetail, type ViewDetailVO } from '@/api/view'
 import { getCommentList, publishComment, publishReply, likeComment, checkLikes, type CommentVO, type ReplyVO, getReplyList } from '@/api/remark'
 import { uploadAvatar } from '@/api/user'
+import { createOrder, payOrder, type OrderCreateDTO } from '@/api/order'
 import AMapLoader from '@amap/amap-jsapi-loader'
 
 // 声明 window 上的 AMapSecurityConfig 属性
@@ -958,7 +965,7 @@ const toggleCommentLike = async (comment: CommentVO | ReplyVO) => {
 
 // 票种定义
 interface TicketType {
-  id: string
+  id: string | number
   name: string
   priceRate: number // 价格倍率
   needIdCard: boolean
@@ -966,10 +973,10 @@ interface TicketType {
 }
 
 const ticketTypes = ref<TicketType[]>([
-  { id: 'adult', name: '成人票', priceRate: 1, needIdCard: true, desc: '需携带身份证入园' },
-  { id: 'child', name: '儿童票', priceRate: 0.5, needIdCard: false, desc: '1.2米以下或6周岁以下' },
-  { id: 'student', name: '学生票', priceRate: 0.5, needIdCard: true, desc: '需持有效学生证' },
-  { id: 'senior', name: '老年票', priceRate: 0.5, needIdCard: true, desc: '60周岁以上' }
+  { id: 1, name: '成人票', priceRate: 1, needIdCard: true, desc: '需携带身份证入园' },
+  { id: 2, name: '儿童票', priceRate: 0.5, needIdCard: false, desc: '1.2米以下或6周岁以下' },
+  { id: 3, name: '学生票', priceRate: 0.5, needIdCard: true, desc: '需持有效学生证' },
+  { id: 4, name: '老年票', priceRate: 0.5, needIdCard: true, desc: '60周岁以上' }
 ])
 
 // 票种数量状态
@@ -978,17 +985,18 @@ const ticketCounts = ref<Record<string, number>>({})
 interface Visitor {
   name: string
   idCard: string
-  ticketTypeId: string
+  ticketTypeId: string | number
 }
 
 const bookingForm = ref({
   contactName: '',
   contactPhone: '',
+  payType: 2,
   visitors: [] as Visitor[]
 })
 
 // 获取票种信息辅助函数
-const getTicketType = (id: string) => ticketTypes.value.find(t => t.id === id)
+const getTicketType = (id: string | number) => ticketTypes.value.find(t => t.id == id)
 
 const submitting = ref(false)
 
@@ -1012,7 +1020,7 @@ const totalQuantity = computed(() => {
 })
 
 // 处理票数变更
-const updateTicketCount = (typeId: string, delta: number) => {
+const updateTicketCount = (typeId: string | number, delta: number) => {
   const currentCount = ticketCounts.value[typeId] || 0
   const newCount = currentCount + delta
   
@@ -1033,7 +1041,7 @@ const updateTicketCount = (typeId: string, delta: number) => {
     // 优先移除信息为空的，如果都填了，就移除最后一个
     const visitorsOfType = bookingForm.value.visitors
       .map((v, idx) => ({ ...v, idx }))
-      .filter(v => v.ticketTypeId === typeId)
+      .filter(v => v.ticketTypeId == typeId)
       
     const lastVisitor = visitorsOfType[visitorsOfType.length - 1]
     if (lastVisitor) {
@@ -1047,7 +1055,7 @@ const validateIdCard = (id: string) => {
   return /(^\d{15}$)|(^\d{18}$)|(^\d{17}(\d|X|x)$)/.test(id)
 }
 
-const confirmBooking = () => {
+const confirmBooking = async () => {
   if (bookingForm.value.visitors.length === 0) {
     ElMessage.warning('请至少选择一张门票')
     return
@@ -1057,7 +1065,7 @@ const confirmBooking = () => {
   for (let i = 0; i < bookingForm.value.visitors.length; i++) {
     const visitor = bookingForm.value.visitors[i]
     if (!visitor) continue
-    const ticketType = getTicketType(visitor.ticketTypeId)
+    const ticketType = getTicketType(visitor.ticketTypeId.toString()) // Ensure string for lookup if needed, or update helper
     
     if (!visitor.name) {
       ElMessage.warning(`请输入第 ${i + 1} 位游客 (${ticketType?.name}) 的姓名`)
@@ -1090,16 +1098,77 @@ const confirmBooking = () => {
   }
   
   submitting.value = true
-  // 模拟 API 调用
-  setTimeout(() => {
-    submitting.value = false
-    showBuyDialog.value = false
-    ElMessage.success({
-      message: '购票成功！出票短信已发送至您的手机',
-      type: 'success',
-      duration: 3000
-    })
-  }, 1500)
+  try {
+    const scenicId = scenicData.value.id || route.params.id as string
+    if (!scenicId) {
+        ElMessage.error('景区信息缺失')
+        return
+    }
+
+    // 构建订单对象
+    const orderDTO: OrderCreateDTO = {
+        type: 1, // 景点
+        targetId: scenicId.toString(),
+        targetName: scenicData.value.name || '未知景点',
+        contactName: bookingForm.value.contactName,
+        contactPhone: bookingForm.value.contactPhone,
+        // 景点门票通常是当日有效，这里简单处理为今天
+        useStartTime: new Date().toISOString().split('T')[0] + ' 00:00:00',
+        useEndTime: new Date().toISOString().split('T')[0] + ' 23:59:59',
+        items: bookingForm.value.visitors.map(visitor => {
+            const type = getTicketType(visitor.ticketTypeId.toString())
+            return {
+                skuId: visitor.ticketTypeId,
+                skuName: type?.name || '门票',
+                price: (scenicData.value.cost || 0) * (type?.priceRate || 1),
+                visitorName: visitor.name,
+                visitorIdCard: visitor.idCard
+            }
+        })
+    }
+
+    // 创建订单
+    const createRes = await createOrder(orderDTO)
+    if (createRes.data.code === 200) {
+        const orderId = createRes.data.data
+        ElMessage.success('订单创建成功，正在跳转支付...')
+        
+        // 发起支付
+        const payRes = await payOrder(orderId, bookingForm.value.payType)
+        if (payRes.data.code === 200) {
+            const payContent = payRes.data.data
+            
+            // 无论是支付宝还是微信，模拟环境统一返回URL
+            if (payContent.startsWith('http')) {
+                // 使用新窗口打开支付页，避免当前页面被覆盖
+                window.open(payContent, '_blank')
+            } else {
+                // 兼容旧逻辑：如果是HTML表单
+                const div = document.createElement('div')
+                div.innerHTML = payContent
+                const form = div.getElementsByTagName('form')[0]
+                if (form) {
+                    document.body.appendChild(div)
+                    form.submit()
+                } else {
+                    ElMessage.error('支付数据解析失败')
+                    console.error('Pay Content:', payContent)
+                }
+            }
+            
+            showBuyDialog.value = false
+        } else {
+            ElMessage.error(payRes.data.msg || '发起支付失败')
+        }
+    } else {
+        ElMessage.error(createRes.data.msg || '创建订单失败')
+    }
+  } catch (e) {
+      console.error(e)
+      ElMessage.error('系统异常，请稍后重试')
+  } finally {
+      submitting.value = false
+  }
 }
 
 // 初始化时设置默认联系人（模拟）
@@ -1107,12 +1176,13 @@ const handleBuyTicket = () => {
   // 重置票数
   ticketTypes.value.forEach(t => ticketCounts.value[t.id] = 0)
   // 默认一张成人票
-  ticketCounts.value['adult'] = 1
+  ticketCounts.value[1] = 1
   
   bookingForm.value = {
     contactName: '张三', 
     contactPhone: '13800138000',
-    visitors: [{ name: '', idCard: '', ticketTypeId: 'adult' }]
+    payType: 2,
+    visitors: [{ name: '', idCard: '', ticketTypeId: 1 }]
   }
   showBuyDialog.value = true
 }
