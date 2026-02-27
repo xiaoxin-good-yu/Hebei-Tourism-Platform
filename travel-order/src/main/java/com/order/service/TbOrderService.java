@@ -1,8 +1,11 @@
 package com.order.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.common.domain.dto.PageDTO;
 import com.order.domain.dto.OrderCreateDTO;
 import com.order.domain.po.TbOrder;
+import com.order.domain.vo.OrderDetailVO;
+import com.order.domain.vo.OrderVO;
 
 /**
  * @author 86151
@@ -17,4 +20,8 @@ public interface TbOrderService extends IService<TbOrder> {
      * @return 订单ID
      */
     Long createOrder(OrderCreateDTO dto);
+
+    PageDTO<OrderVO> getOrderList(Integer pageNum, Integer orderStatus);
+
+    OrderDetailVO getOrderDetail(Long orderId);
 }

@@ -37,6 +37,8 @@ export interface HotelVO {
   createTime: string;
   updateTime: string;
   tags?: string[];
+  isCollected?: boolean;
+  isLiked?: boolean;
   // Extra fields from VO if any
 }
 
@@ -150,12 +152,63 @@ export const getHotelDetail = async (hotelId: string): Promise<ApiResponse<Hotel
         // 3. Ensure other fields
         data.phone = data.phone || '0311-88888888';
         data.hotelName = data.hotelName || data.name; // Map name to hotelName
+        data.hotelId = data.hotelId || data.id; // Ensure hotelId exists
     }
 
     return response.data;
   } catch (error) {
     // Basic Error Handling
     console.error('Fetch hotel detail failed', error);
+    throw error;
+  }
+};
+
+export interface HotelCollectDTO {
+  hotelId: string;
+  isCollect: boolean;
+}
+
+export interface HotelLikeDTO {
+  hotelId: string;
+  isLike: boolean;
+}
+
+export const collectHotel = async (data: HotelCollectDTO): Promise<ApiResponse<void>> => {
+  const response = await instance.post('/hotel/collect', data);
+  return response.data;
+};
+
+export const checkCollection = async (hotelIdList: string[]): Promise<ApiResponse<string[]>> => {
+  const response = await instance.get('/hotel/collect/check', {
+    params: { HotelIdList: hotelIdList.join(',') }
+  });
+  return response.data;
+};
+
+export const likeHotel = async (data: HotelLikeDTO): Promise<ApiResponse<void>> => {
+  const response = await instance.post('/hotel/like', data);
+  return response.data;
+};
+
+export const checkLike = async (hotelId: string): Promise<ApiResponse<boolean>> => {
+  const response = await instance.get('/hotel/like/check', {
+    params: { HotelId: hotelId }
+  });
+  return response.data;
+};
+
+export interface HotelHotVO {
+  hotelId: string;
+  hotelName: string;
+  cost: number;
+  imageUrl: string;
+}
+
+export const getHotHotelList = async (): Promise<ApiResponse<HotelHotVO[]>> => {
+  try {
+    const response = await instance.get<ApiResponse<HotelHotVO[]>>('/hotel/hot');
+    return response.data;
+  } catch (error) {
     throw error;
   }
 };

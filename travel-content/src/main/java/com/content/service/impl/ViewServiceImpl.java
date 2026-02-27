@@ -6,30 +6,35 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.common.constants.ApiConstants;
 import com.common.constants.ErrorInfo;
+import com.common.constants.RedisConstants;
 import com.common.domain.dto.PageDTO;
 import com.common.enums.ViewDistanceTypeEnum;
 import com.common.enums.ViewSortTypeEnum;
 import com.common.enums.ViewThemeWithTypeEnum;
 import com.common.exceptions.BadRequestException;
-import com.common.utils.DistanceUtils;
-import com.common.utils.JsonUtils;
-import com.common.utils.StringUtils;
-import com.content.mapper.ViewMapper;
-import com.esotericsoftware.minlog.Log;
+import com.common.utils.*;
+import com.content.domain.dto.ViewCollectDTO;
+import com.content.domain.dto.ViewLikeDTO;
 import com.content.domain.po.CityCode;
 import com.content.domain.po.View;
 import com.content.domain.vo.ViewDetailVO;
+import com.content.domain.vo.ViewHotVO;
 import com.content.domain.vo.ViewListVO;
 import com.content.domain.vo.poi.DriveRouteResponse;
 import com.content.domain.vo.poi.WeatherResponse;
+import com.content.mapper.ViewMapper;
 import com.content.service.CityCodeService;
 import com.content.service.ViewService;
+import com.esotericsoftware.minlog.Log;
 import lombok.RequiredArgsConstructor;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,10 +48,20 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements ViewService {
 
+    private static final DefaultRedisScript<Long> TOGGLE_INTERACTION_SCRIPT;
+
+    static {
+        TOGGLE_INTERACTION_SCRIPT = new DefaultRedisScript<>();
+        TOGGLE_INTERACTION_SCRIPT.setLocation(new ClassPathResource("scripts/toggle_interaction.lua"));
+        TOGGLE_INTERACTION_SCRIPT.setResultType(Long.class);
+    }
+
     @Value("${travel.map.web-api-key}")
     private String webApiKey;
 
     private final CityCodeService cityCodeService;
+
+    private final StringRedisTemplate redisTemplate;
 
     @Override
     public PageDTO<ViewListVO> viewListQuery(String name, Integer pageNum, String currentLocation, Integer type, Integer distanceType, Integer sortType) {
@@ -472,5 +487,147 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
             return null;
         }
         return null;
+    }
+
+    @Override
+    public Void collectView(ViewCollectDTO dto) {
+        if (StringUtils.isBlank(dto.getViewId()) || dto.getIsCollect() == null) {
+            throw new BadRequestException("收藏内容不能为空");
+        }
+
+        String key = RedisConstants.COLLECTION_VIEW_KEY + UserContext.getUser();
+        String countKey = RedisConstants.COLLECTION_COUNT_VIEW_KEY;
+        String itemId = dto.getViewId();
+        String operation = dto.getIsCollect() ? "1" : "0";
+
+        redisTemplate.execute(TOGGLE_INTERACTION_SCRIPT, Arrays.asList(key, countKey), itemId, operation);
+        return null;
+    }
+
+    @Override
+    public Set<String> checkCollection(List<String> viewIdList) {
+        if (CollectionUtil.isEmpty(viewIdList)) {
+            return null;
+        }
+
+        String key = RedisConstants.COLLECTION_VIEW_KEY + UserContext.getUser();
+        Set<String> memberSet = redisTemplate.opsForSet().members(key);
+        if (CollectionUtil.isEmpty(memberSet)) {
+            return null;
+        }
+
+        Set<String> resultSet = new HashSet<>();
+        for (String viewId : memberSet) {
+            if (viewIdList.contains(viewId)) {
+                resultSet.add(viewId);
+            }
+        }
+        return resultSet;
+    }
+
+    @Override
+    public List<ViewHotVO> viewHotListQuery() {
+        List<ViewHotVO> viewHotVOList = new ArrayList<>();
+
+        Set<String> viewSet = redisTemplate.opsForZSet()
+                .reverseRange(RedisConstants.ENJOY_COUNT_VIEW_KEY, 0, 7);
+
+        if (CollUtils.isEmpty(viewSet)) {
+            Page<View> page = this.lambdaQuery()
+                    .page(new Page<>(1, 8));
+
+            List<View> viewList = page.getRecords();
+            if (CollUtils.isNotEmpty(viewList)) {
+                for (View view : viewList) {
+                    ViewHotVO viewHotVO = new ViewHotVO();
+                    viewHotVO.setViewId(view.getViewId());
+                    viewHotVO.setViewName(view.getName());
+                    String imageUrl = view.getImageUrl();
+                    if (StringUtils.isNotBlank(imageUrl)) {
+                        viewHotVO.setImageUrl(imageUrl.split(",")[0]);
+                    }
+                    viewHotVO.setCost(view.getCost());
+                    viewHotVOList.add(viewHotVO);
+                }
+            }
+            return viewHotVOList;
+        }
+
+        if (CollUtils.isNotEmpty(viewSet) && viewSet.size() < 8) {
+            List<View> list = this.lambdaQuery().in(View::getViewId, viewSet)
+                    .list();
+            if (CollUtils.isNotEmpty(list)) {
+                for (View view : list) {
+                    ViewHotVO viewHotVO = new ViewHotVO();
+                    viewHotVO.setViewId(view.getViewId());
+                    viewHotVO.setViewName(view.getName());
+                    String imageUrl = view.getImageUrl();
+                    if (StringUtils.isNotBlank(imageUrl)) {
+                        viewHotVO.setImageUrl(imageUrl.split(",")[0]);
+                    }
+                    viewHotVO.setCost(view.getCost());
+                    viewHotVOList.add(viewHotVO);
+                }
+            }
+
+            int pageSize = 8 - viewSet.size();
+            Page<View> page = this.lambdaQuery()
+                    .notIn(View::getViewId, viewSet)
+                    .page(new Page<>(1, pageSize));
+
+            List<View> viewList = page.getRecords();
+            if (CollUtils.isNotEmpty(viewList)) {
+                for (View view : viewList) {
+                    ViewHotVO viewHotVO = new ViewHotVO();
+                    viewHotVO.setViewId(view.getViewId());
+                    viewHotVO.setViewName(view.getName());
+                    String imageUrl = view.getImageUrl();
+                    if (StringUtils.isNotBlank(imageUrl)) {
+                        viewHotVO.setImageUrl(imageUrl.split(",")[0]);
+                    }
+                    viewHotVO.setCost(view.getCost());
+                    viewHotVOList.add(viewHotVO);
+                }
+            }
+            return viewHotVOList;
+        }
+
+        List<View> list = this.lambdaQuery().in(View::getViewId, viewSet)
+                .list();
+        if (CollUtils.isNotEmpty(list)) {
+            for (View view : list) {
+                ViewHotVO viewHotVO = new ViewHotVO();
+                viewHotVO.setViewId(view.getViewId());
+                viewHotVO.setViewName(view.getName());
+                String imageUrl = view.getImageUrl();
+                if (StringUtils.isNotBlank(imageUrl)) {
+                    viewHotVO.setImageUrl(imageUrl.split(",")[0]);
+                }
+                viewHotVO.setCost(view.getCost());
+                viewHotVOList.add(viewHotVO);
+            }
+        }
+        return viewHotVOList;
+    }
+
+    @Override
+    public Void likeView(ViewLikeDTO dto) {
+        if (StringUtils.isBlank(dto.getViewId()) || dto.getIsLike() == null) {
+            throw new BadRequestException("点赞内容不能为空");
+        }
+
+        String key = RedisConstants.ENJOY_VIEW_KEY + UserContext.getUser();
+        String countKey = RedisConstants.ENJOY_COUNT_VIEW_KEY;
+        String itemId = dto.getViewId();
+        String operation = dto.getIsLike() ? "1" : "0";
+
+        redisTemplate.execute(TOGGLE_INTERACTION_SCRIPT, Arrays.asList(key, countKey), itemId, operation);
+        return null;
+    }
+
+    @Override
+    public Boolean checkLike(String viewId) {
+        String key = RedisConstants.ENJOY_VIEW_KEY + UserContext.getUser();
+        return redisTemplate.opsForSet().isMember(key, viewId);
     }
 }

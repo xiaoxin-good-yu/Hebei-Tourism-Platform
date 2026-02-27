@@ -6,7 +6,7 @@
         <div class="detail-container" v-loading="loading">
           <!-- 顶部 Hero 区域 -->
           <div class="hero-container">
-            <el-carousel trigger="click" height="400px" :interval="5000" arrow="hover" class="hero-carousel">
+            <el-carousel trigger="click" height="480px" :interval="5000" arrow="hover" class="hero-carousel">
               <el-carousel-item v-for="(img, index) in bannerImages" :key="index">
                 <el-image 
                   :src="img" 
@@ -543,7 +543,7 @@ const HeartWithType = StarFilled
 
 import defaultImage from '@/assets/images/login.jpg'
 import { ElMessage, type UploadRequestOptions, type UploadUserFile, type UploadFile, type UploadFiles } from 'element-plus'
-import { getViewDetail, type ViewDetailVO } from '@/api/view'
+import { getViewDetail, type ViewDetailVO, collectView, checkCollection, likeView, checkLike } from '@/api/view'
 import { getCommentList, publishComment, publishReply, likeComment, checkLikes, type CommentVO, type ReplyVO, getReplyList } from '@/api/remark'
 import { uploadAvatar } from '@/api/user'
 import { createOrder, payOrder, type OrderCreateDTO } from '@/api/order'
@@ -721,11 +721,14 @@ const loadMoreReplies = (rootId: string) => {
 
 // 切换回复框显示
 const toggleReplyInput = (commentId: string, user?: { id: string, name: string }, pid?: string) => {
-  if (showReplyInput.value === commentId && !user) {
-    // 如果点击的是同一个评论且没有指定回复对象（即点击的是一级评论的回复按钮），则关闭
+  const targetPid = pid || commentId
+
+  // 如果点击的是同一个评论的同一个回复位置，则关闭
+  if (showReplyInput.value === commentId && currentReplyPid.value === targetPid) {
     showReplyInput.value = ''
     replyContent.value = ''
     replyTargetUser.value = null
+    currentReplyPid.value = ''
     return
   }
   
@@ -735,9 +738,7 @@ const toggleReplyInput = (commentId: string, user?: { id: string, name: string }
   if (user) {
     replyTargetUser.value = user
     // 如果传递了pid则使用传递的pid，否则默认使用commentId作为pid
-    currentReplyPid.value = pid || commentId
-    // 自动聚焦并添加 @前缀
-    // replyContent.value = `回复 @${user.name}：`
+    currentReplyPid.value = targetPid
   } else {
     // 默认回复楼主
     const comment = comments.value.find(c => c.commentId === commentId)
@@ -908,6 +909,26 @@ onMounted(async () => {
       scenicData.value = res.data
       // 获取评论列表
       fetchComments(id)
+      
+      // 检查是否已收藏
+      try {
+        const collectRes = await checkCollection([id])
+        if (collectRes.data && collectRes.data.length > 0) {
+          isCollected.value = true
+        }
+      } catch (e) {
+        console.error('检查收藏状态失败', e)
+      }
+
+      // 检查是否已点赞
+      try {
+        const likeRes = await checkLike(id)
+        if (likeRes.code === 200) {
+          isLiked.value = likeRes.data === true
+        }
+      } catch (e) {
+        console.error('检查点赞状态失败', e)
+      }
     }
   } catch (error) {
     console.error(error)
@@ -928,14 +949,48 @@ onUnmounted(() => {
   }
 })
 
-const toggleCollection = () => {
-  isCollected.value = !isCollected.value
-  ElMessage.success(isCollected.value ? '收藏成功' : '已取消收藏')
+const toggleCollection = async () => {
+  const id = (scenicData.value.id || route.params.id) as string
+  if (!id) return
+  
+  try {
+    const res = await collectView({
+      viewId: id,
+      isCollect: !isCollected.value
+    })
+    
+    if (res.code === 200) {
+      isCollected.value = !isCollected.value
+      ElMessage.success(isCollected.value ? '收藏成功' : '已取消收藏')
+    } else {
+      ElMessage.error(res.msg || '操作失败')
+    }
+  } catch (e) {
+    console.error(e)
+    ElMessage.error('操作失败')
+  }
 }
 
-const toggleLike = () => {
-  isLiked.value = !isLiked.value
-  ElMessage.success(isLiked.value ? '点赞成功' : '已取消点赞')
+const toggleLike = async () => {
+  const id = (scenicData.value.id || route.params.id) as string
+  if (!id) return
+
+  try {
+    const res = await likeView({
+      viewId: id,
+      isLike: !isLiked.value
+    })
+    
+    if (res.code === 200) {
+      isLiked.value = !isLiked.value
+      ElMessage.success(isLiked.value ? '点赞成功' : '已取消点赞')
+    } else {
+      ElMessage.error(res.msg || '操作失败')
+    }
+  } catch (e) {
+    console.error(e)
+    ElMessage.error('操作失败')
+  }
 }
 
 const toggleCommentLike = async (comment: CommentVO | ReplyVO) => {
@@ -1260,9 +1315,13 @@ const submitComment = async () => {
 
 /* Hero Section */
 .hero-container {
-  height: 400px;
+  height: 480px;
   position: relative;
   background-color: #f0f2f5;
+  border-radius: 0 0 32px 32px;
+  overflow: hidden;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+  margin-bottom: 20px;
 }
 
 .hero-carousel {
@@ -1323,7 +1382,19 @@ const submitComment = async () => {
   max-width: 1200px;
   width: 100%;
   margin: 0 auto;
-  padding: 0 20px 40px;
+  padding: 0 20px 100px; /* Increased bottom padding to avoid overlap with content cards */
+  animation: slideUp 0.8s ease-out;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .hero-badges {
@@ -1384,6 +1455,7 @@ const submitComment = async () => {
   display: grid;
   grid-template-columns: 2fr 1fr;
   gap: 24px;
+  align-items: start; /* Ensure items start at the top */
 }
 
 .section-card {
@@ -1391,7 +1463,20 @@ const submitComment = async () => {
   border-radius: 16px;
   padding: 24px;
   margin-bottom: 24px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(0, 0, 0, 0.02);
+  transition: all 0.3s ease;
+}
+
+.section-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+.right-column {
+  position: sticky;
+  top: 84px; /* Header height + padding */
+  height: fit-content;
 }
 
 .section-title {
@@ -1524,101 +1609,96 @@ const submitComment = async () => {
 
 .comment-item {
   display: flex;
-  gap: 16px;
-  padding: 20px 0;
-  border-bottom: 1px solid #f3f4f6;
+  gap: 20px;
+  padding: 24px 0;
+  border-bottom: 1px solid #f0f0f0;
+  transition: background-color 0.2s;
 }
 
 .comment-item:last-child {
   border-bottom: none;
 }
 
-.comment-body {
-  flex: 1;
-}
-
 .comment-header {
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: space-between;
   margin-bottom: 8px;
 }
 
 .username {
+  font-size: 16px;
   font-weight: 600;
-  color: #111827;
+  color: #1f2937;
 }
 
 .date {
-  font-size: 12px;
+  font-size: 13px;
   color: #9ca3af;
-  margin-left: auto;
 }
 
 .comment-text {
   color: #4b5563;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.6;
-  margin-bottom: 8px;
+  margin-bottom: 12px;
 }
 
 .comment-actions {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  gap: 24px;
+  margin-top: 8px;
 }
 
-.action-btn-text {
+.action-btn-text, .like-action {
   font-size: 13px;
   color: #6b7280;
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin-right: 16px;
-  transition: color 0.2s;
+  gap: 6px;
+  transition: all 0.2s;
+  padding: 4px 8px;
+  border-radius: 6px;
 }
 
-.action-btn-text:hover {
+.action-btn-text:hover, .like-action:hover {
+  background-color: #f3f4f6;
   color: #3b82f6;
-}
-
-.like-action {
-  font-size: 13px;
-  color: #9ca3af;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  transition: color 0.2s;
 }
 
 .like-action.is-liked {
   color: #F7BA2A;
 }
 
-.like-action:hover {
-  color: #F7BA2A;
-}
-
 /* Reply Section */
 .reply-section {
-  margin-top: 12px;
-  background-color: #f9fafb;
-  border-radius: 8px;
-  padding: 12px;
+  margin-top: 16px;
+  background-color: #f8fafc;
+  border-radius: 12px;
+  padding: 16px 20px;
+  border: 1px solid #f1f5f9;
 }
 
 .reply-trigger {
   font-size: 13px;
   color: #6b7280;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 4px;
+  padding: 4px 12px;
+  border-radius: 16px;
+  transition: all 0.2s;
+  background-color: #fff;
+  border: 1px solid #e5e7eb;
 }
 
 .reply-trigger:hover {
+  background-color: #eff6ff;
   color: #3b82f6;
+  border-color: #bfdbfe;
 }
 
 .reply-list {
@@ -2407,24 +2487,35 @@ const submitComment = async () => {
 .load-more-trigger:hover {
   background-color: rgba(0,0,0,0.02);
 }
+.comment-body {
+  flex: 1;
+}
+
 .load-more-comments {
   text-align: center;
-  padding: 12px 0;
+  padding: 12px 24px;
   color: #6b7280;
   cursor: pointer;
   font-size: 14px;
+  font-weight: 500;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  transition: all 0.2s;
-  background-color: #f9fafb;
-  border-radius: 8px;
-  margin-top: 16px;
+  gap: 8px;
+  transition: all 0.3s;
+  background-color: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 20px;
+  margin: 24px auto 0;
+  width: fit-content;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.05);
 }
 
 .load-more-comments:hover {
   background-color: #f3f4f6;
   color: #3b82f6;
+  border-color: #3b82f6;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.15);
 }
 </style>

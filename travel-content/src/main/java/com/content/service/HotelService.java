@@ -2,13 +2,17 @@ package com.content.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.common.domain.dto.PageDTO;
+import com.content.domain.dto.HotelCollectDTO;
+import com.content.domain.dto.HotelLikeDTO;
 import com.content.domain.po.Hotel;
 import com.content.domain.vo.HotelDetailVO;
+import com.content.domain.vo.HotelHotVO;
 import com.content.domain.vo.HotelListVO;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
 * @author 86151
@@ -23,5 +27,15 @@ public interface HotelService extends IService<Hotel> {
 
     HotelDetailVO hotelDetailQuery(String hotelId);
 
-    Map<String, Long> getRoomTypeMapping(String id);
+    Map<String, Long> getRoomTypeMapping(String hotelId);
+
+    Void collectHotel(HotelCollectDTO dto);
+
+    Set<String> checkCollection(List<String> hotelIdList);
+
+    List<HotelHotVO> hotelHotListQuery();
+
+    Void likeHotel(HotelLikeDTO dto);
+
+    Boolean checkLike(String hotelId);
 }

@@ -250,6 +250,7 @@ public class CommentServiceImpl extends ServiceImpl<CommentMapper, Comment> impl
 
         String likeCount = RedisConstants.LIKE_COUNT_KEY_PREFIX + likeDTO.getCommentId();
 
+        // todo 使用lua脚本
         if (likeDTO.isLiked()) {
             //点赞
             redisTemplate.opsForSet().add(key, value);

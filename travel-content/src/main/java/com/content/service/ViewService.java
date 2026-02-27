@@ -1,12 +1,16 @@
 package com.content.service;
 
 import com.common.domain.dto.PageDTO;
-import com.content.domain.vo.ViewDetailVO;
-import com.content.domain.vo.ViewListVO;
+import com.content.domain.dto.ViewCollectDTO;
+import com.content.domain.dto.ViewLikeDTO;
 import com.content.domain.po.View;
+import com.content.domain.vo.ViewDetailVO;
+import com.content.domain.vo.ViewHotVO;
+import com.content.domain.vo.ViewListVO;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 import java.util.List;
+import java.util.Set;
 
 /**
 * @author 86151
@@ -20,4 +24,14 @@ public interface ViewService extends IService<View> {
     PageDTO<ViewListVO> viewListQuery(String name, Integer pageNum, String currentLocation, Integer type, Integer distanceType, Integer sortType);
 
     ViewDetailVO viewDetailQuery(String viewId);
+
+    List<ViewHotVO> viewHotListQuery();
+
+    Void collectView(ViewCollectDTO dto);
+
+    Set<String> checkCollection(List<String> viewIdList);
+
+    Void likeView(ViewLikeDTO dto);
+
+    Boolean checkLike(String viewId);
 }

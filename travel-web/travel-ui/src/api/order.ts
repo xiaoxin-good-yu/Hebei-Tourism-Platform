@@ -20,6 +20,23 @@ export interface OrderItemDTO {
   visitorIdCard: string
 }
 
+export interface OrderVO {
+  orderId: string
+  type: number // 1-景点 2-酒店
+  targetId: string
+  targetName: string
+  targetImage?: string // 附加字段
+  contactName: string
+  contactPhone: string
+  totalFee: number
+  totalNum: number
+  status: number // 0-待支付 1-已支付 2-已取消 3-已完成/已使用
+  createTime: string
+  useStartTime: string
+  useEndTime: string
+  items?: OrderItemDTO[]
+}
+
 // 创建订单
 export function createOrder(data: OrderCreateDTO) {
   return request({
@@ -43,6 +60,67 @@ export function payOrder(orderId: string | number, payType: number) {
 export function getOrderStatus(orderId: string | number) {
   return request({
     url: `/order/${orderId}/status`,
+    method: 'get'
+  })
+}
+
+// 获取订单列表
+export function getOrderList(params?: any) {
+  return request({
+    url: '/order/list',
+    method: 'get',
+    params
+  })
+}
+
+// 取消订单
+export function cancelOrder(orderId: string | number) {
+  return request({
+    url: `/order/cancel/${orderId}`,
+    method: 'post'
+  })
+}
+
+// 删除订单
+export function deleteOrder(orderId: string | number) {
+  return request({
+    url: `/order/${orderId}`,
+    method: 'delete'
+  })
+}
+
+export interface OrderDetailVO {
+  orderId: string
+  type: number
+  targetId: string
+  targetName: string
+  targetImage?: string
+  contactName: string
+  contactPhone: string
+  useStartTime: string
+  useEndTime: string
+  totalNum: number
+  totalFee: number
+  status: number
+  createTime: string
+  payType?: number
+  tradeNo?: string
+  payTime?: string
+  orderItemVOList: OrderItemVO[]
+}
+
+export interface OrderItemVO {
+  orderItemId: string
+  skuName: string
+  price: number
+  visitorName: string
+  visitorIdCard: string
+}
+
+// 获取订单详情
+export function getOrderDetail(orderId: string | number) {
+  return request({
+    url: `/order/detail/${orderId}`,
     method: 'get'
   })
 }

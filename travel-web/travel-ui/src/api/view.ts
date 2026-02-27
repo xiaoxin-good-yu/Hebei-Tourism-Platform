@@ -15,6 +15,22 @@ export interface ViewListVO {
   distance: number;
 }
 
+export interface ViewHotVO {
+  viewId: string;
+  viewName: string;
+  cost: number;
+  imageUrl: string;
+}
+
+export const getHotViewList = async (): Promise<ApiResponse<ViewHotVO[]>> => {
+  try {
+    const response = await instance.get<ApiResponse<ViewHotVO[]>>('/view/hot');
+    return response.data;
+  } catch (error) {
+    throw error;
+  }
+};
+
 export interface PageDTO<T> {
   total: number;
   pages: number;
@@ -60,6 +76,60 @@ export const getViewDetail = async (viewId: string): Promise<ApiResponse<ViewDet
   }
 };
 
+export interface ViewCollectDTO {
+  viewId: string;
+  isCollect: boolean;
+}
+
+export const collectView = async (data: ViewCollectDTO): Promise<ApiResponse<void>> => {
+  try {
+    const response = await instance.post<ApiResponse<void>>('/view/collect', data);
+    return response.data;
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const checkCollection = async (viewIdList: string[]): Promise<ApiResponse<string[]>> => {
+  try {
+    const response = await instance.get<ApiResponse<string[]>>('/view/collect/check', {
+      params: {
+        ViewIdList: viewIdList.join(',')
+      }
+    });
+    return response.data;
+  } catch (error) {
+    throw error;
+  }
+};
+
+export interface ViewLikeDTO {
+  viewId: string;
+  isLike: boolean;
+}
+
+export const likeView = async (data: ViewLikeDTO): Promise<ApiResponse<void>> => {
+  try {
+    const response = await instance.post<ApiResponse<void>>('/view/like', data);
+    return response.data;
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const checkLike = async (viewId: string): Promise<ApiResponse<boolean>> => {
+  try {
+    const response = await instance.get<ApiResponse<boolean>>('/view/like/check', {
+      params: {
+        ViewId: viewId
+      }
+    });
+    return response.data;
+  } catch (error) {
+    throw error;
+  }
+};
+
 export const getViewList = async (
   name: string, 
   pageNum: number, 
@@ -84,3 +154,4 @@ export const getViewList = async (
     throw error;
   }
 };
+

@@ -604,7 +604,7 @@ import HeaderBar from '@/components/HeaderBar.vue'
 import { Location, Star, StarFilled, Position, MapLocation, Pointer, ArrowLeft, Timer, Phone, Ticket, Picture, Loading, Check, User, Calendar, Close, Plus, Minus, Postcard, Menu, Right, Camera, ChatDotRound, ArrowDown, ArrowUp } from '@element-plus/icons-vue'
 import defaultImage from '@/assets/images/login.jpg'
 import { ElMessage, type UploadRequestOptions, type UploadUserFile, type UploadFile, type UploadFiles } from 'element-plus'
-import { getHotelDetail, type HotelDetailVO, type RoomVO } from '@/api/hotel'
+import { getHotelDetail, type HotelDetailVO, type RoomVO, collectHotel, checkCollection, likeHotel, checkLike } from '@/api/hotel'
 import { getCommentList, publishComment, publishReply, likeComment, checkLikes, type CommentVO, type ReplyVO, getReplyList } from '@/api/remark'
 import { uploadAvatar } from '@/api/user'
 import { createOrder, payOrder, type OrderCreateDTO } from '@/api/order'
@@ -811,10 +811,13 @@ const loadMoreReplies = (rootId: string) => {
 }
 
 const toggleReplyInput = (commentId: string, user?: { id: string, name: string }, pid?: string) => {
-  if (showReplyInput.value === commentId && !user) {
+  const targetPid = pid || commentId
+
+  if (showReplyInput.value === commentId && currentReplyPid.value === targetPid) {
     showReplyInput.value = ''
     replyContent.value = ''
     replyTargetUser.value = null
+    currentReplyPid.value = ''
     return
   }
   
@@ -823,7 +826,7 @@ const toggleReplyInput = (commentId: string, user?: { id: string, name: string }
   
   if (user) {
     replyTargetUser.value = user
-    currentReplyPid.value = pid || commentId
+    currentReplyPid.value = targetPid
   } else {
     const comment = comments.value.find(c => c.commentId === commentId)
     if (comment) {
@@ -1011,7 +1014,30 @@ const fetchDetail = async () => {
     const res = await getHotelDetail(id)
     if (res.data) {
       hotelData.value = res.data
-      fetchComments(id)
+      const hotelId = id
+      
+      // Check collection status
+      try {
+        const collectRes = await checkCollection([hotelId])
+        if (collectRes.code === 200 && collectRes.data && collectRes.data.length > 0) {
+           isCollected.value = true
+        }
+      } catch (e) {
+        console.error('Check collection failed', e)
+      }
+
+      // Check like status
+      try {
+        const likeRes = await checkLike(hotelId)
+        if (likeRes.code === 200) {
+           // Ensure strict boolean conversion
+           isLiked.value = likeRes.data === true
+        }
+      } catch (e) {
+         console.error('Check like failed', e)
+      }
+
+      fetchComments(hotelId)
       
       // Mock Rooms if empty (for demo purpose)
       if (!hotelData.value.rooms || hotelData.value.rooms.length === 0) {
@@ -1087,14 +1113,34 @@ onUnmounted(() => {
   }
 })
 
-const toggleCollection = () => {
-  isCollected.value = !isCollected.value
-  ElMessage.success(isCollected.value ? '收藏成功' : '已取消收藏')
+const toggleCollection = async () => {
+  const hotelId = route.params.id as string
+  if (!hotelId) return
+  try {
+    await collectHotel({ 
+      hotelId: hotelId, 
+      isCollect: !isCollected.value 
+    })
+    isCollected.value = !isCollected.value
+    ElMessage.success(isCollected.value ? '收藏成功' : '已取消收藏')
+  } catch (e) {
+    ElMessage.error('操作失败')
+  }
 }
 
-const toggleLike = () => {
-  isLiked.value = !isLiked.value
-  ElMessage.success(isLiked.value ? '点赞成功' : '已取消点赞')
+const toggleLike = async () => {
+  const hotelId = route.params.id as string
+  if (!hotelId) return
+  try {
+    await likeHotel({ 
+      hotelId: hotelId, 
+      isLike: !isLiked.value 
+    })
+    isLiked.value = !isLiked.value
+    ElMessage.success(isLiked.value ? '点赞成功' : '已取消点赞')
+  } catch (e) {
+    ElMessage.error('操作失败')
+  }
 }
 
 const handleBookRoom = (room: RoomVO) => {
@@ -1166,7 +1212,8 @@ const confirmBooking = async () => {
   submitting.value = true
   try {
     // 1. 构建订单对象
-    const hotelId = hotelData.value.id || route.params.id as string
+    // 优先使用路由参数中的ID (即 business hotelId)，其次尝试使用 hotelData 中的 hotelId
+    const hotelId = route.params.id as string
     if (!bookingRoom.value || !hotelId) {
         ElMessage.error('酒店信息缺失')
         return
@@ -1179,8 +1226,7 @@ const confirmBooking = async () => {
 
     const orderDTO: OrderCreateDTO = {
         type: 2, // 酒店
-        targetId: hotelId.toString(), // 酒店ID作为TargetId，或者使用RoomID? 通常订单关联SKU，这里关联酒店+SKU
-        // 修正：根据业务逻辑，targetId应该是HotelId，而Items里是SKU(Room)
+        targetId: hotelId.toString(), // 酒店ID作为TargetId
         targetName: hotelData.value.hotelName || '未知酒店',
         contactName: bookingForm.value.guests[0]?.name || '', // 默认取第一个人作为联系人
         contactPhone: bookingForm.value.contactPhone,
@@ -2579,6 +2625,54 @@ const submitComment = async () => {
 
 .comment-img-item:hover {
   transform: scale(1.05);
+}
+
+/* Reviews Scroll Container */
+.comment-list-container {
+  max-height: 600px;
+  overflow-y: auto;
+  padding-right: 12px; /* Space for scrollbar */
+  margin-right: -12px; /* Offset padding to align visual edge */
+  
+  /* Scrollbar Styling */
+  scrollbar-width: thin;
+  scrollbar-color: #dcdfe6 transparent;
+}
+
+.comment-list-container::-webkit-scrollbar {
+  width: 6px;
+}
+
+.comment-list-container::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.comment-list-container::-webkit-scrollbar-thumb {
+  background-color: #dcdfe6;
+  border-radius: 3px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.comment-list-container::-webkit-scrollbar-thumb:hover {
+  background-color: #c0c4cc;
+}
+
+/* Section Block Styling */
+.section-block {
+  background: #fff;
+  border-radius: 12px;
+  padding: 32px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.04);
+}
+
+.section-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #111827;
+  margin: 0 0 24px;
+  display: flex;
+  align-items: center;
 }
 
 .loading-text, .no-more-text {

@@ -18,5 +18,5 @@ public interface ContentClient {
     R<Void> deductStock(@RequestBody List<DeductStockDTO> list);
 
     @GetMapping("/travel/hotel/room")
-    Map<String, Long> getRoomTypeMapping(@RequestParam("id") String id);
+    Map<String, Long> getRoomTypeMapping(@RequestParam("hotelId") String hotelId);
 }

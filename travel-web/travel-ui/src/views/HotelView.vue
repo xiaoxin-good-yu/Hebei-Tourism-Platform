@@ -221,8 +221,9 @@
                 <div class="hotel-card" v-for="hotel in hotels" :key="hotel.hotelId || hotel.id || Math.random()">
                   <div class="card-left">
                     <img :src="hotel.imageUrl" :alt="hotel.hotelName" class="hotel-img" />
-                    <div class="favorite-btn">
-                      <el-icon><Star /></el-icon>
+                    <div class="favorite-btn" @click.stop="toggleCollection(hotel)" :class="{ active: hotel.isCollected }">
+                      <el-icon v-if="hotel.isCollected"><StarFilled /></el-icon>
+                      <el-icon v-else><Star /></el-icon>
                     </div>
                   </div>
                   
@@ -290,10 +291,10 @@
 import { ref, onMounted, computed, watch, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
-import { Search, MapLocation, User, Calendar, Star, Trophy, Position, ArrowRight } from '@element-plus/icons-vue'
+import { Search, MapLocation, User, Calendar, Star, StarFilled, Trophy, Position, ArrowRight } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { getUserCity } from '@/api/user'
-import { fetchHotelList, type HotelVO } from '@/api/hotel'
+import { fetchHotelList, type HotelVO, collectHotel, checkCollection, type HotelCollectDTO } from '@/api/hotel'
 import { HEBEI_CITIES, type City } from '@/constants/cities'
 
 const route = useRoute()
@@ -481,6 +482,21 @@ const updateUrlState = () => {
   })
 }
 
+const toggleCollection = async (hotel: HotelVO) => {
+  const id = hotel.hotelId || String(hotel.id)
+  if (!id) return
+  try {
+    await collectHotel({ 
+      hotelId: id, 
+      isCollect: !hotel.isCollected 
+    })
+    hotel.isCollected = !hotel.isCollected
+    ElMessage.success(hotel.isCollected ? '收藏成功' : '已取消收藏')
+  } catch (e) {
+    ElMessage.error('操作失败')
+  }
+}
+
 // Main Search Function
 const loadHotels = async (isLoadMore = false) => {
   if (loading.value) return
@@ -541,6 +557,25 @@ const loadHotels = async (isLoadMore = false) => {
         hotels.value = newHotels
       }
       totalHotels.value = total
+
+      // Check collection status
+      const currentList = newHotels
+      const ids = currentList.map(h => h.hotelId || String(h.id)).filter(id => !!id)
+      
+      if (ids.length > 0) {
+        try {
+          const collectRes = await checkCollection(ids)
+          if (collectRes.code === 200 && collectRes.data) {
+             const collectedSet = new Set(collectRes.data)
+             currentList.forEach(h => {
+                const id = h.hotelId || String(h.id)
+                h.isCollected = collectedSet.has(id)
+             })
+          }
+        } catch (e) {
+           console.error('Check collection failed', e)
+        }
+      }
     } else {
       // 接口返回非200，视为错误
       isError.value = true
@@ -1100,6 +1135,10 @@ onMounted(() => {
 .favorite-btn:hover {
   color: #ef4444;
   transform: scale(1.1);
+}
+
+.favorite-btn.active {
+  color: #F7BA2A;
 }
 
 .card-middle {

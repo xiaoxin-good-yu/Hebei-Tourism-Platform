@@ -1,0 +1,865 @@
+<template>
+  <div class="my-orders-page">
+    <HeaderBar />
+    
+    <div class="main-container">
+      <div class="page-header">
+        <h1 class="page-title">我的订单</h1>
+        <div class="order-stats">
+          <!-- Can add stats here later -->
+        </div>
+      </div>
+
+      <div class="content-wrapper">
+        <el-tabs v-model="activeTab" class="order-tabs" @tab-click="handleTabClick">
+          <el-tab-pane label="全部订单" name="0"></el-tab-pane>
+          <el-tab-pane label="待支付" name="1"></el-tab-pane>
+          <el-tab-pane label="待使用" name="2"></el-tab-pane>
+          <el-tab-pane label="已完成" name="3"></el-tab-pane>
+          <el-tab-pane label="已取消" name="4"></el-tab-pane>
+        </el-tabs>
+
+        <div class="order-list" 
+             v-infinite-scroll="loadMore" 
+             :infinite-scroll-disabled="disabled" 
+             :infinite-scroll-distance="10"
+             v-loading="loading && orders.length === 0">
+          <template v-if="orders.length > 0">
+            <div v-for="order in orders" :key="order.orderId" class="order-card">
+              <div class="card-header">
+                <div class="header-left">
+                  <span class="order-type-tag" :class="order.type === 1 ? 'scenic' : 'hotel'">
+                    {{ order.type === 1 ? '景点门票' : '酒店住宿' }}
+                  </span>
+                  <span class="order-no">订单号：{{ order.orderId }}</span>
+                  <span class="create-time">{{ formatTime(order.createTime) }}</span>
+                </div>
+                <div class="header-right">
+                  <el-tag :type="getStatusType(order.status)" effect="light" round>
+                    {{ getStatusText(order.status) }}
+                  </el-tag>
+                </div>
+              </div>
+
+              <div class="card-body" @click="goToDetail(order)">
+                <div class="product-image">
+                  <img :src="order.targetImage || getDefaultImage(order.type)" alt="Product Image" />
+                </div>
+                <div class="product-info">
+                  <h3 class="product-title">{{ order.targetName }}</h3>
+                  <div class="product-meta">
+                    <div class="meta-item">
+                      <el-icon><Calendar /></el-icon>
+                      <span>使用日期：{{ formatDate(order.useStartTime, order.useEndTime) }}</span>
+                    </div>
+                    <div class="meta-item">
+                      <el-icon v-if="order.type === 1"><Ticket /></el-icon>
+                      <el-icon v-else><House /></el-icon>
+                      <span>{{ order.totalNum }} {{ order.type === 1 ? '张' : '间' }}</span>
+                    </div>
+                  </div>
+                  <div class="visitor-names" v-if="order.items && order.items.length">
+                    出行人：{{ order.items.map(i => i.visitorName).join(', ') }}
+                  </div>
+                </div>
+                <div class="product-price">
+                  <span class="currency">¥</span>
+                  <span class="amount">{{ order.totalFee }}</span>
+                </div>
+              </div>
+
+              <div class="card-footer">
+                <div class="footer-left">
+                  <!-- Optional: Countdown for pending orders -->
+                </div>
+                <div class="footer-right">
+                  <el-button 
+                    v-if="order.status === 1" 
+                    type="primary" 
+                    size="small" 
+                    @click="handlePay(order)"
+                  >
+                    立即支付
+                  </el-button>
+                  <el-button 
+                    v-if="order.status === 1 || order.status === 2" 
+                    type="danger" 
+                    plain 
+                    size="small" 
+                    @click="handleCancel(order)"
+                  >
+                    {{ order.status === 2 ? '申请退款' : '取消订单' }}
+                  </el-button>
+                  <el-button 
+                    v-if="[3, 5, 6].includes(order.status)" 
+                    type="info" 
+                    link 
+                    size="small" 
+                    @click="handleDelete(order)"
+                  >
+                    删除订单
+                  </el-button>
+                  <el-button 
+                    v-if="order.status === 6" 
+                    type="primary" 
+                    plain 
+                    size="small" 
+                    @click="handleComment(order)"
+                  >
+                    评价
+                  </el-button>
+                  <el-button 
+                    v-if="order.status === 2" 
+                    type="primary" 
+                    plain 
+                    size="small" 
+                    @click="goToDetail(order)"
+                  >
+                    查看详情
+                  </el-button>
+                  <el-button 
+                    type="primary" 
+                    text 
+                    bg
+                    size="small" 
+                    @click="openDetailDialog(order)"
+                  >
+                    订单详情
+                  </el-button>
+                </div>
+              </div>
+            </div>
+            
+            <div class="loading-more" v-if="loading">
+               <el-icon class="is-loading"><Loading /></el-icon> 加载中...
+            </div>
+            <div class="no-more" v-if="noMore">
+               <span>没有更多了</span>
+            </div>
+          </template>
+          
+          <el-empty v-else-if="!loading" description="暂无相关订单" :image-size="200"></el-empty>
+        </div>
+      </div>
+    </div>
+
+    <!-- Order Detail Dialog -->
+    <el-dialog
+      v-model="showDetailDialog"
+      title="订单详情"
+      width="600px"
+      align-center
+      destroy-on-close
+      class="order-detail-dialog"
+    >
+      <div class="dialog-content" v-loading="detailLoading">
+        <div v-if="currentOrder">
+          <!-- Status Banner -->
+          <div class="detail-status-banner" :class="'status-' + currentOrder.status">
+            <div class="status-icon">
+              <el-icon v-if="currentOrder.status === 2 || currentOrder.status === 6"><CircleCheckFilled /></el-icon>
+              <el-icon v-else-if="currentOrder.status === 1"><WarningFilled /></el-icon>
+              <el-icon v-else><InfoFilled /></el-icon>
+            </div>
+            <div class="status-text">{{ getStatusText(currentOrder.status) }}</div>
+            <div class="status-desc" v-if="currentOrder.status === 1">请在 15 分钟内完成支付</div>
+          </div>
+
+          <!-- Product Info -->
+          <div class="detail-section">
+            <div class="section-title">商品信息</div>
+            <div class="product-row">
+              <el-image :src="currentOrder.targetImage || getDefaultImage(currentOrder.type)" class="detail-thumb" fit="cover" />
+              <div class="product-detail-info">
+                <div class="pd-name">{{ currentOrder.targetName }}</div>
+                <div class="pd-meta">
+                  <span>{{ currentOrder.type === 1 ? '景点门票' : '酒店住宿' }}</span>
+                  <span class="divider">|</span>
+                  <span>{{ formatDate(currentOrder.useStartTime, currentOrder.useEndTime) }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Order Info -->
+          <div class="detail-section">
+            <div class="section-title">订单信息</div>
+            <div class="info-grid">
+              <div class="info-item">
+                <span class="label">订单编号</span>
+                <span class="value">{{ currentOrder.orderId }}</span>
+              </div>
+              <div class="info-item">
+                <span class="label">下单时间</span>
+                <span class="value">{{ formatTime(currentOrder.createTime) }}</span>
+              </div>
+              <div class="info-item">
+                <span class="label">联系人</span>
+                <span class="value">{{ currentOrder.contactName }} ({{ currentOrder.contactPhone }})</span>
+              </div>
+              <div class="info-item" v-if="currentOrder.payType">
+                <span class="label">支付方式</span>
+                <span class="value">{{ getPayTypeText(currentOrder.payType) }}</span>
+              </div>
+              <div class="info-item" v-if="currentOrder.payTime">
+                <span class="label">支付时间</span>
+                <span class="value">{{ formatTime(currentOrder.payTime) }}</span>
+              </div>
+              <div class="info-item" v-if="currentOrder.tradeNo">
+                <span class="label">交易流水</span>
+                <span class="value">{{ currentOrder.tradeNo }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Visitor Info -->
+          <div class="detail-section" v-if="currentOrder.orderItemVOList && currentOrder.orderItemVOList.length">
+            <div class="section-title">出行人信息</div>
+            <div class="visitor-list">
+              <div class="visitor-header">
+                <span class="vh-name">姓名</span>
+                <span class="vh-id">身份证号</span>
+                <span class="vh-sku">票种/房型</span>
+              </div>
+              <div v-for="(item, idx) in currentOrder.orderItemVOList" :key="idx" class="visitor-row">
+                <div class="visitor-name">{{ item.visitorName }}</div>
+                <div class="visitor-id">{{ item.visitorIdCard }}</div>
+                <div class="visitor-sku">{{ item.skuName }}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Price Info -->
+          <div class="detail-section price-section">
+            <div class="price-row-final">
+              <span class="label">订单总额</span>
+              <span class="amount">¥ {{ currentOrder.totalFee }}</span>
+            </div>
+          </div>
+        </div>
+        <el-empty v-else-if="!detailLoading" description="暂无详情" />
+      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="showDetailDialog = false">关闭</el-button>
+        </div>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, reactive, onMounted, computed } from 'vue'
+import HeaderBar from '../components/HeaderBar.vue'
+import { Calendar, User, CircleCheckFilled, WarningFilled, InfoFilled, Loading, Ticket, House } from '@element-plus/icons-vue'
+import { getOrderList, cancelOrder, deleteOrder, getOrderDetail, type OrderVO, type OrderDetailVO } from '../api/order'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { useRouter } from 'vue-router'
+
+const router = useRouter()
+const loading = ref(false)
+const activeTab = ref('0')
+const orders = ref<OrderVO[]>([])
+const total = ref(0)
+
+const showDetailDialog = ref(false)
+const currentOrder = ref<OrderDetailVO | null>(null)
+const detailLoading = ref(false)
+
+const queryParams = reactive({
+  pageNum: 1,
+  pageSize: 10,
+  orderStatus: 0
+})
+
+const noMore = computed(() => {
+  return orders.value.length >= total.value
+})
+
+const disabled = computed(() => loading.value || noMore.value)
+
+const loadMore = () => {
+  if (disabled.value) return
+  queryParams.pageNum++
+  fetchOrders(true)
+}
+
+const handleTabClick = (tab: any) => {
+  queryParams.orderStatus = Number(tab.props.name)
+  queryParams.pageNum = 1
+  orders.value = []
+  total.value = 0
+  fetchOrders(false)
+}
+
+const fetchOrders = async (append = false) => {
+  loading.value = true
+  try {
+    const res = await getOrderList(queryParams)
+    if (res.data && res.data.code === 200) {
+      const pageData = res.data.data
+      const newOrders = pageData.list || []
+      
+      if (append) {
+        orders.value = [...orders.value, ...newOrders]
+      } else {
+        orders.value = newOrders
+      }
+      
+      total.value = Number(pageData.total) || 0
+    }
+  } catch (error) {
+    console.error('Failed to fetch orders', error)
+  } finally {
+    loading.value = false
+  }
+}
+
+const getPayTypeText = (type: number) => {
+  if (type === 1) return '微信支付'
+  if (type === 2) return '支付宝'
+  return '未知'
+}
+
+const getStatusText = (status: number) => {
+  const map: Record<number, string> = {
+    1: '待支付',
+    2: '已支付',
+    3: '已取消',
+    4: '退款中',
+    5: '已退款',
+    6: '已完成'
+  }
+  return map[status] || '未知状态'
+}
+
+const getStatusType = (status: number) => {
+  const map: Record<number, string> = {
+    1: 'warning',
+    2: 'success',
+    3: 'info',
+    4: 'warning',
+    5: 'info',
+    6: 'success'
+  }
+  return map[status] || 'info'
+}
+
+const formatTime = (time: string) => {
+  if (!time) return ''
+  return time.replace('T', ' ')
+}
+
+const formatDate = (start: string, end?: string) => {
+  if (!start) return ''
+  const s = start.replace('T', ' ')
+  if (end) {
+    const e = end.replace('T', ' ')
+    return `${s} 至 ${e}`
+  }
+  return s
+}
+
+const getDefaultImage = (type: number) => {
+  return type === 1 
+    ? 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80' 
+    : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80'
+}
+
+const handlePay = (order: OrderVO) => {
+  ElMessage.info('跳转支付页面...')
+  // router.push(`/pay?orderId=${order.orderId}`)
+}
+
+const handleCancel = (order: OrderVO) => {
+  const text = order.status === 2 ? '确定要申请退款吗？' : '确定要取消该订单吗？'
+  ElMessageBox.confirm(text, '提示', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).then(async () => {
+    try {
+      await cancelOrder(order.orderId)
+      ElMessage.success(order.status === 2 ? '退款申请已提交' : '订单已取消')
+      // Refresh list from beginning
+      queryParams.pageNum = 1
+      orders.value = []
+      total.value = 0
+      fetchOrders(false)
+    } catch (error) {
+    }
+  })
+}
+
+const handleDelete = (order: OrderVO) => {
+  ElMessageBox.confirm('确定要删除该订单记录吗？', '提示', {
+    confirmButtonText: '删除',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).then(async () => {
+    try {
+      await deleteOrder(order.orderId)
+      ElMessage.success('订单已删除')
+      // Remove locally to maintain scroll position
+      const index = orders.value.findIndex(o => o.orderId === order.orderId)
+      if (index !== -1) {
+        orders.value.splice(index, 1)
+        total.value--
+      }
+      // If list becomes empty, trigger load? 
+      if (orders.value.length === 0) {
+         queryParams.pageNum = 1
+         fetchOrders(false)
+      }
+    } catch (error) {
+    }
+  })
+}
+
+const handleComment = (order: OrderVO) => {
+    const path = order.type === 1 ? `/scenic/${order.targetId}` : `/hotel/${order.targetId}`
+    router.push(path)
+}
+
+const goToDetail = (order: OrderVO) => {
+  const path = order.type === 1 ? `/scenic/${order.targetId}` : `/hotel/${order.targetId}`
+  router.push(path)
+}
+
+const openDetailDialog = async (order: OrderVO) => {
+  showDetailDialog.value = true
+  detailLoading.value = true
+  currentOrder.value = null
+  
+  try {
+    const res = await getOrderDetail(order.orderId)
+    if (res.data && res.data.code === 200) {
+      currentOrder.value = res.data.data
+    } else {
+      ElMessage.error(res.data?.msg || '获取详情失败')
+    }
+  } catch (e) {
+    console.error(e)
+    ElMessage.error('获取详情失败')
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+onMounted(() => {
+  fetchOrders()
+})
+</script>
+
+<style scoped>
+.my-orders-page {
+  min-height: 100vh;
+  background-color: #f5f7fa;
+  padding-bottom: 40px;
+}
+
+.main-container {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 40px 20px;
+}
+
+.page-title {
+  font-size: 28px;
+  color: #1f2937;
+  margin-bottom: 30px;
+  font-weight: 700;
+}
+
+.content-wrapper {
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  padding: 24px;
+  min-height: 600px;
+}
+
+.order-tabs :deep(.el-tabs__nav-wrap::after) {
+  height: 1px;
+  background-color: #e5e7eb;
+}
+
+.order-tabs :deep(.el-tabs__item) {
+  font-size: 16px;
+  height: 50px;
+  line-height: 50px;
+}
+
+.order-list {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.order-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  overflow: hidden;
+  transition: all 0.3s ease;
+  background: #fff;
+}
+
+.order-card:hover {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  border-color: #d1d5db;
+  transform: translateY(-2px);
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px;
+  background-color: #f9fafb;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.order-type-tag {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.order-type-tag.scenic {
+  background-color: #ecfdf5;
+  color: #059669;
+}
+
+.order-type-tag.hotel {
+  background-color: #eff6ff;
+  color: #2563eb;
+}
+
+.order-no {
+  font-family: monospace;
+}
+
+.card-body {
+  padding: 24px;
+  display: flex;
+  gap: 24px;
+  cursor: pointer;
+}
+
+.product-image {
+  width: 120px;
+  height: 90px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.product-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s;
+}
+
+.order-card:hover .product-image img {
+  transform: scale(1.05);
+}
+
+.product-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.product-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #111827;
+  margin: 0 0 8px;
+  line-height: 1.4;
+}
+
+.product-meta {
+  display: flex;
+  gap: 20px;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.meta-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.visitor-names {
+  margin-top: 8px;
+  font-size: 13px;
+  color: #9ca3af;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.product-price {
+  text-align: right;
+  align-self: center;
+}
+
+.currency {
+  font-size: 16px;
+  color: #ef4444;
+  font-weight: 600;
+}
+
+.amount {
+  font-size: 24px;
+  color: #ef4444;
+  font-weight: 700;
+}
+
+.card-footer {
+  padding: 16px 24px;
+  border-top: 1px solid #f3f4f6;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.footer-right {
+  margin-left: auto;
+  display: flex;
+  gap: 12px;
+}
+
+.pagination-container {
+  margin-top: 40px;
+  display: flex;
+  justify-content: center;
+}
+
+/* Detail Dialog Styles */
+.order-detail-dialog {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.dialog-content {
+  min-height: 200px;
+}
+
+.detail-status-banner {
+  display: flex;
+  align-items: center;
+  padding: 16px 20px;
+  border-radius: 8px;
+  margin-bottom: 24px;
+}
+
+.detail-status-banner.status-1 { background-color: #fff7e6; color: #e6a23c; } /* Pending */
+.detail-status-banner.status-2 { background-color: #f0f9eb; color: #67c23a; } /* Paid */
+.detail-status-banner.status-3 { background-color: #f4f4f5; color: #909399; } /* Cancelled */
+.detail-status-banner.status-6 { background-color: #f0f9eb; color: #67c23a; } /* Completed */
+
+.status-icon {
+  font-size: 24px;
+  margin-right: 12px;
+  display: flex;
+  align-items: center;
+}
+
+.status-text {
+  font-size: 18px;
+  font-weight: 600;
+  flex: 1;
+}
+
+.status-desc {
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.detail-section {
+  margin-bottom: 24px;
+}
+
+.section-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #303133;
+  margin-bottom: 12px;
+  padding-left: 10px;
+  border-left: 3px solid #409eff;
+  line-height: 1;
+}
+
+.product-row {
+  display: flex;
+  gap: 16px;
+  background: #f8f9fa;
+  padding: 12px;
+  border-radius: 8px;
+}
+
+.detail-thumb {
+  width: 80px;
+  height: 60px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.product-detail-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.pd-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.pd-meta {
+  font-size: 13px;
+  color: #909399;
+  display: flex;
+  align-items: center;
+}
+
+.divider {
+  margin: 0 8px;
+  color: #dcdfe6;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  background: #fff;
+}
+
+.info-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.info-item .label {
+  font-size: 12px;
+  color: #909399;
+}
+
+.info-item .value {
+  font-size: 14px;
+  color: #303133;
+  font-weight: 500;
+}
+
+.visitor-list {
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.visitor-header {
+  display: flex;
+  background-color: #f5f7fa;
+  padding: 10px 16px;
+  border-bottom: 1px solid #ebeef5;
+  font-size: 13px;
+  color: #909399;
+  font-weight: 500;
+}
+
+.visitor-row {
+  display: flex;
+  padding: 10px 16px;
+  border-bottom: 1px solid #ebeef5;
+  font-size: 13px;
+  align-items: center;
+}
+
+.visitor-row:last-child {
+  border-bottom: none;
+}
+
+.vh-name, .visitor-name {
+  width: 100px;
+}
+
+.vh-id, .visitor-id {
+  flex: 1;
+}
+
+.vh-sku, .visitor-sku {
+  width: 100px;
+  text-align: right;
+}
+
+.visitor-name {
+  font-weight: 600;
+  color: #303133;
+}
+
+.visitor-id {
+  color: #606266;
+  font-family: monospace;
+}
+
+.visitor-sku {
+  color: #909399;
+  font-size: 12px;
+}
+
+.price-section {
+  border-top: 1px solid #ebeef5;
+  padding-top: 16px;
+  margin-bottom: 0;
+}
+
+.price-row-final {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.price-row-final .label {
+  font-size: 15px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.price-row-final .amount {
+  font-size: 24px;
+  font-weight: 700;
+  color: #f56c6c;
+}
+
+.dialog-footer {
+  text-align: center;
+}
+
+.loading-more, .no-more {
+  text-align: center;
+  padding: 20px 0;
+  color: #909399;
+  font-size: 14px;
+}
+
+.loading-more .el-icon {
+  vertical-align: middle;
+  margin-right: 5px;
+}
+</style>

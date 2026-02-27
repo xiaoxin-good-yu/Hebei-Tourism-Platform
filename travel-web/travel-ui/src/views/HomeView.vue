@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import HeaderBar from '@/components/HeaderBar.vue';
 import DestinationOverlay from '@/components/DestinationOverlay.vue';
 import { ElMessage } from 'element-plus';
 import { getUserCity } from '@/api/user';
+import { getHotViewList, type ViewHotVO } from '@/api/view';
+import { getHotHotelList, type HotelHotVO } from '@/api/hotel';
 import { Search, Location, Picture, Food, OfficeBuilding } from '@element-plus/icons-vue';
 
 const router = useRouter();
 
 const activeTab = ref('destination');
+const activeRecommendTab = ref('scenic'); // For recommend tabs
 const searchKeyword = ref('');
 const showDestinationOverlay = ref(false);
 const currentDestination = ref('');
@@ -75,20 +78,56 @@ watch(showDestinationOverlay, (newVal) => {
   }
 });
 
-// 模拟数据
-const hotScenics = [
-  { id: 1, name: '承德避暑山庄', price: 120, image: 'https://images.unsplash.com/photo-1599579603668-45b682b49232?q=80&w=600&auto=format&fit=crop', desc: '中国四大名园之一' },
-  { id: 2, name: '山海关', price: 50, image: 'https://images.unsplash.com/photo-1536536982624-06c1776e0ca8?q=80&w=600&auto=format&fit=crop', desc: '天下第一关' },
-  { id: 3, name: '野三坡', price: 90, image: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?q=80&w=600&auto=format&fit=crop', desc: '北方小桂林' },
-  { id: 4, name: '北戴河', price: 0, image: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&w=600&auto=format&fit=crop', desc: '避暑胜地' },
-];
+// 热门景点数据
+const hotScenics = ref<ViewHotVO[]>([]);
 
-const hotHotels = [
-  { id: 1, name: '云端度假酒店', price: 588, image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?q=80&w=600&auto=format&fit=crop', star: 5 },
-  { id: 2, name: '山水间民宿', price: 328, image: 'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?q=80&w=600&auto=format&fit=crop', star: 4 },
-  { id: 3, name: '古城客栈', price: 188, image: 'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?q=80&w=600&auto=format&fit=crop', star: 3 },
-  { id: 4, name: '海景公寓', price: 450, image: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?q=80&w=600&auto=format&fit=crop', star: 4 },
-];
+const hotScenicGroups = computed(() => {
+  const groups = [];
+  const groupSize = 4;
+  for (let i = 0; i < hotScenics.value.length; i += groupSize) {
+    groups.push(hotScenics.value.slice(i, i + groupSize));
+  }
+  return groups;
+});
+
+const fetchHotScenics = async () => {
+  try {
+    const res = await getHotViewList();
+    if (res.code === 200 && res.data) {
+      hotScenics.value = res.data;
+    }
+  } catch (error) {
+    console.error('Failed to fetch hot scenics', error);
+  }
+};
+
+// 热门酒店数据
+const hotHotels = ref<HotelHotVO[]>([]);
+
+const hotHotelGroups = computed(() => {
+  const groups = [];
+  const groupSize = 4;
+  for (let i = 0; i < hotHotels.value.length; i += groupSize) {
+    groups.push(hotHotels.value.slice(i, i + groupSize));
+  }
+  return groups;
+});
+
+const fetchHotHotels = async () => {
+  try {
+    const res = await getHotHotelList();
+    if (res.code === 200 && res.data) {
+      hotHotels.value = res.data;
+    }
+  } catch (error) {
+    console.error('Failed to fetch hot hotels', error);
+  }
+};
+
+onMounted(() => {
+  fetchHotScenics();
+  fetchHotHotels();
+});
 
 const hotFood = [
   { id: 1, name: '驴肉火烧', price: 15, image: 'https://images.unsplash.com/photo-1563245372-f21724e3856d?q=80&w=600&auto=format&fit=crop', desc: '外酥里嫩，香而不腻' },
@@ -161,45 +200,53 @@ const themeTravels = [
             <p>为您精心挑选的热门去处</p>
           </div>
           
-          <el-tabs class="recommend-tabs">
-            <el-tab-pane label="热门景点">
-              <div class="card-grid">
-                <div v-for="item in hotScenics" :key="item.id" class="travel-card">
-                  <div class="card-image">
-                    <img :src="item.image" :alt="item.name" />
-                    <div class="card-tag">热门</div>
-                  </div>
-                  <div class="card-info">
-                    <h3>{{ item.name }}</h3>
-                    <p class="desc">{{ item.desc }}</p>
-                    <div class="card-bottom">
-                      <span class="price">¥{{ item.price }}<span class="unit">起</span></span>
-                      <el-button type="primary" size="small" plain>查看详情</el-button>
+          <el-tabs v-model="activeRecommendTab" class="recommend-tabs">
+            <el-tab-pane label="热门景点" name="scenic">
+              <div v-if="activeRecommendTab === 'scenic'">
+                <el-carousel trigger="click" height="360px" :interval="5000" indicator-position="outside" arrow="always" :pause-on-hover="false">
+                  <el-carousel-item v-for="(group, index) in hotScenicGroups" :key="index">
+                    <div class="card-grid">
+                      <div v-for="item in group" :key="item.viewId" class="travel-card">
+                        <div class="card-image">
+                          <img :src="item.imageUrl" :alt="item.viewName" />
+                          <div class="card-tag">热门</div>
+                        </div>
+                        <div class="card-info">
+                          <h3>{{ item.viewName }}</h3>
+                          <div class="card-bottom">
+                            <span class="price">¥{{ item.cost }}<span class="unit">起</span></span>
+                            <el-button type="primary" size="small" plain>查看详情</el-button>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
+                  </el-carousel-item>
+                </el-carousel>
               </div>
             </el-tab-pane>
-            <el-tab-pane label="优选酒店">
-              <div class="card-grid">
-                <div v-for="item in hotHotels" :key="item.id" class="travel-card">
-                  <div class="card-image">
-                    <img :src="item.image" :alt="item.name" />
-                  </div>
-                  <div class="card-info">
-                    <h3>{{ item.name }}</h3>
-                    <p class="star-rating">
-                      <el-icon v-for="n in item.star" :key="n" color="#FF9900"><star-filled /></el-icon>
-                    </p>
-                    <div class="card-bottom">
-                      <span class="price">¥{{ item.price }}<span class="unit">/晚</span></span>
-                      <el-button type="primary" size="small" plain>立即预订</el-button>
+            <el-tab-pane label="优选酒店" name="hotel">
+              <div v-if="activeRecommendTab === 'hotel'">
+                <el-carousel trigger="click" height="360px" :interval="5000" indicator-position="outside" arrow="always" :pause-on-hover="false">
+                  <el-carousel-item v-for="(group, index) in hotHotelGroups" :key="index">
+                    <div class="card-grid">
+                      <div v-for="item in group" :key="item.hotelId" class="travel-card">
+                        <div class="card-image">
+                          <img :src="item.imageUrl" :alt="item.hotelName" />
+                        </div>
+                        <div class="card-info">
+                          <h3>{{ item.hotelName }}</h3>
+                          <div class="card-bottom">
+                            <span class="price">¥{{ item.cost }}<span class="unit">/晚</span></span>
+                            <el-button type="primary" size="small" plain>立即预订</el-button>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
+                  </el-carousel-item>
+                </el-carousel>
               </div>
             </el-tab-pane>
-            <el-tab-pane label="地道美食">
+            <el-tab-pane label="地道美食" name="food">
               <div class="card-grid">
                 <div v-for="item in hotFood" :key="item.id" class="travel-card">
                   <div class="card-image">
@@ -475,9 +522,32 @@ const themeTravels = [
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 25px;
+  /* Add padding to avoid shadow clipping */
+  padding: 15px; 
+}
+
+/* Fix for Carousel Ghosting/Stuttering in Tabs */
+.el-carousel {
+  overflow: hidden;
+}
+
+.el-carousel__item {
+  will-change: transform;
+  backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
+  perspective: 1000px;
+  -webkit-backface-visibility: hidden;
+  -webkit-transform: translate3d(0, 0, 0);
+  -webkit-perspective: 1000px;
+}
+
+.recommend-tabs .el-tabs__content {
+  overflow: hidden; /* Prevent overflow content from bleeding */
 }
 
 .travel-card {
+  /* ... existing styles ... */
+  transform: translateZ(0); /* Force GPU layer */
   background: white;
   border-radius: 10px;
   overflow: hidden;

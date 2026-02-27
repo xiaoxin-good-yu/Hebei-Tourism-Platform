@@ -2,7 +2,10 @@ package com.content.controller;
 
 import com.common.domain.R;
 import com.common.domain.dto.PageDTO;
+import com.content.domain.dto.HotelCollectDTO;
+import com.content.domain.dto.HotelLikeDTO;
 import com.content.domain.vo.HotelDetailVO;
+import com.content.domain.vo.HotelHotVO;
 import com.content.domain.vo.HotelListVO;
 import com.content.service.HotelService;
 import io.swagger.annotations.Api;
@@ -14,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/travel/hotel")
@@ -49,7 +53,37 @@ public class HotelController {
 
     @ApiOperation("查询酒店房间类型映射")
     @GetMapping("/room")
-    Map<String, Long> getRoomTypeMapping(@RequestParam("id") String id) {
-        return hotelService.getRoomTypeMapping(id);
+    Map<String, Long> getRoomTypeMapping(@RequestParam("hotelId") String hotelId) {
+        return hotelService.getRoomTypeMapping(hotelId);
+    }
+
+    @ApiOperation("收藏酒店")
+    @PostMapping("/collect")
+    public R<Void> collectHotel(@RequestBody HotelCollectDTO dto) {
+        return R.ok(hotelService.collectHotel(dto));
+    }
+
+    @ApiOperation("判断自己是否对酒店进行收藏")
+    @GetMapping("/collect/check")
+    public R<Set<String>> checkCollection(@RequestParam("HotelIdList") List<String> HotelIdList) {
+        return R.ok(hotelService.checkCollection(HotelIdList));
+    }
+
+    @ApiOperation("查询热门酒店列表")
+    @GetMapping("/hot")
+    public R<List<HotelHotVO>> hotelHotListQuery() {
+        return R.ok(hotelService.hotelHotListQuery());
+    }
+
+    @ApiOperation("点赞酒店")
+    @PostMapping("/like")
+    public R<Void> likeHotel(@RequestBody HotelLikeDTO dto) {
+        return R.ok(hotelService.likeHotel(dto));
+    }
+
+    @ApiOperation("判断自己是否对酒店进行点赞")
+    @GetMapping("/like/check")
+    public R<Boolean> checkLike(@RequestParam("HotelId") String HotelId) {
+        return R.ok(hotelService.checkLike(HotelId));
     }
 }

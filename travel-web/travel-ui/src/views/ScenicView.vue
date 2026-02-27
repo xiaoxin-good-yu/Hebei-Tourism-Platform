@@ -93,8 +93,9 @@
                   <span v-if="item.distance" class="tag-distance">距您 {{ item.distance }}km</span>
                 </div>
               </div>
-              <div class="like-btn">
-                <el-icon><Star /></el-icon>
+              <div class="like-btn" @click="(e) => toggleCollect(e, item)" :class="{ active: item.isCollected }">
+                <el-icon v-if="item.isCollected"><StarFilled /></el-icon>
+                <el-icon v-else><Star /></el-icon>
               </div>
             </div>
             
@@ -154,10 +155,10 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
-import { Location, Search, ArrowDown, Star, LocationInformation } from '@element-plus/icons-vue'
+import { Location, Search, ArrowDown, Star, StarFilled, LocationInformation } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { getUserCity } from '@/api/user'
-import { getViewList } from '@/api/view'
+import { getViewList, collectView, checkCollection, type ViewCollectDTO } from '@/api/view'
 import type { ViewListVO } from '@/api/view'
 import defaultImage from '@/assets/images/login.jpg'
 
@@ -176,6 +177,7 @@ type Scenic = {
   free: boolean
   todayAvailable: boolean
   image: string
+  isCollected: boolean
 }
 
 const query = ref('')
@@ -283,9 +285,26 @@ const loadData = async (isLoadMore = false) => {
           is5A: false, 
           free: item.cost === '0' || !item.cost,
           todayAvailable: true,
-          image: item.url || defaultImage
+          image: item.url || defaultImage,
+          isCollected: false
         }
       })
+
+      // 获取收藏状态
+      const viewIds = newItems.map(item => item.id)
+      if (viewIds.length > 0) {
+        try {
+          const collectedRes = await checkCollection(viewIds)
+          if (collectedRes.code === 200 && collectedRes.data) {
+            const collectedSet = new Set(collectedRes.data)
+            newItems.forEach(item => {
+              item.isCollected = collectedSet.has(item.id)
+            })
+          }
+        } catch (err) {
+          console.error('Failed to check collection status', err)
+        }
+      }
 
       if (isLoadMore) {
         data.value.push(...newItems)
@@ -380,6 +399,24 @@ const toggleType = (t: string) => {
     selectedType.value = t
   }
   applyFilters()
+}
+
+const toggleCollect = async (e: Event, item: Scenic) => {
+  e.stopPropagation()
+  try {
+    const dto: ViewCollectDTO = {
+      viewId: item.id,
+      isCollect: !item.isCollected
+    }
+    const res = await collectView(dto)
+    if (res.code === 200) {
+      item.isCollected = !item.isCollected
+      ElMessage.success(item.isCollected ? '收藏成功' : '已取消收藏')
+    }
+  } catch (err) {
+    console.error('Collect failed', err)
+    ElMessage.error('操作失败')
+  }
 }
 
 const goToDetail = (id: string) => {
@@ -711,6 +748,11 @@ const goToDetail = (id: string) => {
   background: #fff;
   color: #ef4444;
   transform: scale(1.1);
+}
+
+.like-btn.active {
+  color: #e6a23c;
+  background: #fff;
 }
 
 .card-body {

@@ -4,22 +4,25 @@ import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.common.constants.ApiConstants;
+import com.common.constants.RedisConstants;
 import com.common.domain.dto.PageDTO;
 import com.common.exceptions.BadRequestException;
+import com.common.utils.CollUtils;
 import com.common.utils.StringUtils;
-import com.content.domain.po.CityCode;
-import com.content.domain.po.Hotel;
-import com.content.domain.po.HotelRoomInventory;
-import com.content.domain.po.HotelRoomType;
-import com.content.domain.vo.HotelDetailVO;
-import com.content.domain.vo.HotelListVO;
-import com.content.domain.vo.HotelVO;
+import com.common.utils.UserContext;
+import com.content.domain.dto.HotelCollectDTO;
+import com.content.domain.dto.HotelLikeDTO;
+import com.content.domain.po.*;
+import com.content.domain.vo.*;
 import com.content.mapper.HotelMapper;
 import com.content.service.CityCodeService;
 import com.content.service.HotelRoomInventoryService;
 import com.content.service.HotelRoomTypeService;
 import com.content.service.HotelService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,9 +40,18 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements HotelService{
 
+    private static final DefaultRedisScript<Long> TOGGLE_INTERACTION_SCRIPT;
+
+    static {
+        TOGGLE_INTERACTION_SCRIPT = new DefaultRedisScript<>();
+        TOGGLE_INTERACTION_SCRIPT.setLocation(new ClassPathResource("scripts/toggle_interaction.lua"));
+        TOGGLE_INTERACTION_SCRIPT.setResultType(Long.class);
+    }
+
     private final CityCodeService cityCodeService;
     private final HotelRoomTypeService hotelRoomTypeService;
     private final HotelRoomInventoryService hotelRoomInventoryService;
+    private final StringRedisTemplate redisTemplate;
 
     @Transactional
     @Override
@@ -277,13 +289,13 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
     }
 
     @Override
-    public Map<String, Long> getRoomTypeMapping(String id) {
-        if (StringUtils.isBlank(id)) {
+    public Map<String, Long> getRoomTypeMapping(String hotelId) {
+        if (StringUtils.isBlank(hotelId)) {
             throw new BadRequestException("酒店不存在");
         }
 
         Hotel hotel = this.lambdaQuery()
-                .eq(Hotel::getId, Integer.parseInt(id))
+                .eq(Hotel::getHotelId, hotelId)
                 .one();
         if (hotel == null) {
             throw new BadRequestException("酒店不存在");
@@ -299,6 +311,148 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
 
         return list.stream()
                 .collect(Collectors.toMap(HotelRoomType::getName, HotelRoomType::getId));
+    }
+
+    @Override
+    public Void collectHotel(HotelCollectDTO dto) {
+        if (StringUtils.isBlank(dto.getHotelId()) || dto.getIsCollect() == null) {
+            throw new BadRequestException("收藏内容不能为空");
+        }
+
+        String key = RedisConstants.COLLECTION_HOTEL_KEY + UserContext.getUser();
+        String countKey = RedisConstants.COLLECTION_COUNT_HOTEL_KEY;
+        String itemId = dto.getHotelId();
+        String operation = dto.getIsCollect() ? "1" : "0";
+
+        redisTemplate.execute(TOGGLE_INTERACTION_SCRIPT, Arrays.asList(key, countKey), itemId, operation);
+        return null;
+    }
+
+    @Override
+    public Set<String> checkCollection(List<String> hotelIdList) {
+        if (CollectionUtil.isEmpty(hotelIdList)) {
+            return null;
+        }
+
+        String key = RedisConstants.COLLECTION_HOTEL_KEY + UserContext.getUser();
+        Set<String> memberSet = redisTemplate.opsForSet().members(key);
+        if (CollectionUtil.isEmpty(memberSet)) {
+            return null;
+        }
+
+        Set<String> resultSet = new HashSet<>();
+        for (String viewId : memberSet) {
+            if (hotelIdList.contains(viewId)) {
+                resultSet.add(viewId);
+            }
+        }
+        return resultSet;
+    }
+
+    @Override
+    public List<HotelHotVO> hotelHotListQuery() {
+        List<HotelHotVO> hotelHotVOList = new ArrayList<>();
+
+        Set<String> hotelSet = redisTemplate.opsForZSet()
+                .reverseRange(RedisConstants.ENJOY_COUNT_HOTEL_KEY, 0, 7);
+
+        if (CollUtils.isEmpty(hotelSet)) {
+            Page<Hotel> page = this.lambdaQuery()
+                    .page(new Page<>(1, 8));
+
+            List<Hotel> hotelList = page.getRecords();
+            if (CollUtils.isNotEmpty(hotelList)) {
+                for (Hotel hotel : hotelList) {
+                    HotelHotVO hotelHotVO = new HotelHotVO();
+                    hotelHotVO.setHotelId(hotel.getHotelId());
+                    hotelHotVO.setHotelName(hotel.getName());
+                    String imageUrl = hotel.getImageUrl();
+                    if (StringUtils.isNotBlank(imageUrl)) {
+                        hotelHotVO.setImageUrl(imageUrl.split(",")[0]);
+                    }
+                    hotelHotVO.setCost(hotel.getCost());
+                    hotelHotVOList.add(hotelHotVO);
+                }
+            }
+            return hotelHotVOList;
+        }
+
+        if (CollUtils.isNotEmpty(hotelSet) && hotelSet.size() < 8) {
+            List<Hotel> list = this.lambdaQuery().in(Hotel::getHotelId, hotelSet)
+                    .list();
+            if (CollUtils.isNotEmpty(list)) {
+                for (Hotel hotel : list) {
+                    HotelHotVO hotelHotVO = new HotelHotVO();
+                    hotelHotVO.setHotelId(hotel.getHotelId());
+                    hotelHotVO.setHotelName(hotel.getName());
+                    String imageUrl = hotel.getImageUrl();
+                    if (StringUtils.isNotBlank(imageUrl)) {
+                        hotelHotVO.setImageUrl(imageUrl.split(",")[0]);
+                    }
+                    hotelHotVO.setCost(hotel.getCost());
+                    hotelHotVOList.add(hotelHotVO);
+                }
+            }
+
+            int pageSize = 8 - hotelSet.size();
+            Page<Hotel> page = this.lambdaQuery()
+                    .notIn(Hotel::getHotelId, hotelSet)
+                    .page(new Page<>(1, pageSize));
+
+            List<Hotel> hotelList = page.getRecords();
+            if (CollUtils.isNotEmpty(hotelList)) {
+                for (Hotel hotel : hotelList) {
+                    HotelHotVO hotelHotVO = new HotelHotVO();
+                    hotelHotVO.setHotelId(hotel.getHotelId());
+                    hotelHotVO.setHotelName(hotel.getName());
+                    String imageUrl = hotel.getImageUrl();
+                    if (StringUtils.isNotBlank(imageUrl)) {
+                        hotelHotVO.setImageUrl(imageUrl.split(",")[0]);
+                    }
+                    hotelHotVO.setCost(hotel.getCost());
+                    hotelHotVOList.add(hotelHotVO);
+                }
+            }
+            return hotelHotVOList;
+        }
+
+        List<Hotel> list = this.lambdaQuery().in(Hotel::getHotelId, hotelSet)
+                .list();
+        if (CollUtils.isNotEmpty(list)) {
+            for (Hotel hotel : list) {
+                HotelHotVO hotelHotVO = new HotelHotVO();
+                hotelHotVO.setHotelId(hotel.getHotelId());
+                hotelHotVO.setHotelName(hotel.getName());
+                String imageUrl = hotel.getImageUrl();
+                if (StringUtils.isNotBlank(imageUrl)) {
+                    hotelHotVO.setImageUrl(imageUrl.split(",")[0]);
+                }
+                hotelHotVO.setCost(hotel.getCost());
+                hotelHotVOList.add(hotelHotVO);
+            }
+        }
+        return hotelHotVOList;
+    }
+
+    @Override
+    public Void likeHotel(HotelLikeDTO dto) {
+        if (StringUtils.isBlank(dto.getHotelId()) || dto.getIsLike() == null) {
+            throw new BadRequestException("点赞内容不能为空");
+        }
+
+        String key = RedisConstants.ENJOY_HOTEL_KEY + UserContext.getUser();
+        String countKey = RedisConstants.ENJOY_COUNT_HOTEL_KEY;
+        String itemId = dto.getHotelId();
+        String operation = dto.getIsLike() ? "1" : "0";
+
+        redisTemplate.execute(TOGGLE_INTERACTION_SCRIPT, Arrays.asList(key, countKey), itemId, operation);
+        return null;
+    }
+
+    @Override
+    public Boolean checkLike(String hotelId) {
+        String key = RedisConstants.ENJOY_HOTEL_KEY + UserContext.getUser();
+        return redisTemplate.opsForSet().isMember(key, hotelId);
     }
 }
 

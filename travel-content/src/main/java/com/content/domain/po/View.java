@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 import lombok.Data;
 
 /**
- * 
+ * 游玩景点表
  * @TableName view
  */
 @TableName(value ="view")

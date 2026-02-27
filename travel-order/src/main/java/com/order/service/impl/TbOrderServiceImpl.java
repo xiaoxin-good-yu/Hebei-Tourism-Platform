@@ -1,8 +1,12 @@
 package com.order.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.common.constants.OrderConstants;
 import com.common.domain.dto.DeductStockDTO;
+import com.common.domain.dto.PageDTO;
+import com.common.exceptions.BadRequestException;
 import com.common.utils.CollUtils;
 import com.common.utils.UserContext;
 import com.order.client.ContentClient;
@@ -10,6 +14,8 @@ import com.order.domain.dto.OrderCreateDTO;
 import com.order.domain.po.TbOrder;
 import com.order.domain.po.TbOrderItem;
 import com.order.domain.po.TbPayLog;
+import com.order.domain.vo.OrderDetailVO;
+import com.order.domain.vo.OrderVO;
 import com.order.mapper.TbOrderMapper;
 import com.order.service.TbOrderItemService;
 import com.order.service.TbOrderService;
@@ -140,5 +146,119 @@ public class TbOrderServiceImpl extends ServiceImpl<TbOrderMapper, TbOrder> impl
         // TODO: 发送延时消息到 MQ，10分钟未支付自动取消订单 (这里作为面试亮点可以提到)
         
         return orderId;
+    }
+
+    @Override
+    public PageDTO<OrderVO> getOrderList(Integer pageNum, Integer orderStatus) {
+        if (pageNum == null || orderStatus == null) {
+            throw new BadRequestException("订单不存在");
+        }
+
+        Page<TbOrder> page = new Page<>();
+        if (orderStatus.equals(OrderConstants.ParamOrderStatus.ORDER_STATUS_ALL)) {
+            page = this.lambdaQuery()
+                    .eq(TbOrder::getUserId, UserContext.getUser())
+                    .page(new Page<>(pageNum, 10));
+
+        } else if (orderStatus.equals(OrderConstants.ParamOrderStatus.ORDER_STATUS_PENDING_PAYMENT)) {
+            page = this.lambdaQuery()
+                    .eq(TbOrder::getUserId, UserContext.getUser())
+                    .eq(TbOrder::getStatus, OrderConstants.OrderStatus.ORDER_STATUS_PENDING_PAYMENT)
+                    .page(new Page<>(pageNum, 10));
+
+        } else if (orderStatus.equals(OrderConstants.ParamOrderStatus.ORDER_STATUS_PENDING_USE)) {
+            page = this.lambdaQuery()
+                    .eq(TbOrder::getUserId, UserContext.getUser())
+                    .eq(TbOrder::getStatus, OrderConstants.OrderStatus.ORDER_STATUS_PAID)
+                    .page(new Page<>(pageNum, 10));
+
+        } else if (orderStatus.equals(OrderConstants.ParamOrderStatus.ORDER_STATUS_COMPLETED)) {
+            page = this.lambdaQuery()
+                    .eq(TbOrder::getUserId, UserContext.getUser())
+                    .eq(TbOrder::getStatus, OrderConstants.OrderStatus.ORDER_STATUS_COMPLETED)
+                    .page(new Page<>(pageNum, 10));
+
+        } else if (orderStatus.equals(OrderConstants.ParamOrderStatus.ORDER_STATUS_CANCELED)) {
+            page = this.lambdaQuery()
+                    .eq(TbOrder::getUserId, UserContext.getUser())
+                    .in(TbOrder::getStatus, OrderConstants.OrderStatus.ORDER_STATUS_CANCELED, OrderConstants.OrderStatus.ORDER_STATUS_REFUNDED)
+                    .page(new Page<>(pageNum, 10));
+        }
+
+        List<TbOrder> orderList = page.getRecords();
+
+        if (CollUtils.isEmpty(orderList)) {
+            return PageDTO.empty(new Page<>());
+        }
+
+        List<OrderVO> orderVOList = new ArrayList<>();
+        for (TbOrder tbOrder : orderList) {
+            OrderVO orderVO = new OrderVO();
+            orderVO.setOrderId(tbOrder.getId());
+            orderVO.setType(tbOrder.getType());
+            orderVO.setTargetName(tbOrder.getTargetName());
+            orderVO.setContactName(tbOrder.getContactName());
+            orderVO.setContactPhone(tbOrder.getContactPhone());
+            orderVO.setUseStartTime(tbOrder.getUseStartTime());
+            orderVO.setUseEndTime(tbOrder.getUseEndTime());
+            orderVO.setTotalNum(tbOrder.getTotalNum());
+            orderVO.setTotalFee(tbOrder.getTotalFee());
+            orderVO.setStatus(tbOrder.getStatus());
+            orderVO.setTargetId(tbOrder.getTargetId());
+            orderVO.setCreateTime(tbOrder.getCreateTime());
+            orderVOList.add(orderVO);
+        }
+        return PageDTO.of(page, orderVOList);
+    }
+
+    @Override
+    public OrderDetailVO getOrderDetail(Long orderId) {
+        if (orderId == null) {
+            throw new BadRequestException("订单不存在");
+        }
+
+        TbOrder order = this.lambdaQuery()
+                .eq(TbOrder::getId, orderId)
+                .one();
+        if (order == null) {
+            throw new BadRequestException("订单不存在");
+        }
+
+        List<TbOrderItem> orderItemList = orderItemService.lambdaQuery()
+                .eq(TbOrderItem::getOrderId, orderId)
+                .list();
+        if (CollUtils.isEmpty(orderItemList)) {
+            throw new BadRequestException("订单不存在");
+        }
+
+        OrderDetailVO orderDetailVO = new OrderDetailVO();
+        orderDetailVO.setOrderId(order.getId());
+        orderDetailVO.setType(order.getType());
+        orderDetailVO.setTargetId(order.getTargetId());
+        orderDetailVO.setTargetName(order.getTargetName());
+        orderDetailVO.setContactName(order.getContactName());
+        orderDetailVO.setContactPhone(order.getContactPhone());
+        orderDetailVO.setUseStartTime(order.getUseStartTime());
+        orderDetailVO.setUseEndTime(order.getUseEndTime());
+        orderDetailVO.setTotalNum(order.getTotalNum());
+        orderDetailVO.setTotalFee(order.getTotalFee());
+        orderDetailVO.setStatus(order.getStatus());
+        orderDetailVO.setCreateTime(order.getCreateTime());
+        orderDetailVO.setPayType(order.getPayType());
+        orderDetailVO.setTradeNo(order.getTradeNo());
+        orderDetailVO.setPayTime(order.getPayTime());
+
+        List<OrderDetailVO.OrderItemVO> orderItemVOList = new ArrayList<>();
+        for (TbOrderItem tbOrderItem : orderItemList) {
+            OrderDetailVO.OrderItemVO orderItemVO = new OrderDetailVO.OrderItemVO();
+            orderItemVO.setOrderItemId(tbOrderItem.getId());
+            orderItemVO.setSkuName(tbOrderItem.getSkuName());
+            orderItemVO.setPrice(tbOrderItem.getPrice());
+            orderItemVO.setVisitorName(tbOrderItem.getVisitorName());
+            orderItemVO.setVisitorIdCard(tbOrderItem.getVisitorIdCard());
+            orderItemVOList.add(orderItemVO);
+        }
+        orderDetailVO.setOrderItemVOList(orderItemVOList);
+        return orderDetailVO;
     }
 }
