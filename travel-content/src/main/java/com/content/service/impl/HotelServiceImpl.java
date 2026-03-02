@@ -454,6 +454,29 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
         String key = RedisConstants.ENJOY_HOTEL_KEY + UserContext.getUser();
         return redisTemplate.opsForSet().isMember(key, hotelId);
     }
+
+    @Override
+    public Map<String, String> getImageByHotelIdSet(Set<String> targetIdSet) {
+        if (CollUtils.isEmpty(targetIdSet)) {
+            return null;
+        }
+
+        List<Hotel> list = this.lambdaQuery().in(Hotel::getHotelId, targetIdSet)
+                .list();
+        if (CollUtils.isEmpty(list)) {
+            return null;
+        }
+
+        Map<String, String> resultMap = new HashMap<>();
+        for (Hotel hotel : list) {
+            String imageUrl = hotel.getImageUrl();
+            if (StringUtils.isNotBlank(imageUrl)) {
+                resultMap.put(hotel.getHotelId(), imageUrl.split(",")[0]);
+            }
+            resultMap.put(hotel.getHotelId(), imageUrl);
+        }
+        return resultMap;
+    }
 }
 
 

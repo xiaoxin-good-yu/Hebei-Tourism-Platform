@@ -10,6 +10,7 @@ import com.content.domain.vo.ViewListVO;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -34,4 +35,6 @@ public interface ViewService extends IService<View> {
     Void likeView(ViewLikeDTO dto);
 
     Boolean checkLike(String viewId);
+
+    Map<String, String> getImageByViewIdSet(Set<String> targetIdSet);
 }

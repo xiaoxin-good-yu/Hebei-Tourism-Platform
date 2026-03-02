@@ -43,7 +43,11 @@
 
               <div class="card-body" @click="goToDetail(order)">
                 <div class="product-image">
-                  <img :src="order.targetImage || getDefaultImage(order.type)" alt="Product Image" />
+                  <img 
+                    :src="order.imageUrl || order.targetImage || getDefaultImage(order.type)" 
+                    @error="handleImageError($event, order.type)"
+                    alt="Product Image" 
+                  />
                 </div>
                 <div class="product-info">
                   <h3 class="product-title">{{ order.targetName }}</h3>
@@ -364,6 +368,11 @@ const getDefaultImage = (type: number) => {
   return type === 1 
     ? 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80' 
     : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80'
+}
+
+const handleImageError = (e: Event, type: number) => {
+  const target = e.target as HTMLImageElement
+  target.src = getDefaultImage(type)
 }
 
 const handlePay = (order: OrderVO) => {

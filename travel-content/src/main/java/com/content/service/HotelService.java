@@ -38,4 +38,6 @@ public interface HotelService extends IService<Hotel> {
     Void likeHotel(HotelLikeDTO dto);
 
     Boolean checkLike(String hotelId);
+
+    Map<String, String> getImageByHotelIdSet(Set<String> targetIdSet);
 }

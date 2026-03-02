@@ -630,4 +630,26 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
         String key = RedisConstants.ENJOY_VIEW_KEY + UserContext.getUser();
         return redisTemplate.opsForSet().isMember(key, viewId);
     }
+
+    @Override
+    public Map<String, String> getImageByViewIdSet(Set<String> targetIdSet) {
+        if (CollUtils.isEmpty(targetIdSet)) {
+            return null;
+        }
+
+        List<View> list = this.lambdaQuery().in(View::getViewId, targetIdSet)
+                .list();
+        if (CollUtils.isEmpty(list)) {
+            return null;
+        }
+
+        Map<String, String> imageMap = new HashMap<>();
+        for (View view : list) {
+            String imageUrl = view.getImageUrl();
+            if (StringUtils.isNotBlank(imageUrl)) {
+                imageMap.put(view.getViewId(), imageUrl.split(",")[0]);
+            }
+        }
+        return imageMap;
+    }
 }

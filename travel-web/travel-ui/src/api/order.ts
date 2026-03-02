@@ -26,6 +26,7 @@ export interface OrderVO {
   targetId: string
   targetName: string
   targetImage?: string // 附加字段
+  imageUrl?: string // 后端返回的图片地址
   contactName: string
   contactPhone: string
   totalFee: number

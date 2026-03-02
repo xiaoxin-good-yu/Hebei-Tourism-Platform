@@ -86,4 +86,9 @@ public class HotelController {
     public R<Boolean> checkLike(@RequestParam("HotelId") String HotelId) {
         return R.ok(hotelService.checkLike(HotelId));
     }
+
+    @GetMapping("/image")
+    Map<String, String> getImageByHotelIdSet(@RequestParam("targetIdSet") Set<String> targetIdSet) {
+        return hotelService.getImageByHotelIdSet(targetIdSet);
+    }
 }

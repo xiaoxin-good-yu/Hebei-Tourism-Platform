@@ -35,4 +35,6 @@ public class OrderVO {
 
     private LocalDateTime createTime;
 
+    private String imageUrl;
+
 }

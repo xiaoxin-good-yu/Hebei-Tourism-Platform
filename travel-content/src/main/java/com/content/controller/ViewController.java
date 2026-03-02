@@ -15,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @RestController
@@ -71,6 +72,11 @@ public class ViewController {
     @GetMapping("/like/check")
     public R<Boolean> checkLike(@RequestParam("ViewId") String ViewId) {
         return R.ok(viewService.checkLike(ViewId));
+    }
+
+    @GetMapping("/image")
+    Map<String, String> getImageByViewIdSet(@RequestParam("targetIdSet") Set<String> targetIdSet) {
+        return viewService.getImageByViewIdSet(targetIdSet);
     }
 
 }

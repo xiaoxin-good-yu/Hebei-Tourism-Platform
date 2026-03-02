@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @FeignClient(value = "travel-content-service")
 public interface ContentClient {
@@ -19,4 +20,10 @@ public interface ContentClient {
 
     @GetMapping("/travel/hotel/room")
     Map<String, Long> getRoomTypeMapping(@RequestParam("hotelId") String hotelId);
+
+    @GetMapping("/travel/view/image")
+    Map<String, String> getImageByViewIdSet(@RequestParam("targetIdSet") Set<String> targetIdSet);
+
+    @GetMapping("/travel/hotel/image")
+    Map<String, String> getImageByHotelIdSet(@RequestParam("targetIdSet") Set<String> targetIdSet);
 }

@@ -27,10 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -191,6 +188,13 @@ public class TbOrderServiceImpl extends ServiceImpl<TbOrderMapper, TbOrder> impl
             return PageDTO.empty(new Page<>());
         }
 
+        Set<String> targetIdSet = orderList.stream()
+                .map(TbOrder::getTargetId).collect(Collectors.toSet());
+
+        Map<String, String> viewImageUrlMap = contentClient.getImageByViewIdSet(targetIdSet);
+
+        Map<String, String> hotelImageUrlMap = contentClient.getImageByHotelIdSet(targetIdSet);
+
         List<OrderVO> orderVOList = new ArrayList<>();
         for (TbOrder tbOrder : orderList) {
             OrderVO orderVO = new OrderVO();
@@ -206,6 +210,13 @@ public class TbOrderServiceImpl extends ServiceImpl<TbOrderMapper, TbOrder> impl
             orderVO.setStatus(tbOrder.getStatus());
             orderVO.setTargetId(tbOrder.getTargetId());
             orderVO.setCreateTime(tbOrder.getCreateTime());
+
+            if (CollUtils.isNotEmpty(viewImageUrlMap) && viewImageUrlMap.containsKey(tbOrder.getTargetId())) {
+                orderVO.setImageUrl(viewImageUrlMap.get(tbOrder.getTargetId()));
+            }
+            if (CollUtils.isNotEmpty(hotelImageUrlMap) && hotelImageUrlMap.containsKey(tbOrder.getTargetId())) {
+                orderVO.setImageUrl(hotelImageUrlMap.get(tbOrder.getTargetId()));
+            }
             orderVOList.add(orderVO);
         }
         return PageDTO.of(page, orderVOList);
