@@ -29,6 +29,9 @@ public class HotelRoomInventoryServiceImpl extends ServiceImpl<HotelRoomInventor
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deductStock(List<DeductStockDTO> list) {
+        if (list == null || list.isEmpty()) {
+            return;
+        }
         for (DeductStockDTO dto : list) {
             // 使用SQL更新保证原子性: UPDATE hotel_room_inventory SET stock = stock - ? WHERE room_type_id = ? AND date = ? AND stock >= ?
             // 这里使用 Mybatis-Plus 的 updateWrapper

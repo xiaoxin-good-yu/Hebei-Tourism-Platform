@@ -12,7 +12,9 @@ import com.common.enums.ViewDistanceTypeEnum;
 import com.common.enums.ViewSortTypeEnum;
 import com.common.enums.ViewThemeWithTypeEnum;
 import com.common.exceptions.BadRequestException;
+import com.common.exceptions.CommonException;
 import com.common.utils.*;
+import com.content.client.PointClient;
 import com.content.domain.dto.ViewCollectDTO;
 import com.content.domain.dto.ViewLikeDTO;
 import com.content.domain.po.CityCode;
@@ -42,6 +44,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @Service
@@ -62,6 +65,8 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
     private final CityCodeService cityCodeService;
 
     private final StringRedisTemplate redisTemplate;
+
+    private final PointClient pointClient;
 
     @Override
     public PageDTO<ViewListVO> viewListQuery(String name, Integer pageNum, String currentLocation, Integer type, Integer distanceType, Integer sortType) {
@@ -651,5 +656,33 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
             }
         }
         return imageMap;
+    }
+
+    @Override
+    public Void reportView(String viewId) {
+        // 生成今天的redis·key
+        Integer userId = UserContext.getUser();
+        String today = DateUtils.format(new Date(), "yyyyMMdd");
+        String key = "task:view:scenic:" + userId + ":" + today;
+
+        // 判断今天是否已经完成了任务
+        try {
+            Boolean isFinished = pointClient.checkTask(userId);
+            if (isFinished) {
+                return null;
+            }
+        } catch (Exception e) {
+            throw new CommonException("获取任务状态异常");
+        }
+
+        redisTemplate.opsForSet().add(key, viewId);
+        // 设置过期时间 (确保第二天重置)
+        redisTemplate.expire(key, 1, TimeUnit.DAYS);
+
+        Long count = redisTemplate.opsForSet().size(key);
+        if (count != null && count >= 3) {
+            return null;
+        }
+        return null;
     }
 }

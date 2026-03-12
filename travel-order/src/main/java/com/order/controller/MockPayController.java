@@ -151,9 +151,7 @@ public class MockPayController {
 
         // 取消订单逻辑
         html.append("function cancelOrder() {");
-        html.append("  if(confirm('确定要取消订单吗？')) {");
         html.append("    window.location.href = '/api/travel/mock/pay/cancel?orderId=' + orderId;");
-        html.append("  }");
         html.append("}");
 
         html.append("function updateAmount() {");

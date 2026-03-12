@@ -11,7 +11,7 @@ import { Search, Location, Picture, Food, OfficeBuilding } from '@element-plus/i
 
 const router = useRouter();
 
-const activeTab = ref('destination');
+const activeTab = ref('scenic');
 const activeRecommendTab = ref('scenic'); // For recommend tabs
 const searchKeyword = ref('');
 const showDestinationOverlay = ref(false);
@@ -19,9 +19,8 @@ const currentDestination = ref('');
 const currentFromCity = ref('定位中');
 
 const tabs = [
-  { label: '目的地', value: 'destination', icon: Location },
-  { label: '酒店', value: 'hotel', icon: OfficeBuilding },
   { label: '景点', value: 'scenic', icon: Picture },
+  { label: '酒店', value: 'hotel', icon: OfficeBuilding },
   { label: '美食', value: 'food', icon: Food }
 ];
 
@@ -32,21 +31,13 @@ const handleTabClick = (value: string) => {
 const handleSearch = () => {
   const keyword = searchKeyword.value.trim();
   
-  if (!keyword && activeTab.value !== 'destination') {
+  if (!keyword) {
      ElMessage.warning('请输入搜索关键词');
      return;
   }
 
   // 根据不同的 Tab 跳转到不同的页面
   switch (activeTab.value) {
-    case 'destination':
-      if (!keyword) {
-        ElMessage.warning('请输入目的地');
-        return;
-      }
-      currentDestination.value = keyword;
-      showDestinationOverlay.value = true;
-      break;
     case 'scenic':
       router.push({ path: '/scenic', query: { keyword } });
       break;
@@ -393,8 +384,8 @@ const themeTravels = [
 .search-tabs {
   display: flex;
   justify-content: center;
-  gap: 30px;
-  margin-bottom: 20px;
+  gap: 80px;
+  margin-bottom: 25px;
   border-bottom: 1px solid rgba(0,0,0,0.05);
   padding-bottom: 15px;
 }
@@ -402,13 +393,18 @@ const themeTravels = [
 .tab-item {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   cursor: pointer;
-  color: #666;
+  color: #555;
+  font-size: 18px;
   font-weight: 500;
-  padding-bottom: 5px;
-  border-bottom: 2px solid transparent;
+  padding-bottom: 8px;
+  border-bottom: 3px solid transparent;
   transition: all 0.3s;
+}
+
+.tab-icon {
+  font-size: 20px;
 }
 
 .tab-item:hover, .tab-item.active {

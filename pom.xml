@@ -22,6 +22,7 @@
         <module>travel-auth</module>
         <module>travel-gateway</module>
         <module>travel-order</module>
+        <module>travel-point</module>
     </modules>
 
     <properties>

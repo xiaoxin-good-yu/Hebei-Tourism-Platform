@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref, onUnmounted } from 'vue'
-import { Fold, User, Coin, SwitchButton } from '@element-plus/icons-vue'
-import { getUserInfo } from '@/api/user'
+import { onMounted, ref, computed } from 'vue'
+import { Fold, User, Coin, SwitchButton, ArrowDown } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
+import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
+const userStore = useUserStore()
 
 const showMobileMenu = ref(false)
 const toggleMobileMenu = () => {
@@ -52,57 +53,24 @@ const logout = () => {
     cancelButtonText: '取消',
     type: 'warning',
   }).then(() => {
-    localStorage.removeItem('token')
-    isLoggedIn.value = false
-    userInfo.value.nickname = '游客'
-    userInfo.value.avatar = '@/assets/images/login.jpg'
+    userStore.logout()
     ElMessage.success('退出成功')
     showMobileMenu.value = false
+    router.push('/') // Redirect to home or login page after logout
   }).catch(() => {})
 }
 
-const isLoggedIn = ref(false)
-const userInfo = ref({
-  avatar: '@/assets/images/login.jpg',
-  nickname: '游客',
-})
-const points = ref(0)
-
-const checkLoginStatus = async () => {
-  const token = localStorage.getItem('token')
-
-  if (!token) {
-    isLoggedIn.value = false
-    localStorage.removeItem('token')
-    return
-  }
-
-  isLoggedIn.value = true
-  try {
-    const res = await getUserInfo()
-    if (res.code === 200) {
-      userInfo.value.nickname = res.data.nickName || '用户'
-      userInfo.value.avatar = res.data.avatar || userInfo.value.avatar
-      points.value = res.data.points || 0
-    } else {
-      ElMessage.error(res.msg || '获取用户信息失败')
-      isLoggedIn.value = false
-      localStorage.removeItem('token')
-    }
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取用户信息失败')
-    isLoggedIn.value = false
-    localStorage.removeItem('token')
-  }
-}
+const isLoggedIn = computed(() => !!userStore.token)
+const userInfo = computed(() => userStore.userInfo || {})
+const points = computed(() => userInfo.value.points || 0)
+const nickname = computed(() => userInfo.value.nickName || '用户')
+const avatar = computed(() => userInfo.value.avatar || '') // Avatar might need handling if empty
 
 onMounted(() => {
-  checkLoginStatus()
-  window.addEventListener('storage', checkLoginStatus)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('storage', checkLoginStatus)
+  // Check/fetch user info if token exists but no user info
+  if (userStore.token && !userStore.userInfo) {
+    userStore.fetchUserInfo()
+  }
 })
 </script>
 
@@ -163,8 +131,8 @@ onUnmounted(() => {
             <div class="vertical-divider"></div>
             <el-dropdown trigger="hover" popper-class="user-dropdown">
               <div class="user-profile">
-                <el-avatar :src="userInfo.avatar" :size="32" class="user-avatar"></el-avatar>
-                <span class="username">{{ userInfo.nickname }}</span>
+                <el-avatar :src="avatar" :size="32" class="user-avatar"></el-avatar>
+                <span class="username">{{ nickname }}</span>
               </div>
               <template #dropdown>
                 <el-dropdown-menu>
@@ -317,7 +285,7 @@ onUnmounted(() => {
 .user-actions {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 20px;
 }
 
 .action-link {
@@ -327,77 +295,99 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 4px;
-  transition: color 0.3s;
+  transition: all 0.3s;
+  padding: 6px 12px;
+  border-radius: 18px;
 }
 
 .action-link:hover {
   color: #1890ff;
+  background-color: rgba(24, 144, 255, 0.08);
 }
 
 .vertical-divider {
   width: 1px;
-  height: 14px;
-  background: #e4e7ed;
+  height: 16px;
+  background: #dcdfe6;
 }
 
 .user-profile {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   cursor: pointer;
-  padding: 4px 8px;
-  border-radius: 20px;
-  transition: background 0.3s;
+  padding: 6px 12px;
+  border-radius: 24px;
+  transition: all 0.3s;
+  background: rgba(243, 244, 246, 0.5);
+  border: 1px solid transparent;
 }
 
 .user-profile:hover {
-  background: #f5f7fa;
+  background: #fff;
+  border-color: #dcdfe6;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.user-avatar {
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+  transition: transform 0.3s;
+}
+
+.user-profile:hover .user-avatar {
+  transform: scale(1.1);
 }
 
 .username {
   color: #333;
   font-size: 14px;
-  font-weight: 500;
-  max-width: 100px;
+  font-weight: 600;
+  max-width: 120px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 /* Auth Buttons */
+.auth-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .auth-link {
   color: #606266;
   text-decoration: none;
   font-size: 14px;
   font-weight: 500;
-  transition: color 0.3s;
-  padding: 0 4px;
+  transition: all 0.3s;
+  padding: 8px 16px;
+  border-radius: 20px;
 }
 
 .auth-link:hover {
   color: #1890ff;
-}
-
-.login-link {
-  margin-right: 8px;
+  background-color: rgba(24, 144, 255, 0.08);
 }
 
 .register-btn {
   text-decoration: none;
   font-size: 14px;
-  padding: 6px 20px;
-  border-radius: 18px;
+  padding: 8px 24px;
+  border-radius: 20px;
   transition: all 0.3s;
-  font-weight: 500;
-  background: #1890ff;
+  font-weight: 600;
+  background: linear-gradient(135deg, #1890ff 0%, #36cfc9 100%);
   color: white;
-  box-shadow: 0 2px 6px rgba(24, 144, 255, 0.2);
+  box-shadow: 0 4px 10px rgba(24, 144, 255, 0.3);
+  border: none;
 }
 
 .register-btn:hover {
-  background: #40a9ff;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 10px rgba(24, 144, 255, 0.3);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(24, 144, 255, 0.4);
+  filter: brightness(1.1);
 }
 
 /* Responsive */

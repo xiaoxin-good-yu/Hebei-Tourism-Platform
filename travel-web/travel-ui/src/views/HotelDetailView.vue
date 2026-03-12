@@ -1238,7 +1238,8 @@ const confirmBooking = async () => {
             price: bookingRoom.value!.price,
             visitorName: guest.name,
             visitorIdCard: guest.idCard
-        }))
+        })),
+        payType: bookingForm.value.payType
     }
 
     // 2. 创建订单

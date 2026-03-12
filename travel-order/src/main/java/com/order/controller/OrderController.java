@@ -32,4 +32,19 @@ public class OrderController {
         return R.ok(orderService.getOrderDetail(orderId));
     }
 
+    @DeleteMapping("/delete/{orderId}")
+    public R<Void> delete(@PathVariable Long orderId) {
+        return R.ok(orderService.deleteByOrderId(orderId));
+    }
+
+    @PostMapping("/cancel")
+    public R<Void> cancel(@RequestParam("orderId") Long orderId) {
+        return R.ok(orderService.cancel(orderId));
+    }
+
+    @PostMapping("/refund")
+    public R<Void> refund(@RequestParam("orderId") Long orderId) {
+        return R.ok(orderService.refund(orderId));
+    }
+
 }

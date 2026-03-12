@@ -79,4 +79,10 @@ public class ViewController {
         return viewService.getImageByViewIdSet(targetIdSet);
     }
 
+    @ApiOperation("统计用户浏览景点任务")
+    @PostMapping("/report")
+    public R<Void> reportView(@RequestParam("viewId") String viewId) {
+        return R.ok(viewService.reportView(viewId));
+    }
+
 }

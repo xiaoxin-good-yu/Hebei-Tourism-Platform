@@ -212,3 +212,36 @@ export const getHotHotelList = async (): Promise<ApiResponse<HotelHotVO[]>> => {
     throw error;
   }
 };
+
+export const getCollectionList = async (pageNum: number): Promise<ApiResponse<HotelPageResult>> => {
+  try {
+    const response = await instance.get<ApiResponse<HotelPageResult>>('/hotel/collect/list', {
+      params: { pageNum }
+    });
+    
+    // Data Adapter: Map backend HotelListVO to frontend HotelVO
+    if (response.data && response.data.data && response.data.data.list) {
+       response.data.data.list = response.data.data.list.map((item: any) => {
+           const id = item.hotelId || item.id;
+           return {
+               ...item,
+               id: id, 
+               hotelId: id,
+               hotelName: item.hotelName || item.name || '未知酒店',
+               cost: item.minPrice || item.cost || 0,
+               tags: item.characteristic ? [item.characteristic] : (item.tags || []),
+               cityName: item.cityName || item.city || '未知城市',
+               adName: item.adName || item.district || '未知区域',
+               address: item.address || '暂无地址',
+               imageUrl: item.imageUrl || '',
+               typecode: item.typeCode || item.characteristic || '舒适型',
+               rating: String(item.rating || '4.5')
+           } as HotelVO;
+       });
+    }
+
+    return response.data;
+  } catch (error) {
+    throw error;
+  }
+};

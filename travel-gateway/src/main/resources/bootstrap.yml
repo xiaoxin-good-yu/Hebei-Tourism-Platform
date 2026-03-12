@@ -32,6 +32,10 @@ spring:
           uri: lb://travel-order-service
           predicates:
             - Path=/travel/order/**, /travel/pay/**, /travel/mock/**
+        - id: travel-point
+          uri: lb://travel-point-service
+          predicates:
+            - Path=/travel/point/**
         - id: travel-content
           uri: lb://travel-content-service
           predicates:

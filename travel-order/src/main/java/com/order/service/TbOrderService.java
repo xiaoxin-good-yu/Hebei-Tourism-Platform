@@ -24,4 +24,10 @@ public interface TbOrderService extends IService<TbOrder> {
     PageDTO<OrderVO> getOrderList(Integer pageNum, Integer orderStatus);
 
     OrderDetailVO getOrderDetail(Long orderId);
+
+    Void deleteByOrderId(Long orderId);
+
+    Void cancel(Long orderId);
+
+    Void refund(Long orderId);
 }

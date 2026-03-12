@@ -15,9 +15,9 @@
       <div class="header-content">
         <div class="user-info-card">
           <div class="avatar-section">
-            <el-avatar :size="64" src="https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png" />
+            <el-avatar :size="64" :src="avatar" />
             <div class="user-details">
-              <div class="user-name">小森 <el-tag size="small" type="warning" effect="dark">黄金会员</el-tag></div>
+              <div class="user-name">{{ nickName }}</div>
               <div class="user-points">
                 <span class="points-num">{{ userPoints }}</span>
                 <span class="points-label">积分</span>
@@ -86,7 +86,7 @@
                     :disabled="task.status === 2"
                     @click="handleTask(task)"
                   >
-                    {{ task.status === 0 ? '去完成' : (task.status === 1 ? '领取' : '已完成') }}
+                    {{ task.status === 0 ? (task.id === 1 ? '去签到' : '去完成') : (task.status === 1 ? '领取' : '已完成') }}
                   </el-button>
                 </div>
               </div>
@@ -190,38 +190,282 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Check, Edit, Share, ChatLineRound, User, Present } from '@element-plus/icons-vue'
+import { sign, isSign, getSignDays, checkHotView, claimHotViewReward, claimSignReward, checkSignReward, checkHotViewReward, claimUserInfoReward, checkUserInfoReward } from '@/api/point'
+import { getUserInfo } from '@/api/user'
+import { useUserStore } from '@/stores/user'
+
+const userStore = useUserStore()
+const router = useRouter()
 
 // User Data
-const userPoints = ref(2580)
+const userPoints = ref(0)
 const checkInDays = ref(3)
 const isCheckedIn = ref(false)
+const nickName = ref('用户')
+const avatar = ref('https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png')
+
+const fetchUserInfo = async (skipProfileCheck = false) => {
+  try {
+    const res = await getUserInfo()
+    if (res.code === 200 && res.data) {
+      console.log('fetchUserInfo success', res.data)
+      userPoints.value = res.data.points || 0
+      nickName.value = res.data.nickName || '用户'
+      if (res.data.avatar) {
+        avatar.value = res.data.avatar
+      }
+      // Update store as well
+      userStore.setUserInfo(res.data)
+      if (!skipProfileCheck) {
+        checkProfileTaskStatus(res.data)
+      }
+    }
+  } catch (error) {
+    console.error('Failed to fetch user info', error)
+  }
+}
+
+const checkSignStatus = async () => {
+  try {
+    const res = await isSign()
+    if (res.code === 200) {
+      isCheckedIn.value = !!res.data
+      updateSignInTaskStatus()
+    }
+  } catch (error) {
+    console.error('Failed to check sign status', error)
+  }
+}
+
+const updateSignInTaskStatus = async () => {
+  const signInTask = tasks.value.find(t => t.id === 1)
+  if (signInTask) {
+    if (!isCheckedIn.value) {
+      signInTask.status = 0
+    } else {
+      // Check if reward is already claimed
+      try {
+        const res = await checkSignReward()
+        if (res.code === 200 && res.data) {
+          signInTask.status = 2 // Already claimed
+        } else {
+          signInTask.status = 1 // Can claim
+        }
+      } catch (e) {
+        console.error('Check sign reward failed', e)
+        signInTask.status = 1 // Fallback to claim
+      }
+    }
+  }
+}
+
+const fetchSignDays = async () => {
+  try {
+    const res = await getSignDays()
+    if (res.code === 200 && typeof res.data === 'number') {
+      checkInDays.value = res.data
+    }
+  } catch (error) {
+    console.error('Failed to fetch sign days', error)
+  }
+}
+
+const checkHotViewTaskStatus = async () => {
+  try {
+    // 1. Check if already claimed
+    let isClaimed = false
+    try {
+      // Use checkHotViewReward from backend
+      const claimedRes = await checkHotViewReward()
+      isClaimed = !!(claimedRes.code === 200 && claimedRes.data)
+      console.log('checkHotViewTaskStatus: isClaimed', isClaimed)
+    } catch (e) {
+      console.error('Check task claimed status failed', e)
+    }
+
+    const hotViewTask = tasks.value.find(t => t.id === 2)
+    if (!hotViewTask) return
+
+    if (isClaimed) {
+      hotViewTask.status = 2 // Completed
+      hotViewTask.desc = '已完成浏览任务'
+      console.log('checkHotViewTaskStatus: task marked as completed (claimed)')
+      return
+    }
+
+    // 2. Check progress
+    const res = await checkHotView()
+    if (res.code === 200) {
+      const count = res.data || 0
+      if (count >= 3) {
+        hotViewTask.status = 1 // Claim
+        hotViewTask.desc = `已浏览 ${count}/3 个热门景点`
+      } else {
+        hotViewTask.status = 0 // Go to complete
+        hotViewTask.desc = `已浏览 ${count}/3 个热门景点`
+      }
+    }
+  } catch (error) {
+    console.error('Failed to check hot view task status', error)
+  }
+}
+
+const checkProfileTaskStatus = async (userInfo: any) => {
+  const profileTask = tasks.value.find(t => t.id === 3)
+  if (!profileTask) return
+
+  // Check if reward is already claimed from backend
+  try {
+    const res = await checkUserInfoReward()
+    if (res.code === 200 && res.data) {
+      profileTask.status = 2 // Completed
+      return
+    }
+  } catch (e) {
+    console.error('Check profile reward status failed', e)
+  }
+
+  // Check completion: nickName and avatar must not be null
+  // Note: Backend might return 'null' string or actual null value, handle both if necessary
+  // Assuming standard null or empty string check
+  if (userInfo.nickName && userInfo.avatar) {
+    profileTask.status = 1 // Claim
+  } else {
+    profileTask.status = 0 // Go to complete
+  }
+}
+
+onMounted(async () => {
+  await fetchUserInfo()
+  await checkSignStatus()
+  await fetchSignDays()
+  await checkHotViewTaskStatus()
+})
 
 // Check-in
-const handleCheckIn = () => {
+const handleCheckIn = async () => {
   if (isCheckedIn.value) return
-  isCheckedIn.value = true
-  checkInDays.value++
-  userPoints.value += 10
-  ElMessage.success('签到成功！积分 +10')
+  
+  try {
+    const res = await sign()
+    if (res.code === 200) {
+      isCheckedIn.value = true
+      checkInDays.value++
+      // Refresh user info to get latest points
+      await fetchUserInfo()
+      await checkSignStatus()
+      await fetchSignDays()
+      updateSignInTaskStatus()
+      ElMessage.success('签到成功！积分 +10')
+    } else {
+      ElMessage.error(res.msg || '签到失败')
+      if (res.msg && res.msg.includes('已签到')) {
+        isCheckedIn.value = true
+        updateSignInTaskStatus()
+        await fetchSignDays()
+      }
+    }
+  } catch (error: any) {
+    console.error('Sign in failed', error)
+    if (error.response && error.response.data && error.response.data.msg) {
+      ElMessage.error(error.response.data.msg)
+      // If error indicates already signed in, update UI state
+      if (error.response.data.msg.includes('已签到')) {
+        isCheckedIn.value = true
+        updateSignInTaskStatus()
+        await fetchSignDays()
+      }
+    } else {
+      ElMessage.error('签到失败，请稍后重试')
+    }
+  }
 }
 
 // Tasks Data
 const tasks = ref([
-  { id: 1, title: '每日签到', desc: '连续签到有惊喜', reward: 10, status: 1, icon: 'Check', iconColor: '#67C23A' }, // 0:去完成 1:领取 2:已完成
+  { id: 1, title: '每日签到', desc: '连续签到有惊喜', reward: 10, status: 0, icon: 'Check', iconColor: '#67C23A' }, // 0:去签到 1:领取 2:已完成
   { id: 2, title: '浏览热门景点', desc: '浏览3个热门景点详情页', reward: 20, status: 0, icon: 'View', iconColor: '#409EFF' },
   { id: 3, title: '完善个人信息', desc: '补充昵称、头像等资料', reward: 50, status: 0, icon: 'User', iconColor: '#E6A23C' },
   { id: 4, title: '分享活动', desc: '分享活动给好友', reward: 30, status: 2, icon: 'Share', iconColor: '#F56C6C' },
 ])
 
-const handleTask = (task: any) => {
+const handleTask = async (task: any) => {
   if (task.status === 0) {
-    ElMessage.info('跳转到相关页面...')
-    // Router push logic here
+    if (task.id === 1) {
+      // For check-in task, scroll to top
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } else if (task.id === 2) {
+      // For hot view task, navigate to home (or wherever hot scenics are)
+      router.push('/') 
+    } else if (task.id === 3) {
+      // For complete profile task, navigate to profile page
+      router.push('/personal-info')
+    } else {
+      ElMessage.info('跳转到相关页面...')
+      // Router push logic here
+    }
   } else if (task.status === 1) {
+    if (task.id === 2) {
+      try {
+        const res = await claimHotViewReward()
+        if (res.code === 200) {
+          task.status = 2
+          userPoints.value += task.reward
+          ElMessage.success(`领取成功！积分 +${task.reward}`)
+        } else {
+          ElMessage.error(res.msg || '领取失败')
+        }
+      } catch (e: any) {
+        ElMessage.error(e.msg || '领取失败')
+      }
+      return
+    } else if (task.id === 1) {
+      // Daily sign-in reward claim
+      try {
+        const res = await claimSignReward()
+        if (res.code === 200) {
+          task.status = 2
+          userPoints.value += task.reward
+          ElMessage.success(`领取成功！积分 +${task.reward}`)
+          await fetchUserInfo() // Refresh points
+        } else {
+          ElMessage.error(res.msg || '领取失败')
+        }
+      } catch (e: any) {
+        ElMessage.error(e.msg || '领取失败')
+      }
+      return
+    } else if (task.id === 3) {
+       // Profile task claim
+       const userId = userStore.userInfo?.id || userStore.userInfo?.userMobile
+       if (userId) {
+          try {
+             const res = await claimUserInfoReward()
+             if (res.code === 200) {
+                localStorage.setItem(`profile_reward_claimed_${userId}`, 'true')
+                // Force update task status in the reactive array
+                const taskIndex = tasks.value.findIndex(t => t.id === 3)
+                if (taskIndex !== -1 && tasks.value[taskIndex]) {
+                   tasks.value[taskIndex]!.status = 2
+                }
+                userPoints.value += task.reward
+                ElMessage.success(`领取成功！积分 +${task.reward}`)
+                await fetchUserInfo(true) // Refresh points but skip profile status check to avoid overwrite
+             } else {
+                ElMessage.error(res.msg || '领取失败')
+             }
+          } catch (e: any) {
+             ElMessage.error(e.msg || '领取失败')
+          }
+       }
+       return
+    }
+    
     task.status = 2
     userPoints.value += task.reward
     ElMessage.success(`领取成功！积分 +${task.reward}`)

@@ -428,11 +428,24 @@
             </el-col>
           </el-row>
           
-          <div class="form-section-title">支付方式</div>
-          <el-radio-group v-model="bookingForm.payType" size="large">
-             <el-radio :label="2" border>支付宝</el-radio>
-             <el-radio :label="1" border>微信支付</el-radio>
-          </el-radio-group>
+          <!-- 支付方式 -->
+          <div class="form-section">
+            <div class="form-section-title">支付方式</div>
+            <el-radio-group v-model="bookingForm.payType" size="large" class="pay-type-group">
+               <el-radio :label="2" border class="pay-radio">
+                 <div class="pay-option">
+                   <el-icon class="pay-icon" style="color: #1678ff; font-size: 24px;"><Wallet /></el-icon>
+                   <span>支付宝</span>
+                 </div>
+               </el-radio>
+               <el-radio :label="1" border class="pay-radio">
+                 <div class="pay-option">
+                   <el-icon class="pay-icon" style="color: #09bb07; font-size: 24px;"><Wallet /></el-icon>
+                   <span>微信支付</span>
+                 </div>
+               </el-radio>
+            </el-radio-group>
+          </div>
         </el-form>
       </div>
       
@@ -535,7 +548,7 @@
 import { ref, onMounted, computed, onUnmounted, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
-import { Location, Star, StarFilled, Position, MapLocation, Pointer, ArrowLeft, Timer, Phone, Ticket, Picture, Loading, Sunny, Cloudy, Pouring, Lightning, PartlyCloudy, User, Postcard, Check, Plus, Minus, Camera, ChatDotRound, ArrowDown, ArrowUp } from '@element-plus/icons-vue'
+import { Location, Star, StarFilled, Position, MapLocation, Pointer, ArrowLeft, Timer, Phone, Ticket, Picture, Loading, Sunny, Cloudy, Pouring, Lightning, PartlyCloudy, User, Postcard, Check, Plus, Minus, Camera, ChatDotRound, ArrowDown, ArrowUp, Wallet } from '@element-plus/icons-vue'
 // 由于 Element Plus 没有 Heart 图标，这里用 Star 代替或需要自行引入
 // 为了演示，假设已存在 Heart 图标，实际代码中使用 Star 替代 Like 的心形
 const Heart = Star
@@ -543,7 +556,7 @@ const HeartWithType = StarFilled
 
 import defaultImage from '@/assets/images/login.jpg'
 import { ElMessage, type UploadRequestOptions, type UploadUserFile, type UploadFile, type UploadFiles } from 'element-plus'
-import { getViewDetail, type ViewDetailVO, collectView, checkCollection, likeView, checkLike } from '@/api/view'
+import { getViewDetail, type ViewDetailVO, collectView, checkCollection, likeView, checkLike, reportView } from '@/api/view'
 import { getCommentList, publishComment, publishReply, likeComment, checkLikes, type CommentVO, type ReplyVO, getReplyList } from '@/api/remark'
 import { uploadAvatar } from '@/api/user'
 import { createOrder, payOrder, type OrderCreateDTO } from '@/api/order'
@@ -907,6 +920,10 @@ onMounted(async () => {
     const res = await getViewDetail(id)
     if (res.data) {
       scenicData.value = res.data
+      
+      // 上报浏览任务
+      reportViewTask(id)
+
       // 获取评论列表
       fetchComments(id)
       
@@ -942,6 +959,14 @@ onMounted(async () => {
     })
   }
 })
+
+const reportViewTask = async (viewId: string) => {
+  try {
+    await reportView(viewId)
+  } catch (e) {
+    console.error('上报浏览任务失败', e)
+  }
+}
 
 onUnmounted(() => {
   if (mapInstance) {
@@ -1179,7 +1204,8 @@ const confirmBooking = async () => {
                 visitorName: visitor.name,
                 visitorIdCard: visitor.idCard
             }
-        })
+        }),
+        payType: bookingForm.value.payType || 2
     }
 
     // 创建订单
@@ -2511,11 +2537,26 @@ const submitComment = async () => {
   box-shadow: 0 2px 6px rgba(0,0,0,0.05);
 }
 
-.load-more-comments:hover {
-  background-color: #f3f4f6;
-  color: #3b82f6;
-  border-color: #3b82f6;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.15);
+.pay-type-group {
+  display: flex;
+  gap: 20px;
+}
+
+.pay-radio {
+  margin-right: 0 !important;
+  height: auto !important;
+  padding: 12px 20px !important;
+  border-radius: 8px !important;
+}
+
+.pay-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pay-icon {
+  width: 24px;
+  height: 24px;
 }
 </style>

@@ -1,5 +1,7 @@
 package com.order.domain.vo;
 
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -9,6 +11,7 @@ import java.util.List;
 @Data
 public class OrderDetailVO {
 
+    @JsonSerialize(using = ToStringSerializer.class)
     private Long orderId;
 
     private Integer type; // 1-景点 2-酒店
@@ -38,6 +41,8 @@ public class OrderDetailVO {
     private String tradeNo; //第三方支付流水号
 
     private LocalDateTime payTime; //支付时间
+
+    private String imageUrl;
 
     private List<OrderItemVO> orderItemVOList;
 

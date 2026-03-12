@@ -1,9 +1,10 @@
 <script setup>
-import { reactive, ref } from 'vue';
+import { reactive, ref, computed } from 'vue';
 import { ElMessage } from 'element-plus';
 import { useRouter } from 'vue-router';
 import { useUserStore } from '@/stores/user';
 import { User, Lock, Iphone } from '@element-plus/icons-vue';
+import LoginMascots from '@/components/LoginMascots.vue';
 
 const router = useRouter();
 const userStore = useUserStore();
@@ -13,6 +14,18 @@ const loginForm = reactive({
   phoneNumber: '',
   password: '',
 });
+
+const focusTarget = ref('none');
+const loginStatus = ref('idle');
+
+const handleFocus = (target) => {
+  focusTarget.value = target;
+  loginStatus.value = 'idle'; // Reset status on focus
+};
+
+const handleBlur = () => {
+  focusTarget.value = 'none';
+};
 
 const validatePhoneNumber = (rule, value, callback) => {
   const phoneRegex = /^1\d{10}$/;
@@ -48,15 +61,22 @@ const login = async () => {
   await loginFormRef.value.validate(async (valid) => {
     if (valid) {
       loading.value = true;
+      loginStatus.value = 'validating';
       try {
         const success = await userStore.login(loginForm.phoneNumber, loginForm.password);
         if (success) {
+          loginStatus.value = 'success';
           ElMessage.success('登录成功');
-          router.replace('/');
+          // Delay redirect slightly to show happy animation
+          setTimeout(() => {
+            router.replace('/');
+          }, 1000);
         } else {
+          loginStatus.value = 'error';
           ElMessage.error('登录失败');
         }
       } catch (error) {
+        loginStatus.value = 'error';
         if (error.response) {
           ElMessage.error(error.response.data.msg || '登录失败');
         } else {
@@ -65,6 +85,8 @@ const login = async () => {
       } finally {
         loading.value = false;
       }
+    } else {
+       loginStatus.value = 'error';
     }
   });
 };
@@ -72,8 +94,12 @@ const login = async () => {
 
 <template>
   <div class="login-container">
-    <div class="login-overlay">
-      <el-card class="login-card">
+    <div class="login-wrapper">
+      <div class="mascot-side">
+        <LoginMascots :focus-target="focusTarget" :status="loginStatus" />
+      </div>
+      
+      <div class="form-side">
         <div class="login-header">
           <h2>欢迎登录</h2>
           <p>开启您的美好旅程</p>
@@ -92,6 +118,8 @@ const login = async () => {
               v-model="loginForm.phoneNumber" 
               placeholder="请输入手机号" 
               :prefix-icon="Iphone"
+              @focus="handleFocus('username')"
+              @blur="handleBlur"
             >
               <template #prepend>+86</template>
             </el-input>
@@ -104,6 +132,8 @@ const login = async () => {
               placeholder="请输入密码" 
               :prefix-icon="Lock"
               show-password
+              @focus="handleFocus('password')"
+              @blur="handleBlur"
               @keyup.enter="login"
             />
           </el-form-item>
@@ -135,7 +165,7 @@ const login = async () => {
             <a href="#">用户协议</a> 和 <a href="#">隐私政策</a>
           </div>
         </el-form>
-      </el-card>
+      </div>
     </div>
   </div>
 </template>
@@ -144,16 +174,16 @@ const login = async () => {
 .login-container {
   height: 100vh;
   width: 100vw;
-  background-image: url('../assets/images/login.jpg');
+  /* Tree background */
+  background-image: url('../assets/images/tree.jpg');
   background-size: cover;
-  background-position: center;
+  background-position: center bottom; /* Align to bottom to show grass */
   position: relative;
   display: flex;
   justify-content: center;
   align-items: center;
 }
 
-/* Add a dark overlay to ensure text readability if needed, though we use a card */
 .login-container::before {
   content: '';
   position: absolute;
@@ -161,54 +191,64 @@ const login = async () => {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.3); /* Slight dimming of background */
-  backdrop-filter: blur(2px);
+  /* Removed blur to keep image clear, light overlay for consistency */
+  background: rgba(0, 0, 0, 0.1); 
+  z-index: 0;
 }
 
-.login-overlay {
-  z-index: 1;
-  width: 100%;
+.login-wrapper {
+  position: relative;
+  z-index: 10;
   display: flex;
-  justify-content: center;
-  padding: 20px;
+  width: 900px;
+  height: 550px;
+  background: #fff;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
 }
 
-.login-card {
-  width: 420px;
-  max-width: 95%;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.95); /* Slight transparency */
-  backdrop-filter: blur(10px);
-  border: none;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+.mascot-side {
+  flex: 1;
+  background: #f0f4f8;
+  position: relative;
+  overflow: hidden;
+}
+
+.form-side {
+  flex: 1;
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.95);
 }
 
 .login-header {
   text-align: center;
   margin-bottom: 30px;
-  margin-top: 10px;
 }
 
 .login-header h2 {
-  font-size: 28px;
+  font-size: 32px;
   color: #303133;
-  font-weight: 600;
-  margin-bottom: 8px;
+  font-weight: 700;
+  margin-bottom: 10px;
 }
 
 .login-header p {
   color: #909399;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .login-form {
-  padding: 0 10px;
+  padding: 0 20px;
 }
 
 .form-actions {
   display: flex;
   justify-content: flex-end;
-  margin-bottom: 20px;
+  margin-bottom: 25px;
 }
 
 .forgot-pwd {
@@ -223,18 +263,19 @@ const login = async () => {
 
 .login-button {
   width: 100%;
-  font-size: 16px;
-  padding: 22px 0;
+  font-size: 18px;
+  padding: 24px 0;
   font-weight: bold;
-  letter-spacing: 1px;
+  letter-spacing: 2px;
   background: linear-gradient(90deg, #ff8c00, #ff5e00);
   border: none;
-  transition: transform 0.2s, box-shadow 0.2s;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 15px rgba(255, 94, 0, 0.2);
 }
 
 .login-button:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(255, 94, 0, 0.3);
+  box-shadow: 0 8px 20px rgba(255, 94, 0, 0.3);
   background: linear-gradient(90deg, #ff9d2e, #ff701a);
 }
 
@@ -244,7 +285,7 @@ const login = async () => {
 
 .register-prompt {
   text-align: center;
-  margin-top: 10px;
+  margin-top: 20px;
   font-size: 14px;
   color: #606266;
 }
@@ -261,10 +302,11 @@ const login = async () => {
 }
 
 .agreement-text {
-  margin-top: 30px;
+  margin-top: auto;
   text-align: center;
   font-size: 12px;
   color: #909399;
+  padding-top: 20px;
 }
 
 .agreement-text a {
@@ -275,10 +317,29 @@ const login = async () => {
 :deep(.el-input__wrapper) {
   box-shadow: 0 0 0 1px #dcdfe6 inset;
   border-radius: 8px;
-  padding: 8px 15px;
+  padding: 10px 15px;
+  background-color: #f5f7fa;
+  transition: all 0.3s;
 }
 
-:deep(.el-input__wrapper:hover), :deep(.el-input__wrapper.is-focus) {
-  box-shadow: 0 0 0 1px #ff8c00 inset;
+:deep(.el-input__wrapper.is-focus) {
+  background-color: #fff;
+  box-shadow: 0 0 0 1px #ff8c00 inset !important;
+}
+
+:deep(.el-input__inner) {
+  height: 28px;
+}
+
+@media (max-width: 950px) {
+  .login-wrapper {
+    width: 450px;
+    height: auto;
+    min-height: 550px;
+  }
+  
+  .mascot-side {
+    display: none;
+  }
 }
 </style>

@@ -155,3 +155,25 @@ export const getViewList = async (
   }
 };
 
+export const getCollectionList = async (pageNum: number): Promise<ApiResponse<PageDTO<ViewListVO>>> => {
+  try {
+    const response = await instance.get<ApiResponse<PageDTO<ViewListVO>>>('/view/collect/list', {
+      params: { pageNum }
+    });
+    return response.data;
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const reportView = async (viewId: string): Promise<ApiResponse<void>> => {
+  try {
+    const response = await instance.post<ApiResponse<void>>('/view/report', null, {
+      params: { viewId }
+    });
+    return response.data;
+  } catch (error) {
+    throw error;
+  }
+};
+

@@ -1,5 +1,6 @@
 package com.auth.service.impl;
 
+import com.auth.client.PointClient;
 import com.auth.domain.dto.LoginUserDTO;
 import com.auth.domain.dto.UserPasswordDTO;
 import com.auth.domain.dto.UserUpdateDTO;
@@ -31,6 +32,8 @@ import java.util.List;
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements UserService {
 
     private final JwtUtils jwtUtils;
+
+    private final PointClient pointClient;
 
     @Override
     public String login(LoginUserDTO loginUserDTO) {
@@ -114,10 +117,19 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             throw new BadRequestException(ErrorInfo.Code.BAD_REQUEST, ErrorInfo.Msg.USER_NOT_EXISTS);
         }
 
+        Integer points;
+        try {
+            points = pointClient.getUserPoints(userId);
+        } catch (Exception e) {
+            log.error("获取用户积分失败", e);
+            throw new BadRequestException("获取用户积分失败");
+        }
+
         userBaseInfoVO.setNickName(user.getNickName());
         userBaseInfoVO.setAvatar(user.getAvatar());
         userBaseInfoVO.setUserName(user.getName());
         userBaseInfoVO.setUserMobile(user.getMobile());
+        userBaseInfoVO.setPoints(points);
         return userBaseInfoVO;
     }
 

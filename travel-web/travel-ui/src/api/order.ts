@@ -10,6 +10,7 @@ export interface OrderCreateDTO {
   useStartTime: string // YYYY-MM-DD HH:mm:ss
   useEndTime: string // YYYY-MM-DD HH:mm:ss
   items: OrderItemDTO[]
+  payType: number // 1-微信 2-支付宝
 }
 
 export interface OrderItemDTO {
@@ -77,15 +78,25 @@ export function getOrderList(params?: any) {
 // 取消订单
 export function cancelOrder(orderId: string | number) {
   return request({
-    url: `/order/cancel/${orderId}`,
-    method: 'post'
+    url: '/order/cancel',
+    method: 'post',
+    params: { orderId }
+  })
+}
+
+// 申请退款
+export function refundOrder(orderId: string | number) {
+  return request({
+    url: '/order/refund',
+    method: 'post',
+    params: { orderId }
   })
 }
 
 // 删除订单
 export function deleteOrder(orderId: string | number) {
   return request({
-    url: `/order/${orderId}`,
+    url: `/order/delete/${orderId}`,
     method: 'delete'
   })
 }
@@ -96,6 +107,7 @@ export interface OrderDetailVO {
   targetId: string
   targetName: string
   targetImage?: string
+  imageUrl?: string // 后端返回的图片地址
   contactName: string
   contactPhone: string
   useStartTime: string

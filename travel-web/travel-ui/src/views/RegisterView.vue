@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus';
 import { register as userRegister } from '@/api/user.ts';
 import { useRouter } from 'vue-router';
 import { Lock, Iphone } from '@element-plus/icons-vue';
+import LoginMascots from '@/components/LoginMascots.vue';
 
 const router = useRouter();
 const registerFormRef = ref();
@@ -13,6 +14,18 @@ const registerForm = reactive({
   password: '',
   confirmPassword: '',
 });
+
+const focusTarget = ref('none');
+const registerStatus = ref('idle');
+
+const handleFocus = (target) => {
+  focusTarget.value = target;
+  registerStatus.value = 'idle';
+};
+
+const handleBlur = () => {
+  focusTarget.value = 'none';
+};
 
 const validatePhoneNumber = (rule, value, callback) => {
   const phoneRegex = /^1[0-9]{10}$/;
@@ -60,15 +73,21 @@ const register = async () => {
   await registerFormRef.value.validate(async (valid) => {
     if (valid) {
       loading.value = true;
+      registerStatus.value = 'validating';
       try {
         const response = await userRegister(registerForm.phoneNumber, registerForm.password);
         if (response.code === 200) {
+          registerStatus.value = 'success';
           ElMessage.success('注册成功');
-          router.push('/login');
+          setTimeout(() => {
+            router.push('/login');
+          }, 1000);
         } else {
+          registerStatus.value = 'error';
           ElMessage.error(response.msg || '注册失败');
         }
       } catch (error) {
+        registerStatus.value = 'error';
         if (error.response) {
           ElMessage.error(error.response.data.msg || '注册失败');
         } else {
@@ -77,6 +96,8 @@ const register = async () => {
       } finally {
         loading.value = false;
       }
+    } else {
+      registerStatus.value = 'error';
     }
   });
 };
@@ -84,8 +105,12 @@ const register = async () => {
 
 <template>
   <div class="register-container">
-    <div class="register-overlay">
-      <el-card class="register-card">
+    <div class="register-wrapper">
+      <div class="mascot-side">
+        <LoginMascots :focus-target="focusTarget" :status="registerStatus" />
+      </div>
+      
+      <div class="form-side">
         <div class="register-header">
           <h2>用户注册</h2>
           <p>加入我们，开启精彩旅程</p>
@@ -103,6 +128,8 @@ const register = async () => {
               v-model="registerForm.phoneNumber" 
               placeholder="请输入手机号" 
               :prefix-icon="Iphone"
+              @focus="handleFocus('username')"
+              @blur="handleBlur"
             >
               <template #prepend>+86</template>
             </el-input>
@@ -115,6 +142,8 @@ const register = async () => {
               placeholder="请设置密码 (6-20位字母和数字)" 
               :prefix-icon="Lock"
               show-password
+              @focus="handleFocus('password')"
+              @blur="handleBlur"
             />
           </el-form-item>
           
@@ -125,6 +154,8 @@ const register = async () => {
               placeholder="请确认密码" 
               :prefix-icon="Lock"
               show-password
+              @focus="handleFocus('password')"
+              @blur="handleBlur"
               @keyup.enter="register"
             />
           </el-form-item>
@@ -151,7 +182,7 @@ const register = async () => {
             <a href="#">用户服务协议</a> 和 <a href="#">隐私政策</a>
           </div>
         </el-form>
-      </el-card>
+      </div>
     </div>
   </div>
 </template>
@@ -160,9 +191,10 @@ const register = async () => {
 .register-container {
   height: 100vh;
   width: 100vw;
-  background-image: url('../assets/images/login.jpg');
+  /* Tree background */
+  background-image: url('../assets/images/tree.jpg');
   background-size: cover;
-  background-position: center;
+  background-position: center bottom; /* Align to bottom to show grass */
   position: relative;
   display: flex;
   justify-content: center;
@@ -176,65 +208,75 @@ const register = async () => {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.3);
-  backdrop-filter: blur(2px);
+  background: rgba(0, 0, 0, 0.1); 
+  z-index: 0;
 }
 
-.register-overlay {
-  z-index: 1;
-  width: 100%;
+.register-wrapper {
+  position: relative;
+  z-index: 10;
   display: flex;
-  justify-content: center;
-  padding: 20px;
+  width: 900px;
+  height: 550px;
+  background: #fff;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
 }
 
-.register-card {
-  width: 420px;
-  max-width: 95%;
-  border-radius: 16px;
+.mascot-side {
+  flex: 1;
+  background: #f0f4f8;
+  position: relative;
+  overflow: hidden;
+}
+
+.form-side {
+  flex: 1;
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  border: none;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
 }
 
 .register-header {
   text-align: center;
   margin-bottom: 30px;
-  margin-top: 10px;
 }
 
 .register-header h2 {
-  font-size: 28px;
+  font-size: 32px;
   color: #303133;
-  font-weight: 600;
-  margin-bottom: 8px;
+  font-weight: 700;
+  margin-bottom: 10px;
 }
 
 .register-header p {
   color: #909399;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .register-form {
-  padding: 0 10px;
+  padding: 0 20px;
 }
 
 .register-button {
   width: 100%;
-  font-size: 16px;
-  padding: 22px 0;
+  font-size: 18px;
+  padding: 24px 0;
   font-weight: bold;
-  letter-spacing: 1px;
+  letter-spacing: 2px;
   background: linear-gradient(90deg, #ff8c00, #ff5e00);
   border: none;
-  transition: transform 0.2s, box-shadow 0.2s;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 15px rgba(255, 94, 0, 0.2);
   margin-top: 10px;
 }
 
 .register-button:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(255, 94, 0, 0.3);
+  box-shadow: 0 8px 20px rgba(255, 94, 0, 0.3);
   background: linear-gradient(90deg, #ff9d2e, #ff701a);
 }
 
@@ -244,7 +286,7 @@ const register = async () => {
 
 .login-prompt {
   text-align: center;
-  margin-top: 10px;
+  margin-top: 20px;
   font-size: 14px;
   color: #606266;
 }
@@ -261,10 +303,11 @@ const register = async () => {
 }
 
 .agreement-text {
-  margin-top: 30px;
+  margin-top: auto;
   text-align: center;
   font-size: 12px;
   color: #909399;
+  padding-top: 20px;
 }
 
 .agreement-text a {
@@ -275,10 +318,29 @@ const register = async () => {
 :deep(.el-input__wrapper) {
   box-shadow: 0 0 0 1px #dcdfe6 inset;
   border-radius: 8px;
-  padding: 8px 15px;
+  padding: 10px 15px;
+  background-color: #f5f7fa;
+  transition: all 0.3s;
 }
 
-:deep(.el-input__wrapper:hover), :deep(.el-input__wrapper.is-focus) {
-  box-shadow: 0 0 0 1px #ff8c00 inset;
+:deep(.el-input__wrapper.is-focus) {
+  background-color: #fff;
+  box-shadow: 0 0 0 1px #ff8c00 inset !important;
+}
+
+:deep(.el-input__inner) {
+  height: 28px;
+}
+
+@media (max-width: 950px) {
+  .register-wrapper {
+    width: 450px;
+    height: auto;
+    min-height: 550px;
+  }
+  
+  .mascot-side {
+    display: none;
+  }
 }
 </style>

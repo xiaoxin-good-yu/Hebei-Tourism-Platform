@@ -13,5 +13,5 @@ public class UserBaseInfoVO {
 
     private String avatar;
 
-    private double points;
+    private Integer points;
 }

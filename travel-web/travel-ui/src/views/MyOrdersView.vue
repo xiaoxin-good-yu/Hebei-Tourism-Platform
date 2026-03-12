@@ -173,7 +173,7 @@
           <div class="detail-section">
             <div class="section-title">商品信息</div>
             <div class="product-row">
-              <el-image :src="currentOrder.targetImage || getDefaultImage(currentOrder.type)" class="detail-thumb" fit="cover" />
+              <el-image :src="currentOrder.imageUrl || currentOrder.targetImage || getDefaultImage(currentOrder.type)" class="detail-thumb" fit="cover" />
               <div class="product-detail-info">
                 <div class="pd-name">{{ currentOrder.targetName }}</div>
                 <div class="pd-meta">
@@ -246,6 +246,7 @@
       <template #footer>
         <div class="dialog-footer">
           <el-button @click="showDetailDialog = false">关闭</el-button>
+          <el-button v-if="currentOrder && currentOrder.status === 1" type="primary" @click="confirmPay">立即支付</el-button>
         </div>
       </template>
     </el-dialog>
@@ -256,7 +257,7 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import HeaderBar from '../components/HeaderBar.vue'
 import { Calendar, User, CircleCheckFilled, WarningFilled, InfoFilled, Loading, Ticket, House } from '@element-plus/icons-vue'
-import { getOrderList, cancelOrder, deleteOrder, getOrderDetail, type OrderVO, type OrderDetailVO } from '../api/order'
+import { getOrderList, cancelOrder, refundOrder, deleteOrder, getOrderDetail, payOrder, type OrderVO, type OrderDetailVO } from '../api/order'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
 
@@ -376,8 +377,33 @@ const handleImageError = (e: Event, type: number) => {
 }
 
 const handlePay = (order: OrderVO) => {
-  ElMessage.info('跳转支付页面...')
-  // router.push(`/pay?orderId=${order.orderId}`)
+  openDetailDialog(order)
+}
+
+const confirmPay = async () => {
+  if (!currentOrder.value) return
+  
+  try {
+    const payType = currentOrder.value.payType || 2 // 默认支付宝
+    const res = await payOrder(currentOrder.value.orderId, payType)
+    
+    if (res.data.code === 200) {
+      const payUrl = res.data.data
+      if (payUrl) {
+        window.open(payUrl, '_blank')
+        showDetailDialog.value = false
+        // 刷新列表
+        fetchOrders(false)
+      } else {
+        ElMessage.error('支付链接获取失败')
+      }
+    } else {
+      ElMessage.error(res.data.msg || '发起支付失败')
+    }
+  } catch (e: any) {
+    console.error(e)
+    ElMessage.error(e.response?.data?.msg || '支付异常')
+  }
 }
 
 const handleCancel = (order: OrderVO) => {
@@ -388,8 +414,15 @@ const handleCancel = (order: OrderVO) => {
     type: 'warning'
   }).then(async () => {
     try {
-      await cancelOrder(order.orderId)
-      ElMessage.success(order.status === 2 ? '退款申请已提交' : '订单已取消')
+      if (order.status === 2) {
+        // 已支付状态 -> 申请退款
+        await refundOrder(order.orderId)
+        ElMessage.success('退款申请已提交')
+      } else {
+        // 待支付状态 -> 取消订单
+        await cancelOrder(order.orderId)
+        ElMessage.success('订单已取消')
+      }
       // Refresh list from beginning
       queryParams.pageNum = 1
       orders.value = []

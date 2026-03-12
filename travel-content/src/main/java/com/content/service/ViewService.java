@@ -37,4 +37,6 @@ public interface ViewService extends IService<View> {
     Boolean checkLike(String viewId);
 
     Map<String, String> getImageByViewIdSet(Set<String> targetIdSet);
+
+    Void reportView(String viewId);
 }

@@ -1,5 +1,6 @@
 package com.order.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -104,6 +105,7 @@ public class TbOrderServiceImpl extends ServiceImpl<TbOrderMapper, TbOrder> impl
         order.setUseStartTime(dto.getUseStartTime());
         order.setUseEndTime(dto.getUseEndTime());
         order.setTotalNum(dto.getItems().size());
+        order.setPayType(dto.getPayType());
         
         // 计算总价
         BigDecimal totalFee = dto.getItems().stream()
@@ -191,9 +193,19 @@ public class TbOrderServiceImpl extends ServiceImpl<TbOrderMapper, TbOrder> impl
         Set<String> targetIdSet = orderList.stream()
                 .map(TbOrder::getTargetId).collect(Collectors.toSet());
 
-        Map<String, String> viewImageUrlMap = contentClient.getImageByViewIdSet(targetIdSet);
+        Map<String, String> viewImageUrlMap;
+        try {
+            viewImageUrlMap = contentClient.getImageByViewIdSet(targetIdSet);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
 
-        Map<String, String> hotelImageUrlMap = contentClient.getImageByHotelIdSet(targetIdSet);
+        Map<String, String> hotelImageUrlMap;
+        try {
+            hotelImageUrlMap = contentClient.getImageByHotelIdSet(targetIdSet);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
 
         List<OrderVO> orderVOList = new ArrayList<>();
         for (TbOrder tbOrder : orderList) {
@@ -242,10 +254,28 @@ public class TbOrderServiceImpl extends ServiceImpl<TbOrderMapper, TbOrder> impl
             throw new BadRequestException("订单不存在");
         }
 
+        String targetId = order.getTargetId();
+        Set<String> targetIdSet = new HashSet<>();
+        targetIdSet.add(targetId);
+
+        Map<String, String> viewImageUrlMap;
+        try {
+            viewImageUrlMap = contentClient.getImageByViewIdSet(targetIdSet);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+
+        Map<String, String> hotelImageUrlMap;
+        try {
+            hotelImageUrlMap = contentClient.getImageByHotelIdSet(targetIdSet);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+
         OrderDetailVO orderDetailVO = new OrderDetailVO();
         orderDetailVO.setOrderId(order.getId());
         orderDetailVO.setType(order.getType());
-        orderDetailVO.setTargetId(order.getTargetId());
+        orderDetailVO.setTargetId(targetId);
         orderDetailVO.setTargetName(order.getTargetName());
         orderDetailVO.setContactName(order.getContactName());
         orderDetailVO.setContactPhone(order.getContactPhone());
@@ -259,6 +289,13 @@ public class TbOrderServiceImpl extends ServiceImpl<TbOrderMapper, TbOrder> impl
         orderDetailVO.setTradeNo(order.getTradeNo());
         orderDetailVO.setPayTime(order.getPayTime());
 
+        if (CollUtils.isNotEmpty(viewImageUrlMap) && viewImageUrlMap.containsKey(targetId)) {
+            orderDetailVO.setImageUrl(viewImageUrlMap.get(targetId));
+        }
+        if (CollUtils.isNotEmpty(hotelImageUrlMap) && hotelImageUrlMap.containsKey(targetId)) {
+            orderDetailVO.setImageUrl(hotelImageUrlMap.get(targetId));
+        }
+
         List<OrderDetailVO.OrderItemVO> orderItemVOList = new ArrayList<>();
         for (TbOrderItem tbOrderItem : orderItemList) {
             OrderDetailVO.OrderItemVO orderItemVO = new OrderDetailVO.OrderItemVO();
@@ -271,5 +308,94 @@ public class TbOrderServiceImpl extends ServiceImpl<TbOrderMapper, TbOrder> impl
         }
         orderDetailVO.setOrderItemVOList(orderItemVOList);
         return orderDetailVO;
+    }
+
+    @Override
+    @Transactional
+    public Void deleteByOrderId(Long orderId) {
+        this.removeById(orderId);
+
+        orderItemService.remove(new QueryWrapper<TbOrderItem>().eq("order_id", orderId));
+        return null;
+    }
+
+    @Override
+    public Void cancel(Long orderId) {
+        // 恢复库存
+        restoreInventory(orderId);
+
+        // 更新订单状态
+        this.lambdaUpdate()
+                .eq(TbOrder::getId, orderId)
+                .set(TbOrder::getStatus, OrderConstants.OrderStatus.ORDER_STATUS_CANCELED)
+                .update();
+        return null;
+    }
+
+    private void restoreInventory(Long orderId) {
+        TbOrder order = this.lambdaQuery()
+                .eq(TbOrder::getId, orderId)
+                .one();
+        if (order != null && Objects.equals(order.getType(), 2)) {
+            String targetId = order.getTargetId();
+
+            Map<String, Long> roomTypeMapping = new HashMap<>();
+            try {
+                roomTypeMapping = contentClient.getRoomTypeMapping(targetId);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+
+            LocalDateTime useStartTime = order.getUseStartTime();
+            LocalDateTime useEndTime = order.getUseEndTime();
+            long days = ChronoUnit.DAYS.between(useStartTime.toLocalDate(), useEndTime.toLocalDate());
+
+            List<TbOrderItem> orderItemList = orderItemService.lambdaQuery()
+                    .eq(TbOrderItem::getOrderId, orderId)
+                    .list();
+
+            List<DeductStockDTO> list = new ArrayList<>();
+            for (TbOrderItem orderItem : orderItemList) {
+                for (long day = 0; day < days; day++) {
+                    DeductStockDTO deductStockDTO = new DeductStockDTO();
+                    if (CollUtils.isNotEmpty(roomTypeMapping) && roomTypeMapping.containsKey(orderItem.getSkuName())) {
+                        deductStockDTO.setRoomTypeId(roomTypeMapping.get(orderItem.getSkuName()));
+                    }
+                    deductStockDTO.setDate(useStartTime.toLocalDate().plusDays(day));
+                    deductStockDTO.setCount(-1); // 每次恢复1间
+                    list.add(deductStockDTO);
+                }
+            }
+
+            if (CollUtils.isNotEmpty(list)) {
+                try {
+                    contentClient.deductStock(list);
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        }
+    }
+
+    @Override
+    public Void refund(Long orderId) {
+        TbOrder order = this.lambdaQuery()
+                .eq(TbOrder::getId, orderId)
+                .one();
+        if (order == null || !Objects.equals(order.getStatus(), OrderConstants.OrderStatus.ORDER_STATUS_PAID)) {
+            throw new BadRequestException("订单不存在");
+        }
+
+        // 退款逻辑,由于模拟支付,暂不实现
+        // todo 回归积分
+
+        // 恢复库存
+        restoreInventory(orderId);
+        // 更新订单状态
+        this.lambdaUpdate()
+                .eq(TbOrder::getId, orderId)
+                .set(TbOrder::getStatus, OrderConstants.OrderStatus.ORDER_STATUS_REFUNDED)
+                .update();
+        return null;
     }
 }

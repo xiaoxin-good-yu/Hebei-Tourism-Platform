@@ -13,6 +13,7 @@ public class OrderCreateDTO {
     private String targetName;
     private String contactName;
     private String contactPhone;
+    private Integer payType; // 1-微信 2-支付宝
     
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime useStartTime;

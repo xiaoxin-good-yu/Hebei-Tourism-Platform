@@ -2,6 +2,7 @@ package com.common.utils;
 
 import cn.hutool.core.date.LocalDateTimeUtil;
 
+import java.text.SimpleDateFormat;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -148,5 +149,18 @@ public class DateUtils extends LocalDateTimeUtil {
         }
         // 4.返回结果
         return days;
+    }
+
+    /**
+     * 格式化Date对象
+     * @param date Date对象
+     * @param pattern 格式
+     * @return 格式化后的字符串
+     */
+    public static String format(Date date, String pattern) {
+        if (date == null) {
+            return null;
+        }
+        return new SimpleDateFormat(pattern).format(date);
     }
 }
