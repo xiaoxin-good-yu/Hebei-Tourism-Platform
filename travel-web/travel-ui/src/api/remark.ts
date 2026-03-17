@@ -62,29 +62,29 @@ export interface ReplyDTO {
 export function getCommentList(targetId: string, pageNum: number = 1) {
   return request.get<ApiResponse<PageDTO<CommentVO>>>(`/remark/list`, {
     params: { targetId, pageNum }
-  })
+  }) as unknown as Promise<ApiResponse<PageDTO<CommentVO>>>
 }
 
 // 获取二级评论列表
 export function getReplyList(targetId: string, rootId: string, pageNum: number = 1) {
   return request.get<ApiResponse<PageDTO<ReplyVO>>>(`/remark/list/second`, {
     params: { targetId, rootId, pageNum }
-  })
+  }) as unknown as Promise<ApiResponse<PageDTO<ReplyVO>>>
 }
 
 // 发布评论
 export function publishComment(data: CommentDTO) {
-  return request.post<ApiResponse<void>>(`/remark/publish`, data)
+  return request.post<ApiResponse<void>>(`/remark/publish`, data) as unknown as Promise<ApiResponse<void>>
 }
 
 // 发布回复
 export function publishReply(data: ReplyDTO) {
-  return request.post<ApiResponse<void>>(`/remark/reply`, data)
+  return request.post<ApiResponse<void>>(`/remark/reply`, data) as unknown as Promise<ApiResponse<void>>
 }
 
 // 点赞/取消点赞
 export function likeComment(data: LikeDTO) {
-  return request.post<ApiResponse<void>>(`/remark/like`, data)
+  return request.post<ApiResponse<void>>(`/remark/like`, data) as unknown as Promise<ApiResponse<void>>
 }
 
 // 批量检查点赞状态
@@ -94,5 +94,5 @@ export function checkLikes(commentIdList: string[]) {
   // 如果后端接收的是 commentIdList=1,2,3 这种格式，可以直接传
   return request.get<ApiResponse<string[]>>(`/remark/like/check`, {
     params: { commentIdList: commentIdList.join(',') }
-  })
+  }) as unknown as Promise<ApiResponse<string[]>>
 }

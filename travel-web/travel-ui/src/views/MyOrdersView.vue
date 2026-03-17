@@ -258,6 +258,7 @@ import { ref, reactive, onMounted, computed } from 'vue'
 import HeaderBar from '../components/HeaderBar.vue'
 import { Calendar, User, CircleCheckFilled, WarningFilled, InfoFilled, Loading, Ticket, House } from '@element-plus/icons-vue'
 import { getOrderList, cancelOrder, refundOrder, deleteOrder, getOrderDetail, payOrder, type OrderVO, type OrderDetailVO } from '../api/order'
+import type { ApiResponse } from '../api/request'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
 
@@ -300,10 +301,26 @@ const handleTabClick = (tab: any) => {
 const fetchOrders = async (append = false) => {
   loading.value = true
   try {
-    const res = await getOrderList(queryParams)
-    if (res.data && res.data.code === 200) {
-      const pageData = res.data.data
+    const res = await getOrderList(queryParams) as unknown as ApiResponse<any>
+    
+    let pageData: any = null
+    
+    // 情况1：返回标准的 ApiResponse { code: 200, data: { list: [...] } }
+    if (res.code === 200 && res.data) {
+       pageData = res.data
+    } 
+    // 情况2：拦截器已经解包，直接返回了 { total: 14, list: [...] }
+    else if ((res as any).list) {
+       pageData = res
+    }
+    // 情况3：拦截器返回了 res.data，但结构是 { code: 200, data: { ... } } (某些特定的 axios 配置)
+    else if ((res as any).data && (res as any).data.list) {
+       pageData = (res as any).data
+    }
+
+    if (pageData) {
       const newOrders = pageData.list || []
+      const totalCount = pageData.total || 0
       
       if (append) {
         orders.value = [...orders.value, ...newOrders]
@@ -311,7 +328,7 @@ const fetchOrders = async (append = false) => {
         orders.value = newOrders
       }
       
-      total.value = Number(pageData.total) || 0
+      total.value = Number(totalCount)
     }
   } catch (error) {
     console.error('Failed to fetch orders', error)
@@ -385,20 +402,27 @@ const confirmPay = async () => {
   
   try {
     const payType = currentOrder.value.payType || 2 // 默认支付宝
-    const res = await payOrder(currentOrder.value.orderId, payType)
+    const res = await payOrder(currentOrder.value.orderId, payType) as unknown as ApiResponse<any>
     
-    if (res.data.code === 200) {
-      const payUrl = res.data.data
-      if (payUrl) {
-        window.open(payUrl, '_blank')
-        showDetailDialog.value = false
-        // 刷新列表
-        fetchOrders(false)
-      } else {
-        ElMessage.error('支付链接获取失败')
-      }
+    // 兼容拦截器直接返回data的情况
+    let responseData = null;
+    if (res.code === 200 && res.data) {
+        responseData = res.data;
+    } else if (typeof res === 'string' && (res as string).startsWith('http')) {
+        // 如果拦截器直接返回了字符串(URL)
+        responseData = res;
+    } else if ((res as any).data) {
+         // 某些情况下可能还在 data 里
+         responseData = (res as any).data;
+    }
+
+    if (responseData) {
+      window.open(responseData, '_blank')
+      showDetailDialog.value = false
+      // 刷新列表
+      fetchOrders(false)
     } else {
-      ElMessage.error(res.data.msg || '发起支付失败')
+      ElMessage.error(res.msg || '支付链接获取失败')
     }
   } catch (e: any) {
     console.error(e)
@@ -474,11 +498,16 @@ const openDetailDialog = async (order: OrderVO) => {
   currentOrder.value = null
   
   try {
-    const res = await getOrderDetail(order.orderId)
-    if (res.data && res.data.code === 200) {
-      currentOrder.value = res.data.data
+    const res = await getOrderDetail(order.orderId) as unknown as ApiResponse<OrderDetailVO>
+    
+    // 兼容不同的响应结构
+    if (res.code === 200 && res.data) {
+      currentOrder.value = res.data
+    } else if ((res as any).orderId) {
+      // 拦截器已经解包，直接返回了对象
+      currentOrder.value = res as unknown as OrderDetailVO
     } else {
-      ElMessage.error(res.data?.msg || '获取详情失败')
+      ElMessage.error(res.msg || '获取详情失败')
     }
   } catch (e) {
     console.error(e)

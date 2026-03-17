@@ -7,6 +7,7 @@ import { ElMessage } from 'element-plus';
 import { getUserCity } from '@/api/user';
 import { getHotViewList, type ViewHotVO } from '@/api/view';
 import { getHotHotelList, type HotelHotVO } from '@/api/hotel';
+import { getRestaurantHotList, type RestaurantHotVO } from '@/api/food';
 import { Search, Location, Picture, Food, OfficeBuilding } from '@element-plus/icons-vue';
 
 const router = useRouter();
@@ -115,17 +116,33 @@ const fetchHotHotels = async () => {
   }
 };
 
+const hotFoods = ref<RestaurantHotVO[]>([]);
+
+const hotFoodGroups = computed(() => {
+  const groups = [];
+  const groupSize = 4;
+  for (let i = 0; i < hotFoods.value.length; i += groupSize) {
+    groups.push(hotFoods.value.slice(i, i + groupSize));
+  }
+  return groups;
+});
+
+const fetchHotFoods = async () => {
+  try {
+    const res = await getRestaurantHotList();
+    if (res.code === 200 && res.data) {
+      hotFoods.value = res.data;
+    }
+  } catch (error) {
+    console.error('Failed to fetch hot foods', error);
+  }
+};
+
 onMounted(() => {
   fetchHotScenics();
   fetchHotHotels();
+  fetchHotFoods();
 });
-
-const hotFood = [
-  { id: 1, name: '驴肉火烧', price: 15, image: 'https://images.unsplash.com/photo-1563245372-f21724e3856d?q=80&w=600&auto=format&fit=crop', desc: '外酥里嫩，香而不腻' },
-  { id: 2, name: '胜芳蟹', price: 88, image: 'https://images.unsplash.com/photo-1553659971-f01207815844?q=80&w=600&auto=format&fit=crop', desc: '肉质鲜美，黄满膏肥' },
-  { id: 3, name: '坝上烤全羊', price: 1280, image: 'https://images.unsplash.com/photo-1544025162-d76690b68695?q=80&w=600&auto=format&fit=crop', desc: '色泽金黄，皮酥肉嫩' },
-  { id: 4, name: '京东肉饼', price: 35, image: 'https://images.unsplash.com/photo-1626804475297-411dbe63c4df?q=80&w=600&auto=format&fit=crop', desc: '皮薄馅大，味道鲜美' },
-];
 
 const themeTravels = [
   { id: 1, name: '文化古迹', image: 'https://images.unsplash.com/photo-1599650743603-99b356973347?q=80&w=600&auto=format&fit=crop', desc: '探寻历史的足迹，感受千年的沧桑' },
@@ -194,7 +211,7 @@ const themeTravels = [
           <el-tabs v-model="activeRecommendTab" class="recommend-tabs">
             <el-tab-pane label="热门景点" name="scenic">
               <div v-if="activeRecommendTab === 'scenic'">
-                <el-carousel trigger="click" height="360px" :interval="5000" indicator-position="outside" arrow="always" :pause-on-hover="false">
+                <el-carousel trigger="click" height="360px" :interval="3000" indicator-position="outside" arrow="always" :pause-on-hover="false">
                   <el-carousel-item v-for="(group, index) in hotScenicGroups" :key="index">
                     <div class="card-grid">
                       <div v-for="item in group" :key="item.viewId" class="travel-card">
@@ -217,7 +234,7 @@ const themeTravels = [
             </el-tab-pane>
             <el-tab-pane label="优选酒店" name="hotel">
               <div v-if="activeRecommendTab === 'hotel'">
-                <el-carousel trigger="click" height="360px" :interval="5000" indicator-position="outside" arrow="always" :pause-on-hover="false">
+                <el-carousel trigger="click" height="360px" :interval="3000" indicator-position="outside" arrow="always" :pause-on-hover="false">
                   <el-carousel-item v-for="(group, index) in hotHotelGroups" :key="index">
                     <div class="card-grid">
                       <div v-for="item in group" :key="item.hotelId" class="travel-card">
@@ -238,20 +255,25 @@ const themeTravels = [
               </div>
             </el-tab-pane>
             <el-tab-pane label="地道美食" name="food">
-              <div class="card-grid">
-                <div v-for="item in hotFood" :key="item.id" class="travel-card">
-                  <div class="card-image">
-                    <img :src="item.image" :alt="item.name" />
-                  </div>
-                  <div class="card-info">
-                    <h3>{{ item.name }}</h3>
-                    <p class="desc">{{ item.desc }}</p>
-                    <div class="card-bottom">
-                      <span class="price">¥{{ item.price }}<span class="unit">/人</span></span>
-                      <el-button type="primary" size="small" plain>探索美味</el-button>
+              <div v-if="activeRecommendTab === 'food'">
+                <el-carousel trigger="click" height="360px" :interval="3000" indicator-position="outside" arrow="always" :pause-on-hover="false">
+                  <el-carousel-item v-for="(group, index) in hotFoodGroups" :key="index">
+                    <div class="card-grid">
+                      <div v-for="item in group" :key="item.restaurantId" class="travel-card">
+                        <div class="card-image">
+                          <img :src="item.imageUrl" :alt="item.restaurantName" />
+                        </div>
+                        <div class="card-info">
+                          <h3>{{ item.restaurantName }}</h3>
+                          <div class="card-bottom">
+                            <span class="price">¥{{ item.cost }}<span class="unit">/人</span></span>
+                            <el-button type="primary" size="small" plain>探索美味</el-button>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
+                  </el-carousel-item>
+                </el-carousel>
               </div>
             </el-tab-pane>
           </el-tabs>

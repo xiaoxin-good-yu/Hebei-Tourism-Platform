@@ -7,3 +7,19 @@ travel:
   map:
     web-api-key: 0fdbc5ed97d509990abc7f1916789965  #高德地图web服务 api key
 
+spring:
+  ai:
+    ollama:
+      base-url: http://localhost:11434
+      chat:
+        model: deepseek-r1:1.5b
+    openai:
+      base-url: https://dashscope.aliyuncs.com/compatible-mode
+      api-key: ${DASHSCOPE_API_KEY}
+      chat:
+        options:
+          model: qwen3.5-plus
+      embedding:
+        options:
+          model: text-embedding-v1
+

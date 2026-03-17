@@ -637,8 +637,8 @@ const fetchComments = async (id: string, isLoadMore = false) => {
   try {
     const page = isLoadMore ? commentPage.value + 1 : 1
     const res = await getCommentList(id, page)
-    if (res.data.code === 200) {
-      const data = res.data.data || { list: [], total: 0 }
+    if (res.code === 200) {
+      const data = res.data || { list: [], total: 0 }
       const list = data.list || []
       
       // 检查当前页评论的点赞状态
@@ -646,8 +646,8 @@ const fetchComments = async (id: string, isLoadMore = false) => {
       if (ids.length > 0) {
         try {
           const checkRes = await checkLikes(ids)
-          if (checkRes.data.code === 200) {
-            const likedSet = new Set(checkRes.data.data)
+          if (checkRes.code === 200) {
+            const likedSet = new Set(checkRes.data)
             list.forEach(c => {
               c.isLiked = likedSet.has(c.commentId)
             })
@@ -690,8 +690,8 @@ const fetchReplies = async (rootId: string, isLoadMore = false) => {
 
   try {
     const res = await getReplyList(route.params.id as string, rootId, page)
-    if (res.data.code === 200) {
-      const data = res.data.data || { list: [], total: 0 }
+    if (res.code === 200) {
+      const data = res.data || { list: [], total: 0 }
       const list = data.list || []
       
       // 检查回复点赞状态
@@ -699,8 +699,8 @@ const fetchReplies = async (rootId: string, isLoadMore = false) => {
       if (ids.length > 0) {
         try {
           const checkRes = await checkLikes(ids)
-          if (checkRes.data.code === 200) {
-            const likedSet = new Set(checkRes.data.data)
+          if (checkRes.code === 200) {
+            const likedSet = new Set(checkRes.data)
             list.forEach(r => {
               r.isLiked = likedSet.has(r.commentId)
             })
@@ -780,7 +780,7 @@ const submitReply = async (rootId: string) => {
       rootId: rootId
     })
 
-    if (res.data.code === 200) {
+    if (res.code === 200) {
       ElMessage.success('回复成功')
       replyContent.value = ''
       showReplyInput.value = ''
@@ -793,7 +793,7 @@ const submitReply = async (rootId: string) => {
         comment.replyCount = (comment.replyCount || 0) + 1
       }
     } else {
-      ElMessage.error(res.data.msg || '回复失败')
+      ElMessage.error(res.msg || '回复失败')
     }
   } catch (e) {
     ElMessage.error('回复出错')
@@ -1026,7 +1026,7 @@ const toggleCommentLike = async (comment: CommentVO | ReplyVO) => {
       commentId: comment.commentId
     })
     
-    if (res.data.code === 200) {
+    if (res.code === 200) {
       comment.isLiked = !isLiked
       if (comment.isLiked) {
         comment.likeCount = (comment.likeCount || 0) + 1
@@ -1036,7 +1036,7 @@ const toggleCommentLike = async (comment: CommentVO | ReplyVO) => {
         ElMessage.success('取消点赞')
       }
     } else {
-      ElMessage.error(res.data.msg || '操作失败')
+      ElMessage.error(res.msg || '操作失败')
     }
   } catch (e) {
     ElMessage.error('操作失败')
@@ -1210,14 +1210,14 @@ const confirmBooking = async () => {
 
     // 创建订单
     const createRes = await createOrder(orderDTO)
-    if (createRes.data.code === 200) {
-        const orderId = createRes.data.data
+    if (createRes.code === 200 && createRes.data) {
+        const orderId = createRes.data
         ElMessage.success('订单创建成功，正在跳转支付...')
         
         // 发起支付
         const payRes = await payOrder(orderId, bookingForm.value.payType)
-        if (payRes.data.code === 200) {
-            const payContent = payRes.data.data
+        if (payRes.code === 200 && payRes.data) {
+            const payContent = payRes.data
             
             // 无论是支付宝还是微信，模拟环境统一返回URL
             if (payContent.startsWith('http')) {
@@ -1239,10 +1239,10 @@ const confirmBooking = async () => {
             
             showBuyDialog.value = false
         } else {
-            ElMessage.error(payRes.data.msg || '发起支付失败')
+            ElMessage.error(payRes.msg || '发起支付失败')
         }
     } else {
-        ElMessage.error(createRes.data.msg || '创建订单失败')
+        ElMessage.error(createRes.msg || '创建订单失败')
     }
   } catch (e) {
       console.error(e)
@@ -1300,7 +1300,7 @@ const submitComment = async () => {
       imageUrl: uploadedImages ? uploadedImages.split(',') : []
     })
     
-    if (res.data.code === 200) {
+    if (res.code === 200) {
       ElMessage.success('评价发表成功')
       
       // 刷新列表
@@ -1311,7 +1311,7 @@ const submitComment = async () => {
       commentForm.value.rating = 5
       commentForm.value.fileList = []
     } else {
-      ElMessage.error(res.data.msg || '评价失败')
+      ElMessage.error(res.msg || '评价失败')
     }
   } catch(e) {
     console.error(e)

@@ -424,12 +424,23 @@ const fetchCity = async () => {
     if (searchForm.value.city === '定位中' && !route.query.city) {
       searchForm.value.city = locationCity.value
       selectedAdCode.value = locationAdCode.value
-      updateUrlState() // Save location to URL immediately
+      // Force update URL but do not trigger navigation/reload
+      const newQuery = {
+        ...route.query,
+        city: searchForm.value.city,
+        adCode: selectedAdCode.value
+      }
+      router.replace({ query: newQuery })
+      
+      // Explicitly trigger loadHotels with the new adCode
+      loadHotels(false)
     }
   } catch {
     if (searchForm.value.city === '定位中') {
        locationCity.value = '上海'
        searchForm.value.city = '上海'
+       selectedAdCode.value = '310100' // Default AdCode for Shanghai
+       loadHotels(false)
     }
   }
 }
@@ -646,31 +657,38 @@ watch([priceRange, hotFilters, typeFilters, brandFilters, sortType], () => {
 })
 
 onMounted(() => {
-  fetchCity()
-  getGeoLocation()
-  
-  // Restore from query params if available (when returning from detail)
+  // 1. Restore from query params if available
+  let hasQuery = false
   if (route.query.city) {
       searchForm.value.city = route.query.city as string
+      hasQuery = true
   }
   if (route.query.adCode) {
       selectedAdCode.value = route.query.adCode as string
+      hasQuery = true
   }
   if (route.query.keyword) {
     searchForm.value.keyword = route.query.keyword as string
+    hasQuery = true
   }
   if (route.query.people) {
     searchForm.value.people = route.query.people as string
+    hasQuery = true
   }
+
+  // 2. Fetch user location (Async)
+  // This will trigger loadHotels internally if NO query params exist (see fetchCity logic)
+  fetchCity()
+  getGeoLocation()
   
-  // Delay initial search slightly to allow city fetch? 
-  // Or just search with defaults.
-  // 移除自动搜索，避免与 infinite-scroll 冲突
-  // setTimeout(() => searchHotels(), 500)
-  // 如果初始为空，手动触发一次以确保有数据（如果无限滚动未触发）
-  if (!loading.value) {
+  // 3. If we have query params (restored state), we must trigger search manually here
+  // because fetchCity will skip triggering it in this case.
+  if (hasQuery && !loading.value) {
      loadHotels(false)
   }
+  
+  // If NO query params, we do NOTHING here. We wait for fetchCity to complete and trigger the search.
+  // This avoids using the default '130100' (Shijiazhuang) before the actual location (e.g. Zhangjiakou) is fetched.
 })
 
 // ... Mock Data Removed ...

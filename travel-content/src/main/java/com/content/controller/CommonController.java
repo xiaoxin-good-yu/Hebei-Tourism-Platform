@@ -56,7 +56,7 @@ public class CommonController {
 
     @ApiOperation("获取用户所在城市")
     @GetMapping("/ip/city")
-    public CityVO getCity() {
-        return commonService.getCity();
+    public R<CityVO> getCity() {
+        return R.ok(commonService.getCity());
     }
 }

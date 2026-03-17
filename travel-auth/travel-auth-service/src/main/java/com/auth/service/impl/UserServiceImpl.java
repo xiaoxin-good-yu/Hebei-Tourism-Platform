@@ -117,12 +117,11 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             throw new BadRequestException(ErrorInfo.Code.BAD_REQUEST, ErrorInfo.Msg.USER_NOT_EXISTS);
         }
 
-        Integer points;
+        Integer points = null;
         try {
             points = pointClient.getUserPoints(userId);
         } catch (Exception e) {
             log.error("获取用户积分失败", e);
-            throw new BadRequestException("获取用户积分失败");
         }
 
         userBaseInfoVO.setNickName(user.getNickName());

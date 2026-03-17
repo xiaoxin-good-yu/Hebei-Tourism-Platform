@@ -21,7 +21,7 @@ public interface TbOrderService extends IService<TbOrder> {
      */
     Long createOrder(OrderCreateDTO dto);
 
-    PageDTO<OrderVO> getOrderList(Integer pageNum, Integer orderStatus);
+    PageDTO<OrderVO> getOrderList(Integer pageNum, Integer pageSize, Integer orderStatus);
 
     OrderDetailVO getOrderDetail(Long orderId);
 

@@ -278,8 +278,8 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
                 room.setMaxPeople(hotelRoomType.getMaxPeople());
                 room.setImageUrl(hotelRoomType.getImageUrl());
                 if (CollectionUtil.isNotEmpty(hotelRoomInventoryMap) && hotelRoomInventoryMap.containsKey(hotelRoomType.getId())) {
-//                    room.setPrice(hotelRoomInventoryMap.get(hotelRoomType.getId()).getPrice());
-//                    room.setStock(hotelRoomInventoryMap.get(hotelRoomType.getId()).getStock());
+                    /*room.setPrice(hotelRoomInventoryMap.get(hotelRoomType.getId()).getPrice());
+                    room.setStock(hotelRoomInventoryMap.get(hotelRoomType.getId()).getStock());*/
                 }
                 roomList.add(room);
             }

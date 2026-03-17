@@ -1,4 +1,4 @@
-import request from './request'
+import request, { type ApiResponse } from './request'
 
 // 订单创建参数
 export interface OrderCreateDTO {
@@ -39,13 +39,19 @@ export interface OrderVO {
   items?: OrderItemDTO[]
 }
 
+export interface PageDTO<T> {
+    total: number;
+    pages: number;
+    list: T[];
+}
+
 // 创建订单
 export function createOrder(data: OrderCreateDTO) {
   return request({
     url: '/order/create',
     method: 'post',
     data
-  })
+  }) as unknown as Promise<ApiResponse<string>>
 }
 
 // 发起支付
@@ -55,7 +61,7 @@ export function payOrder(orderId: string | number, payType: number) {
     url: `/pay/${orderId}`,
     method: 'get',
     params: { payType }
-  })
+  }) as unknown as Promise<ApiResponse<string>>
 }
 
 // 查询订单状态（用于轮询）
@@ -63,7 +69,7 @@ export function getOrderStatus(orderId: string | number) {
   return request({
     url: `/order/${orderId}/status`,
     method: 'get'
-  })
+  }) as unknown as Promise<ApiResponse<number>>
 }
 
 // 获取订单列表
@@ -72,7 +78,7 @@ export function getOrderList(params?: any) {
     url: '/order/list',
     method: 'get',
     params
-  })
+  }) as unknown as Promise<ApiResponse<PageDTO<OrderVO>>>
 }
 
 // 取消订单
@@ -81,7 +87,7 @@ export function cancelOrder(orderId: string | number) {
     url: '/order/cancel',
     method: 'post',
     params: { orderId }
-  })
+  }) as unknown as Promise<ApiResponse<void>>
 }
 
 // 申请退款
@@ -90,7 +96,7 @@ export function refundOrder(orderId: string | number) {
     url: '/order/refund',
     method: 'post',
     params: { orderId }
-  })
+  }) as unknown as Promise<ApiResponse<void>>
 }
 
 // 删除订单
@@ -98,7 +104,7 @@ export function deleteOrder(orderId: string | number) {
   return request({
     url: `/order/delete/${orderId}`,
     method: 'delete'
-  })
+  }) as unknown as Promise<ApiResponse<void>>
 }
 
 export interface OrderDetailVO {
@@ -135,5 +141,5 @@ export function getOrderDetail(orderId: string | number) {
   return request({
     url: `/order/detail/${orderId}`,
     method: 'get'
-  })
+  }) as unknown as Promise<ApiResponse<OrderDetailVO>>
 }

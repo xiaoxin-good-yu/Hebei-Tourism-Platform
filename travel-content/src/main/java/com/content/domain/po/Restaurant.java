@@ -120,7 +120,7 @@ public class Restaurant {
     /**
      * 
      */
-    @TableField(value = "location_point")
+    @TableField(value = "location_point", select = false)
     private Integer locationPoint;
 
     /**

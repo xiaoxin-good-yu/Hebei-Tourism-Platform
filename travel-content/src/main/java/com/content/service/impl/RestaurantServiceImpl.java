@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.common.constants.ApiConstants;
 import com.common.domain.dto.PageDTO;
 import com.common.utils.StringUtils;
+import com.content.domain.vo.RestaurantHotVO;
 import com.content.mapper.RestaurantMapper;
 import com.content.domain.po.CityCode;
 import com.content.domain.vo.RestaurantDetailVO;
@@ -19,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -95,14 +97,28 @@ public class RestaurantServiceImpl extends ServiceImpl<RestaurantMapper, Restaur
                 ApiConstants.HENGSHUI
         );
 
+        List<String> typeList = new ArrayList<>();
+        List<String> diFangList = Arrays.stream(ApiConstants.API_FOOD_TYPE_DiFang.split("\\|")).toList();
+        List<String> xiCanList = Arrays.stream(ApiConstants.API_FOOD_TYPE_XiCai.split("\\|")).toList();
+        List<String> kuaiCanList = Arrays.stream(ApiConstants.API_FOOD_TYPE_KuaCai.split("\\|")).toList();
+        if (type != null) {
+            if (type == 1) {
+                typeList = new ArrayList<>(diFangList);
+            } else if (type == 4) {
+                typeList = new ArrayList<>(xiCanList);
+            } else if (type == 5) {
+                typeList = new ArrayList<>(kuaiCanList);
+            }
+        }
+
         List<RestaurantVO> restaurantVOList;
         int total = 0;
         if (cityNameList.contains(cityAdName)) {
-            total = baseMapper.getRestaurantCountWithCityName(name, cityAdName, type);
-            restaurantVOList = baseMapper.getRestaurantListWithCityName(name, cityAdName, fromIndex, pageSize, userLat, userLng, type);
+            total = baseMapper.getRestaurantCountWithCityName(name, cityAdName, type, typeList);
+            restaurantVOList = baseMapper.getRestaurantListWithCityName(name, cityAdName, fromIndex, pageSize, userLat, userLng, type, typeList);
         } else {
-            total = baseMapper.getRestaurantCountWithAdName(name, cityAdName, type);
-            restaurantVOList = baseMapper.getRestaurantListWithAdName(name, cityAdName, fromIndex, pageSize, userLat, userLng, type);
+            total = baseMapper.getRestaurantCountWithAdName(name, cityAdName, type, typeList);
+            restaurantVOList = baseMapper.getRestaurantListWithAdName(name, cityAdName, fromIndex, pageSize, userLat, userLng, type, typeList);
         }
 
         if (CollectionUtil.isEmpty(restaurantVOList)) {
@@ -128,6 +144,7 @@ public class RestaurantServiceImpl extends ServiceImpl<RestaurantMapper, Restaur
             }
             restaurantListVO.setTag(restaurantVO.getTag());
             restaurantListVO.setDistance(restaurantVO.getDistance());
+            restaurantListVOList.add(restaurantListVO);
         }
 
         return PageDTO.of(new Page<>(pageNum, pageSize, total), restaurantListVOList);
@@ -136,6 +153,31 @@ public class RestaurantServiceImpl extends ServiceImpl<RestaurantMapper, Restaur
     @Override
     public RestaurantDetailVO restaurantDetailQuery(String restaurantId) {
         return null;
+    }
+
+    @Override
+    public List<RestaurantHotVO> restaurantHotListQuery() {
+        List<Restaurant> list = this.lambdaQuery()
+                .orderByDesc(Restaurant::getRating)
+                .last("limit 8")
+                .list();
+        if (CollectionUtil.isEmpty(list)) {
+            return null;
+        }
+
+        List<RestaurantHotVO> restaurantVOList = new ArrayList<>();
+        for (Restaurant restaurant : list) {
+            RestaurantHotVO restaurantHotVO = new RestaurantHotVO();
+            restaurantHotVO.setRestaurantId(restaurant.getRestaurantId());
+            restaurantHotVO.setRestaurantName(restaurant.getName());
+            String imageUrl = restaurant.getImageUrl();
+            if (StringUtils.isNotBlank(imageUrl)) {
+                restaurantHotVO.setImageUrl(imageUrl.split(",")[0]);
+            }
+            restaurantHotVO.setCost(restaurant.getCost());
+            restaurantVOList.add(restaurantHotVO);
+        }
+        return restaurantVOList;
     }
 }
 

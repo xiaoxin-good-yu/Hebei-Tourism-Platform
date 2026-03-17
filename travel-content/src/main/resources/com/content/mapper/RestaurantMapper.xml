@@ -78,13 +78,39 @@
                 and city_name = #{cityName}
             </if>
             <if test="type != null">
-                and type = #{type}
+            <choose>
+                <!-- type = 1, 4, 5：通过 typeList 匹配 type_code 字段（逗号分隔） -->
+                <when test="type == 1 or type == 4 or type == 5">
+                    <if test="typeList != null and typeList.size() > 0">
+                        AND (
+                        <foreach collection="typeList" item="typeCode" separator=" OR ">
+                            FIND_IN_SET(#{typeCode}, type_code) &gt; 0
+                        </foreach>
+                        )
+                    </if>
+                </when>
+
+                <!-- type = 2：店名包含“烧烤” -->
+                <when test="type == 2">
+                    AND name LIKE CONCAT('%', '烧烤', '%')
+                </when>
+
+                <!-- type = 3：火锅 -->
+                <when test="type == 3">
+                    AND FIND_IN_SET('050117', type_code) &gt; 0
+                </when>
+
+                <!-- type = 6：店名包含“自助” -->
+                <when test="type == 6">
+                    AND name LIKE CONCAT('%', '自助', '%')
+                </when>
+            </choose>
             </if>
         </where>
     </select>
     <select id="getRestaurantListWithCityName" resultType="com.content.domain.vo.RestaurantVO">
         select
-            restaurant_id, restaurantId,
+            restaurant_id restaurantId,
             name,
             city_name cityName,
             ad_name adName,
@@ -100,10 +126,10 @@
                 ST_Distance_Sphere(
                 location_point,
                 POINT(#{userLng}, #{userLat})
-                ) AS distance,
+                ) AS distance
             </if>
             <if test="userLat == null or userLng == null">
-                null AS distance,
+                null AS distance
             </if>
         from restaurant
         <where>
@@ -114,7 +140,33 @@
                 and city_name = #{cityName}
             </if>
             <if test="type != null">
-                and type = #{type}
+                <choose>
+                    <!-- type = 1, 4, 5：通过 typeList 匹配 type_code 字段（逗号分隔） -->
+                    <when test="type == 1 or type == 4 or type == 5">
+                        <if test="typeList != null and typeList.size() > 0">
+                            AND (
+                            <foreach collection="typeList" item="typeCode" separator=" OR ">
+                                FIND_IN_SET(#{typeCode}, type_code) &gt; 0
+                            </foreach>
+                            )
+                        </if>
+                    </when>
+
+                    <!-- type = 2：店名包含“烧烤” -->
+                    <when test="type == 2">
+                        AND name LIKE CONCAT('%', '烧烤', '%')
+                    </when>
+
+                    <!-- type = 3：火锅 -->
+                    <when test="type == 3">
+                        AND FIND_IN_SET('050117', type_code) &gt; 0
+                    </when>
+
+                    <!-- type = 6：店名包含“自助” -->
+                    <when test="type == 6">
+                        AND name LIKE CONCAT('%', '自助', '%')
+                    </when>
+                </choose>
             </if>
         </where>
         order by distance
@@ -130,13 +182,39 @@
                 and ad_name = #{adName}
             </if>
             <if test="type != null">
-                and type = #{type}
+                <choose>
+                    <!-- type = 1, 4, 5：通过 typeList 匹配 type_code 字段（逗号分隔） -->
+                    <when test="type == 1 or type == 4 or type == 5">
+                        <if test="typeList != null and typeList.size() > 0">
+                            AND (
+                            <foreach collection="typeList" item="typeCode" separator=" OR ">
+                                FIND_IN_SET(#{typeCode}, type_code) &gt; 0
+                            </foreach>
+                            )
+                        </if>
+                    </when>
+
+                    <!-- type = 2：店名包含“烧烤” -->
+                    <when test="type == 2">
+                        AND name LIKE CONCAT('%', '烧烤', '%')
+                    </when>
+
+                    <!-- type = 3：火锅 -->
+                    <when test="type == 3">
+                        AND FIND_IN_SET('050117', type_code) &gt; 0
+                    </when>
+
+                    <!-- type = 6：店名包含“自助” -->
+                    <when test="type == 6">
+                        AND name LIKE CONCAT('%', '自助', '%')
+                    </when>
+                </choose>
             </if>
         </where>
     </select>
     <select id="getRestaurantListWithAdName" resultType="com.content.domain.vo.RestaurantVO">
         select
-        restaurant_id, restaurantId,
+        restaurant_id restaurantId,
         name,
         city_name cityName,
         ad_name adName,
@@ -152,10 +230,10 @@
             ST_Distance_Sphere(
             location_point,
             POINT(#{userLng}, #{userLat})
-            ) AS distance,
+            ) AS distance
         </if>
         <if test="userLat == null or userLng == null">
-            null AS distance,
+            null AS distance
         </if>
         from restaurant
         <where>
@@ -166,7 +244,33 @@
                 and ad_name = #{adName}
             </if>
             <if test="type != null">
-                and type = #{type}
+                <choose>
+                    <!-- type = 1, 4, 5：通过 typeList 匹配 type_code 字段（逗号分隔） -->
+                    <when test="type == 1 or type == 4 or type == 5">
+                        <if test="typeList != null and typeList.size() > 0">
+                            AND (
+                            <foreach collection="typeList" item="typeCode" separator=" OR ">
+                                FIND_IN_SET(#{typeCode}, type_code) &gt; 0
+                            </foreach>
+                            )
+                        </if>
+                    </when>
+
+                    <!-- type = 2：店名包含“烧烤” -->
+                    <when test="type == 2">
+                        AND name LIKE CONCAT('%', '烧烤', '%')
+                    </when>
+
+                    <!-- type = 3：火锅 -->
+                    <when test="type == 3">
+                        AND FIND_IN_SET('050117', type_code) &gt; 0
+                    </when>
+
+                    <!-- type = 6：店名包含“自助” -->
+                    <when test="type == 6">
+                        AND name LIKE CONCAT('%', '自助', '%')
+                    </when>
+                </choose>
             </if>
         </where>
         order by distance

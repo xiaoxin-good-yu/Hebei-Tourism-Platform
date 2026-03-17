@@ -4,7 +4,7 @@ const API_BASE_URL = '/api/travel';
 
 const instance = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 10000,
+  timeout: 60000,
 });
 
 instance.interceptors.request.use(
@@ -23,7 +23,7 @@ instance.interceptors.request.use(
 
 instance.interceptors.response.use(
   (response) => {
-    return response;
+    return response.data;
   },
   (error) => {
     // 处理 401 未授权和 400 无效token的情况

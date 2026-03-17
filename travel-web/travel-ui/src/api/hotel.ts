@@ -77,9 +77,12 @@ export const fetchHotelList = async (params: HotelSearchParams): Promise<ApiResp
     const response = await instance.get<ApiResponse<HotelPageResult>>('/hotel/list', { params });
     
     // Data Adapter: Map backend HotelListVO to frontend HotelVO
-    if (response.data && response.data.data && response.data.data.list) {
-       console.log('Raw backend list:', response.data.data.list);
-       response.data.data.list = response.data.data.list.map((item: any) => {
+    // Since interceptor returns response.data, 'response' here IS the ApiResponse object
+    const res = response as unknown as ApiResponse<any>;
+    
+    if (res.code === 200 && res.data && res.data.list) {
+       console.log('Raw backend list:', res.data.list);
+       res.data.list = res.data.list.map((item: any) => {
            const id = item.hotelId || item.id;
            return {
                ...item,
@@ -104,7 +107,7 @@ export const fetchHotelList = async (params: HotelSearchParams): Promise<ApiResp
        });
     }
 
-    return response.data;
+    return res as unknown as ApiResponse<HotelPageResult>;
   } catch (error) {
     throw error;
   }
@@ -116,8 +119,10 @@ export const getHotelDetail = async (hotelId: string): Promise<ApiResponse<Hotel
       params: { hotelId }
     });
     
-    if (response.data && response.data.data) {
-        const data = response.data.data as any;
+    const res = response as unknown as ApiResponse<any>;
+
+    if (res.code === 200 && res.data) {
+        const data = res.data;
         
         // 1. Data Adapter for Rooms
         // Check if 'roomList' exists (backend might return 'roomList' instead of 'rooms')
@@ -155,7 +160,7 @@ export const getHotelDetail = async (hotelId: string): Promise<ApiResponse<Hotel
         data.hotelId = data.hotelId || data.id; // Ensure hotelId exists
     }
 
-    return response.data;
+    return res as unknown as ApiResponse<HotelDetailVO>;
   } catch (error) {
     // Basic Error Handling
     console.error('Fetch hotel detail failed', error);
@@ -175,26 +180,26 @@ export interface HotelLikeDTO {
 
 export const collectHotel = async (data: HotelCollectDTO): Promise<ApiResponse<void>> => {
   const response = await instance.post('/hotel/collect', data);
-  return response.data;
+  return response as unknown as ApiResponse<void>;
 };
 
 export const checkCollection = async (hotelIdList: string[]): Promise<ApiResponse<string[]>> => {
   const response = await instance.get('/hotel/collect/check', {
     params: { HotelIdList: hotelIdList.join(',') }
   });
-  return response.data;
+  return response as unknown as ApiResponse<string[]>;
 };
 
 export const likeHotel = async (data: HotelLikeDTO): Promise<ApiResponse<void>> => {
   const response = await instance.post('/hotel/like', data);
-  return response.data;
+  return response as unknown as ApiResponse<void>;
 };
 
 export const checkLike = async (hotelId: string): Promise<ApiResponse<boolean>> => {
   const response = await instance.get('/hotel/like/check', {
     params: { HotelId: hotelId }
   });
-  return response.data;
+  return response as unknown as ApiResponse<boolean>;
 };
 
 export interface HotelHotVO {
@@ -207,7 +212,7 @@ export interface HotelHotVO {
 export const getHotHotelList = async (): Promise<ApiResponse<HotelHotVO[]>> => {
   try {
     const response = await instance.get<ApiResponse<HotelHotVO[]>>('/hotel/hot');
-    return response.data;
+    return response as unknown as ApiResponse<HotelHotVO[]>;
   } catch (error) {
     throw error;
   }
@@ -219,9 +224,11 @@ export const getCollectionList = async (pageNum: number): Promise<ApiResponse<Ho
       params: { pageNum }
     });
     
+    const res = response as unknown as ApiResponse<any>;
+
     // Data Adapter: Map backend HotelListVO to frontend HotelVO
-    if (response.data && response.data.data && response.data.data.list) {
-       response.data.data.list = response.data.data.list.map((item: any) => {
+    if (res.code === 200 && res.data && res.data.list) {
+       res.data.list = res.data.list.map((item: any) => {
            const id = item.hotelId || item.id;
            return {
                ...item,
@@ -240,7 +247,7 @@ export const getCollectionList = async (pageNum: number): Promise<ApiResponse<Ho
        });
     }
 
-    return response.data;
+    return res as unknown as ApiResponse<HotelPageResult>;
   } catch (error) {
     throw error;
   }

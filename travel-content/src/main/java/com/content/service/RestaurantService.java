@@ -2,6 +2,7 @@ package com.content.service;
 
 import com.common.domain.dto.PageDTO;
 import com.content.domain.vo.RestaurantDetailVO;
+import com.content.domain.vo.RestaurantHotVO;
 import com.content.domain.vo.RestaurantListVO;
 import com.content.domain.po.Restaurant;
 import com.baomidou.mybatisplus.extension.service.IService;
@@ -20,4 +21,6 @@ public interface RestaurantService extends IService<Restaurant> {
     PageDTO<RestaurantListVO> restaurantListQuery(String name, String adCode, Integer pageNum, String currentLocation, Integer type);
 
     RestaurantDetailVO restaurantDetailQuery(String restaurantId);
+
+    List<RestaurantHotVO> restaurantHotListQuery();
 }

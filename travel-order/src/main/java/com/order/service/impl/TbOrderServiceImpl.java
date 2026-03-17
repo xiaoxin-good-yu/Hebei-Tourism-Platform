@@ -1,5 +1,6 @@
 package com.order.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -148,63 +149,64 @@ public class TbOrderServiceImpl extends ServiceImpl<TbOrderMapper, TbOrder> impl
     }
 
     @Override
-    public PageDTO<OrderVO> getOrderList(Integer pageNum, Integer orderStatus) {
+    public PageDTO<OrderVO> getOrderList(Integer pageNum, Integer pageSize, Integer orderStatus) {
         if (pageNum == null || orderStatus == null) {
-            throw new BadRequestException("订单不存在");
+            throw new BadRequestException("参数不能为空");
+        }
+        if (pageSize == null || pageSize <= 0) {
+            pageSize = 10;
         }
 
-        Page<TbOrder> page = new Page<>();
-        if (orderStatus.equals(OrderConstants.ParamOrderStatus.ORDER_STATUS_ALL)) {
-            page = this.lambdaQuery()
-                    .eq(TbOrder::getUserId, UserContext.getUser())
-                    .page(new Page<>(pageNum, 10));
+        // 构建查询条件
+        LambdaQueryWrapper<TbOrder> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(TbOrder::getUserId, UserContext.getUser())
+                    .orderByDesc(TbOrder::getCreateTime); // 通常按创建时间倒序
 
-        } else if (orderStatus.equals(OrderConstants.ParamOrderStatus.ORDER_STATUS_PENDING_PAYMENT)) {
-            page = this.lambdaQuery()
-                    .eq(TbOrder::getUserId, UserContext.getUser())
-                    .eq(TbOrder::getStatus, OrderConstants.OrderStatus.ORDER_STATUS_PENDING_PAYMENT)
-                    .page(new Page<>(pageNum, 10));
-
-        } else if (orderStatus.equals(OrderConstants.ParamOrderStatus.ORDER_STATUS_PENDING_USE)) {
-            page = this.lambdaQuery()
-                    .eq(TbOrder::getUserId, UserContext.getUser())
-                    .eq(TbOrder::getStatus, OrderConstants.OrderStatus.ORDER_STATUS_PAID)
-                    .page(new Page<>(pageNum, 10));
-
-        } else if (orderStatus.equals(OrderConstants.ParamOrderStatus.ORDER_STATUS_COMPLETED)) {
-            page = this.lambdaQuery()
-                    .eq(TbOrder::getUserId, UserContext.getUser())
-                    .eq(TbOrder::getStatus, OrderConstants.OrderStatus.ORDER_STATUS_COMPLETED)
-                    .page(new Page<>(pageNum, 10));
-
-        } else if (orderStatus.equals(OrderConstants.ParamOrderStatus.ORDER_STATUS_CANCELED)) {
-            page = this.lambdaQuery()
-                    .eq(TbOrder::getUserId, UserContext.getUser())
-                    .in(TbOrder::getStatus, OrderConstants.OrderStatus.ORDER_STATUS_CANCELED, OrderConstants.OrderStatus.ORDER_STATUS_REFUNDED)
-                    .page(new Page<>(pageNum, 10));
+        // 根据状态筛选
+        if (Objects.equals(orderStatus, OrderConstants.ParamOrderStatus.ORDER_STATUS_PENDING_PAYMENT)) {
+            queryWrapper.eq(TbOrder::getStatus, OrderConstants.OrderStatus.ORDER_STATUS_PENDING_PAYMENT);
+        } else if (Objects.equals(orderStatus, OrderConstants.ParamOrderStatus.ORDER_STATUS_PENDING_USE)) {
+            queryWrapper.eq(TbOrder::getStatus, OrderConstants.OrderStatus.ORDER_STATUS_PAID);
+        } else if (Objects.equals(orderStatus, OrderConstants.ParamOrderStatus.ORDER_STATUS_COMPLETED)) {
+            queryWrapper.eq(TbOrder::getStatus, OrderConstants.OrderStatus.ORDER_STATUS_COMPLETED);
+        } else if (Objects.equals(orderStatus, OrderConstants.ParamOrderStatus.ORDER_STATUS_CANCELED)) {
+            queryWrapper.in(TbOrder::getStatus, OrderConstants.OrderStatus.ORDER_STATUS_CANCELED, OrderConstants.OrderStatus.ORDER_STATUS_REFUNDED);
         }
+        // 如果是 ORDER_STATUS_ALL，则不需要额外添加 status 条件
 
+        // 分页查询
+        Page<TbOrder> page = this.page(new Page<>(pageNum, pageSize), queryWrapper);
         List<TbOrder> orderList = page.getRecords();
 
         if (CollUtils.isEmpty(orderList)) {
             return PageDTO.empty(new Page<>());
         }
 
+        // 批量获取图片信息
         Set<String> targetIdSet = orderList.stream()
-                .map(TbOrder::getTargetId).collect(Collectors.toSet());
+                .map(TbOrder::getTargetId)
+                .collect(Collectors.toSet());
 
-        Map<String, String> viewImageUrlMap;
-        try {
-            viewImageUrlMap = contentClient.getImageByViewIdSet(targetIdSet);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+        Map<String, String> viewImageUrlMap = new HashMap<>();
+        Map<String, String> hotelImageUrlMap = new HashMap<>();
 
-        Map<String, String> hotelImageUrlMap;
         try {
-            hotelImageUrlMap = contentClient.getImageByHotelIdSet(targetIdSet);
+            if (CollUtils.isNotEmpty(targetIdSet)) {
+                // 这里的异常不应阻断主流程，记录日志即可
+                try {
+                    viewImageUrlMap = contentClient.getImageByViewIdSet(targetIdSet);
+                } catch (Exception e) {
+                    log.error("远程获取景点图片失败: {}", e);
+                }
+                
+                try {
+                    hotelImageUrlMap = contentClient.getImageByHotelIdSet(targetIdSet);
+                } catch (Exception e) {
+                    log.error("远程获取酒店图片失败: {}", e);
+                }
+            }
         } catch (Exception e) {
-            throw new RuntimeException(e);
+            log.error("构建图片映射失败", e);
         }
 
         List<OrderVO> orderVOList = new ArrayList<>();
@@ -223,12 +225,20 @@ public class TbOrderServiceImpl extends ServiceImpl<TbOrderMapper, TbOrder> impl
             orderVO.setTargetId(tbOrder.getTargetId());
             orderVO.setCreateTime(tbOrder.getCreateTime());
 
+            // 填充图片
+            String imageUrl = null;
             if (CollUtils.isNotEmpty(viewImageUrlMap) && viewImageUrlMap.containsKey(tbOrder.getTargetId())) {
-                orderVO.setImageUrl(viewImageUrlMap.get(tbOrder.getTargetId()));
+                imageUrl = viewImageUrlMap.get(tbOrder.getTargetId());
+            } else if (CollUtils.isNotEmpty(hotelImageUrlMap) && hotelImageUrlMap.containsKey(tbOrder.getTargetId())) {
+                imageUrl = hotelImageUrlMap.get(tbOrder.getTargetId());
             }
-            if (CollUtils.isNotEmpty(hotelImageUrlMap) && hotelImageUrlMap.containsKey(tbOrder.getTargetId())) {
-                orderVO.setImageUrl(hotelImageUrlMap.get(tbOrder.getTargetId()));
+            
+            // 处理多张图片的情况，取第一张
+            if (imageUrl != null && imageUrl.contains(",")) {
+                imageUrl = imageUrl.split(",")[0];
             }
+            orderVO.setImageUrl(imageUrl);
+            
             orderVOList.add(orderVO);
         }
         return PageDTO.of(page, orderVOList);

@@ -145,13 +145,9 @@ const mouthPath = computed(() => {
     
     <!-- Character 1: Purple (The Tall One) -->
     <div class="character purple" :style="getBodyStyle(0.8)">
-      <div class="shamate-hair">
-        <div class="spike spike-1"></div>
-        <div class="spike spike-2"></div>
-        <div class="spike spike-3"></div>
-        <div class="spike spike-4"></div>
-        <div class="spike spike-5"></div>
-        <div class="spike spike-6"></div>
+      <div class="beanie-hat">
+        <div class="beanie-pom"></div>
+        <div class="beanie-body"></div>
       </div>
       <div class="face-container">
         <div class="eyes">
@@ -530,71 +526,45 @@ const mouthPath = computed(() => {
   z-index: 10;
 }
 
-.shamate-hair {
+.beanie-hat {
   position: absolute;
-  top: -50px;
-  left: -20px;
-  width: 160px;
-  height: 100px;
-  z-index: 15;
+  top: -25px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
 }
 
-.spike {
+.beanie-body {
+  width: 110px;
+  height: 70px;
+  background: #ff7675;
+  border-radius: 50px 50px 10px 10px;
+  position: relative;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+}
+
+.beanie-body::after { /* Rim */
+    content: '';
+    position: absolute;
+    bottom: -8px;
+    left: -10px;
+    width: 130px;
+    height: 25px;
+    background: #d63031;
+    border-radius: 15px;
+}
+
+.beanie-pom {
+  width: 35px;
+  height: 35px;
+  background: #ffeaa7;
+  border-radius: 50%;
   position: absolute;
-  bottom: 0;
-  background: #2d3436;
-  transform-origin: bottom center;
-}
-
-.spike-1 {
-  left: 10px;
-  width: 40px;
-  height: 90px;
-  clip-path: polygon(0 100%, 50% 0, 100% 100%);
-  transform: rotate(-30deg);
-}
-
-.spike-2 {
-  left: 40px;
-  width: 50px;
-  height: 120px;
-  clip-path: polygon(0 100%, 50% 0, 100% 100%);
-  transform: rotate(-10deg);
+  top: -20px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 2;
-}
-
-.spike-3 {
-  left: 70px;
-  width: 45px;
-  height: 100px;
-  clip-path: polygon(0 100%, 50% 0, 100% 100%);
-  transform: rotate(15deg);
-}
-
-.spike-4 {
-  left: 95px;
-  width: 40px;
-  height: 80px;
-  clip-path: polygon(0 100%, 50% 0, 100% 100%);
-  transform: rotate(35deg);
-}
-
-.spike-5 {
-  left: 110px;
-  width: 30px;
-  height: 60px;
-  clip-path: polygon(0 100%, 50% 0, 100% 100%);
-  transform: rotate(60deg);
-}
-
-.spike-6 {
-  /* Sideburns */
-  bottom: -30px;
-  left: 0;
-  width: 25px;
-  height: 60px;
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-  transform: rotate(10deg);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
 }
 
 .purple .eye {

@@ -25,7 +25,7 @@ export interface ViewHotVO {
 export const getHotViewList = async (): Promise<ApiResponse<ViewHotVO[]>> => {
   try {
     const response = await instance.get<ApiResponse<ViewHotVO[]>>('/view/hot');
-    return response.data;
+    return response as unknown as ApiResponse<ViewHotVO[]>;
   } catch (error) {
     throw error;
   }
@@ -70,7 +70,7 @@ export const getViewDetail = async (viewId: string): Promise<ApiResponse<ViewDet
         viewId
       }
     });
-    return response.data;
+    return response as unknown as ApiResponse<ViewDetailVO>;
   } catch (error) {
     throw error;
   }
@@ -84,7 +84,7 @@ export interface ViewCollectDTO {
 export const collectView = async (data: ViewCollectDTO): Promise<ApiResponse<void>> => {
   try {
     const response = await instance.post<ApiResponse<void>>('/view/collect', data);
-    return response.data;
+    return response as unknown as ApiResponse<void>;
   } catch (error) {
     throw error;
   }
@@ -97,7 +97,7 @@ export const checkCollection = async (viewIdList: string[]): Promise<ApiResponse
         ViewIdList: viewIdList.join(',')
       }
     });
-    return response.data;
+    return response as unknown as ApiResponse<string[]>;
   } catch (error) {
     throw error;
   }
@@ -111,7 +111,7 @@ export interface ViewLikeDTO {
 export const likeView = async (data: ViewLikeDTO): Promise<ApiResponse<void>> => {
   try {
     const response = await instance.post<ApiResponse<void>>('/view/like', data);
-    return response.data;
+    return response as unknown as ApiResponse<void>;
   } catch (error) {
     throw error;
   }
@@ -124,7 +124,7 @@ export const checkLike = async (viewId: string): Promise<ApiResponse<boolean>> =
         ViewId: viewId
       }
     });
-    return response.data;
+    return response as unknown as ApiResponse<boolean>;
   } catch (error) {
     throw error;
   }
@@ -149,7 +149,7 @@ export const getViewList = async (
         sortType
       }
     });
-    return response.data;
+    return response as unknown as ApiResponse<PageDTO<ViewListVO>>;
   } catch (error) {
     throw error;
   }
@@ -160,7 +160,7 @@ export const getCollectionList = async (pageNum: number): Promise<ApiResponse<Pa
     const response = await instance.get<ApiResponse<PageDTO<ViewListVO>>>('/view/collect/list', {
       params: { pageNum }
     });
-    return response.data;
+    return response as unknown as ApiResponse<PageDTO<ViewListVO>>;
   } catch (error) {
     throw error;
   }
@@ -171,7 +171,7 @@ export const reportView = async (viewId: string): Promise<ApiResponse<void>> => 
     const response = await instance.post<ApiResponse<void>>('/view/report', null, {
       params: { viewId }
     });
-    return response.data;
+    return response as unknown as ApiResponse<void>;
   } catch (error) {
     throw error;
   }

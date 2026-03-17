@@ -1,4 +1,4 @@
-import { type ApiResponse } from './request';
+import request, { type ApiResponse } from './request';
 
 export interface FoodItem {
   id: number;
@@ -6,6 +6,44 @@ export interface FoodItem {
   description: string;
   image: string;
 }
+
+export interface RestaurantItem {
+  id: string | number;
+  name: string;
+  address: string;
+  rating: number;
+  pricePerPerson: number;
+  cuisine: string;
+  area: string;
+  distance: number;
+  isTop: boolean;
+  image: string;
+}
+
+export interface PageDTO<T> {
+  total: number;
+  list: T[];
+}
+
+export interface RestaurantQueryParams {
+  name?: string;
+  adCode: string;
+  pageNum: number;
+  currentLocation: string;
+  type?: number;
+}
+
+export interface RestaurantHotVO {
+  restaurantId: string;
+  restaurantName: string;
+  cost: number;
+  imageUrl: string;
+}
+
+export const getRestaurantHotList = async (): Promise<ApiResponse<RestaurantHotVO[]>> => {
+  const res = await request.get<any, ApiResponse<RestaurantHotVO[]>>('/food/hot');
+  return res;
+};
 
 // Mock Data for Hebei Featured Food
 const MOCK_FEATURED_FOODS: FoodItem[] = [
@@ -70,4 +108,23 @@ export const getFeaturedFoodList = async (): Promise<ApiResponse<FoodItem[]>> =>
       });
     }, 500);
   });
+};
+
+export const getRestaurantList = async (params: RestaurantQueryParams): Promise<ApiResponse<PageDTO<RestaurantItem>>> => {
+  const res = await request.get<any, ApiResponse<any>>('/food/list', { params });
+  if (res.code === 200 && res.data && res.data.list) {
+    res.data.list = res.data.list.map((item: any) => ({
+      id: item.restaurantId,
+      name: item.name,
+      address: item.address,
+      rating: parseFloat(item.rating) || 0,
+      pricePerPerson: item.cost,
+      cuisine: item.tag || '暂无分类',
+      area: item.adName,
+      distance: item.distance ? (item.distance / 1000).toFixed(1) : 0,
+      isTop: false,
+      image: item.imageUrl || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=80'
+    }));
+  }
+  return res;
 };

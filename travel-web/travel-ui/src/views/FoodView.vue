@@ -104,8 +104,8 @@
         </div>
       </div>
 
-      <!-- 特色美食推荐 -->
-      <div class="section-container">
+      <!-- 特色美食推荐 (已隐藏，只保留热门餐厅) -->
+      <!-- <div class="section-container">
         <div class="section-header">
           <div class="header-left">
             <h2 class="section-title">必吃榜单</h2>
@@ -128,7 +128,7 @@
             </div>
           </div>
         </div>
-      </div>
+      </div> -->
 
       <!-- 热门餐厅列表 -->
       <div class="section-container" id="restaurant-section">
@@ -154,7 +154,7 @@
           </div>
         </div>
 
-        <div class="restaurant-list">
+        <div class="restaurant-list" v-loading="loading">
           <div v-for="restaurant in filteredRestaurants" :key="restaurant.id" class="restaurant-card">
             <div class="res-img-wrapper">
               <img :src="restaurant.image" :alt="restaurant.name" />
@@ -212,6 +212,16 @@
             </div>
           </div>
         </div>
+
+        <div class="pagination-container" v-if="totalRestaurants > 0">
+          <el-pagination
+            v-model:current-page="pageNum"
+            :page-size="10"
+            :total="totalRestaurants"
+            layout="prev, pager, next"
+            @current-change="fetchRestaurants"
+          />
+        </div>
       </div>
 
       <!-- 更多美食弹窗 -->
@@ -256,11 +266,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
 import { Search, Location, ArrowRight, LocationInformation, Trophy, ArrowDown, MapLocation, Position } from '@element-plus/icons-vue'
 import { getUserCity } from '@/api/user'
+import { getRestaurantList, type RestaurantItem } from '@/api/food'
 import { ElMessage } from 'element-plus'
 import { HEBEI_CITIES, type City } from '@/constants/cities'
 
@@ -285,7 +296,8 @@ onUnmounted(() => {
   window.removeEventListener('resize', updatePopoverWidth)
 })
 const searchQuery = ref('')
-const currentLocation = ref('定位中')
+const currentLocation = ref('定位中') // Display text (City Name)
+const userCoordinates = ref('') // Coordinates (lat,lng)
 const locationCity = ref('上海')
 const locationAdCode = ref('')
 const activeCity = ref<City | null>(null)
@@ -293,6 +305,15 @@ const selectedAdCode = ref('')
 
 const activeTab = ref('全部')
 const filterTabs = ['全部', '地方菜', '烧烤', '火锅', '西餐', '快餐', '自助']
+const typeMap: Record<string, number> = {
+  '全部': 0,
+  '地方菜': 1,
+  '烧烤': 2,
+  '火锅': 3,
+  '西餐': 4,
+  '快餐': 5,
+  '自助': 6
+}
 
 // Mock Data for Featured Food
 const dialogVisible = ref(false)
@@ -336,67 +357,46 @@ const openFoodDialog = () => {
   }
 }
 
-// Mock Data for Restaurants
-const restaurants = ref([
-  {
-    id: 1,
-    name: '直隶美食城',
-    address: '邯郸市邯山区中华南大街89号',
-    rating: 4.8,
-    pricePerPerson: 88,
-    cuisine: '本帮菜',
-    area: '邯山区',
-    distance: 2.5,
-    isTop: true,
-    image: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=80'
-  },
-  {
-    id: 2,
-    name: '保定会馆',
-    address: '保定市竞秀区朝阳北大街',
-    rating: 4.9,
-    pricePerPerson: 120,
-    cuisine: '冀菜',
-    area: '竞秀区',
-    distance: 1.2,
-    isTop: true,
-    image: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=80'
-  },
-  {
-    id: 3,
-    name: '唐山宴',
-    address: '唐山市路南区建设南路',
-    rating: 4.7,
-    pricePerPerson: 150,
-    cuisine: '小吃快餐',
-    area: '路南区',
-    distance: 5.0,
-    isTop: false,
-    image: 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=80'
-  },
-  {
-    id: 4,
-    name: '正宗河间驴肉',
-    address: '沧州市河间市',
-    rating: 4.6,
-    pricePerPerson: 45,
-    cuisine: '小吃快餐',
-    area: '河间市',
-    distance: 12.0,
-    isTop: false,
-    image: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=80'
-  }
-])
+// Fetch Data for Restaurants
+const restaurants = ref<RestaurantItem[]>([])
+const loading = ref(false)
+const totalRestaurants = ref(0)
+const pageNum = ref(1)
 
-const filteredRestaurants = computed(() => {
-  if (activeTab.value === '全部') return restaurants.value
-  return restaurants.value.filter(r => {
-    // 简单映射逻辑，实际项目应由后端返回对应分类
-    if (activeTab.value === '地方菜' && (r.cuisine.includes('本帮菜') || r.cuisine.includes('冀菜'))) return true
-    if (activeTab.value === '快餐' && r.cuisine.includes('小吃快餐')) return true
-    return r.cuisine.includes(activeTab.value)
-  })
-})
+const fetchRestaurants = async () => {
+  if (!selectedAdCode.value) return;
+  
+  loading.value = true;
+  try {
+    const params = {
+      name: searchQuery.value || undefined,
+      adCode: selectedAdCode.value,
+      pageNum: pageNum.value,
+      currentLocation: userCoordinates.value || '', // Use coordinates if available
+      type: typeMap[activeTab.value] === 0 ? undefined : typeMap[activeTab.value]
+    };
+    
+    const res = await getRestaurantList(params);
+    if (res.code === 200 && res.data) {
+      restaurants.value = res.data.list;
+      totalRestaurants.value = res.data.total;
+    } else {
+      ElMessage.error(res.msg || '获取餐厅列表失败');
+    }
+  } catch (error) {
+    console.error('Failed to fetch restaurants:', error);
+    ElMessage.error('获取餐厅列表失败');
+  } finally {
+    loading.value = false;
+  }
+};
+
+watch(activeTab, () => {
+  pageNum.value = 1;
+  fetchRestaurants();
+});
+
+const filteredRestaurants = computed(() => restaurants.value)
 
 const handleSearch = () => {
   if (!searchQuery.value.trim()) {
@@ -404,6 +404,8 @@ const handleSearch = () => {
     return
   }
   ElMessage.success(`正在搜索：${searchQuery.value}`)
+  pageNum.value = 1;
+  fetchRestaurants();
   scrollToRestaurants()
 }
 
@@ -420,18 +422,22 @@ const handleBooking = (name: string) => {
 
 const fetchCity = async () => {
   try {
-    const { city, adcode } = await getUserCity()
-    locationCity.value = city || '上海'
-    locationAdCode.value = adcode || ''
-    
-    // 如果没有手动选择过，则默认使用定位城市
-    if (currentLocation.value === '定位中' && !route.query.city) {
-      currentLocation.value = locationCity.value
-      selectedAdCode.value = locationAdCode.value
-      // 这里可以触发一次默认搜索，如果需要的话
+    const cityInfo = await getUserCity()
+    if (cityInfo && cityInfo.city) {
+      locationCity.value = cityInfo.city
+      locationAdCode.value = cityInfo.adcode
+      
+      selectedAdCode.value = cityInfo.adcode
+      currentLocation.value = cityInfo.city
+      
+      // Trigger initial load
+      fetchRestaurants()
     }
-  } catch {
+  } catch (error) {
+    console.error('Failed to fetch city info:', error)
+    // Fallback if everything fails
     currentLocation.value = '上海'
+    fetchRestaurants()
   }
 }
 
@@ -446,17 +452,53 @@ const selectCity = (name: string, adcode: string) => {
   document.body.click() // 关闭 Popover
   // TODO: 触发搜索逻辑，根据 selectedAdCode 筛选饭店
   console.log('Selected city:', name, adcode)
+  pageNum.value = 1;
+  fetchRestaurants();
 }
 
-const useCurrentLocation = () => {
+const useCurrentLocation = async () => {
   currentLocation.value = locationCity.value
   selectedAdCode.value = locationAdCode.value
   document.body.click()
-  // TODO: 触发搜索逻辑
+  // Refresh coordinates and search
+  await getGeoLocation()
+  pageNum.value = 1;
+  fetchRestaurants();
 }
 
-onMounted(() => {
-  fetchCity()
+// Geolocation
+const getGeoLocation = () => {
+  return new Promise((resolve) => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          userCoordinates.value = `${position.coords.latitude},${position.coords.longitude}`
+          console.log('User coordinates obtained:', userCoordinates.value)
+          resolve(true)
+        },
+        (error) => {
+          console.warn('Geolocation failed', error)
+          resolve(false)
+        },
+        { 
+          enableHighAccuracy: true, 
+          timeout: 10000, 
+          maximumAge: 0 
+        }
+      )
+    } else {
+      resolve(false)
+    }
+  })
+}
+
+onMounted(async () => {
+  // 1. Try to get geolocation first
+  await getGeoLocation()
+  
+  // 2. Then fetch city info (this will trigger initial fetchRestaurants)
+  await fetchCity()
+  
   if (route.query.keyword) {
     searchQuery.value = route.query.keyword as string
     handleSearch()
@@ -1009,6 +1051,14 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 20px;
+  min-height: 200px;
+}
+
+.pagination-container {
+  display: flex;
+  justify-content: center;
+  margin-top: 30px;
+  margin-bottom: 20px;
 }
 
 .restaurant-card {

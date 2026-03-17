@@ -23,8 +23,9 @@ public class OrderController {
 
     @GetMapping("/list")
     public R<PageDTO<OrderVO>> getOrderList(@RequestParam("pageNum") Integer pageNum,
+                                            @RequestParam(value = "pageSize", defaultValue = "10") Integer pageSize,
                                             @RequestParam("orderStatus") Integer orderStatus) {
-        return R.ok(orderService.getOrderList(pageNum, orderStatus));
+        return R.ok(orderService.getOrderList(pageNum, pageSize, orderStatus));
     }
 
     @GetMapping("/detail/{orderId}")
