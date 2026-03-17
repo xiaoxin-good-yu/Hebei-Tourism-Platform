@@ -1,12 +1,17 @@
 package com.point.controller;
 
 import com.common.domain.R;
+import com.point.domain.vo.GoodsRankVO;
+import com.point.domain.vo.GoodsVO;
+import com.point.service.PointsGoodsService;
 import com.point.service.UserPointsService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/travel/point")
@@ -16,6 +21,7 @@ import org.springframework.web.bind.annotation.*;
 public class PointController {
 
     private final UserPointsService userPointsService;
+    private final PointsGoodsService pointsGoodsService;
 
     @PostMapping("/sign")
     @ApiOperation("用户签到")
@@ -90,6 +96,45 @@ public class PointController {
     @ApiOperation("检查完善个人信息任务用户是否已经领取了积分")
     public R<Boolean> checkUserInfoReward() {
         return R.ok(userPointsService.checkUserInfoReward());
+    }
+
+    @GetMapping("/goods/query")
+    @ApiOperation("查询积分商城商品")
+    public R<List<GoodsVO>> goodsQuery(@RequestParam("type") Integer type) {
+        return R.ok(pointsGoodsService.goodsQuery(type));
+    }
+
+    @GetMapping("/goods/detail/{id}")
+    @ApiOperation("查询积分商城商品详情")
+    public R<GoodsVO> getGoodsDetail(@PathVariable("id") Long id) {
+        return R.ok(pointsGoodsService.getGoodsDetail(id));
+    }
+
+    @PostMapping("/goods/exchange")
+    @ApiOperation("积分商城商品兑换")
+    public R<Void> exchange(@RequestParam("id") Long id, @RequestParam("points") Integer points) {
+        pointsGoodsService.exchange(id, points);
+        return R.ok();
+    }
+
+    @GetMapping("/goods/rank")
+    @ApiOperation("查询商品兑换榜单")
+    public R<List<GoodsRankVO>> getGoodsExchangeRank() {
+        return R.ok(pointsGoodsService.getGoodsExchangeRank());
+    }
+
+    @PostMapping("/goods/lottery")
+    @ApiOperation("积分大转盘抽奖")
+    public R<Void> lottery(@RequestParam("points") Integer points) {
+        userPointsService.lottery(points);
+        return R.ok();
+    }
+
+    @PostMapping("/goods/lottery/reward")
+    @ApiOperation("抽奖获得奖品")
+    public R<Void> lotteryReward(@RequestParam("type") Integer type) {
+        userPointsService.lotteryReward(type);
+        return R.ok();
     }
 
 }

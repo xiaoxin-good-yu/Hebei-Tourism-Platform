@@ -70,8 +70,8 @@
             <option name="tableUIInfoList">
               <list>
                 <TableUIInfo>
-                  <option name="className" value="PointsRecord" />
-                  <option name="tableName" value="points_record" />
+                  <option name="className" value="PointsExchange" />
+                  <option name="tableName" value="points_exchange" />
                 </TableUIInfo>
               </list>
             </option>

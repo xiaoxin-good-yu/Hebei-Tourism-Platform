@@ -6,9 +6,11 @@ import com.common.exceptions.CommonException;
 import com.common.utils.CollUtils;
 import com.common.utils.DateUtils;
 import com.common.utils.UserContext;
+import com.point.domain.PointsExchange;
 import com.point.domain.PointsRecord;
 import com.point.domain.UserPoints;
 import com.point.mapper.UserPointsMapper;
+import com.point.service.PointsExchangeService;
 import com.point.service.PointsRecordService;
 import com.point.service.UserPointsService;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +23,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Date;
 import java.util.List;
+import java.util.Objects;
 
 /**
 * @author 86151
@@ -35,6 +38,8 @@ public class UserPointsServiceImpl extends ServiceImpl<UserPointsMapper, UserPoi
     private final PointsRecordService pointsRecordService;
 
     private final StringRedisTemplate redisTemplate;
+
+    private final PointsExchangeService pointsExchangeService;
 
     @Override
     @Transactional
@@ -161,11 +166,7 @@ public class UserPointsServiceImpl extends ServiceImpl<UserPointsMapper, UserPoi
                 .le(PointsRecord::getCreateTime, DateUtils.getDayEndTime(LocalDateTime.now()))
                 .list();
 
-        if (CollUtils.isEmpty(list)) {
-            return false;
-        }
-
-        return true;
+        return !CollUtils.isEmpty(list);
     }
 
     @Override
@@ -310,6 +311,79 @@ public class UserPointsServiceImpl extends ServiceImpl<UserPointsMapper, UserPoi
                 .eq(PointsRecord::getType, PointsRecordConstants.PointsRecordType.POINTS_RECORD_TYPE_COMPLETE_PROFILE)
                 .list();
         return CollUtils.isNotEmpty(list);
+    }
+
+    @Override
+    public void lottery(Integer points) {
+        UserPoints userPoints = this.lambdaQuery()
+                .eq(UserPoints::getUserId, UserContext.getUser())
+                .one();
+        if (userPoints.getPoints() < points) {
+            throw new CommonException("积分不足");
+        }
+
+        this.lambdaUpdate()
+                .eq(UserPoints::getUserId, UserContext.getUser())
+                .setSql("points = points - " + points)
+                .update();
+
+        PointsRecord record = new PointsRecord();
+        record.setUserId(UserContext.getUser());
+        record.setType(PointsRecordConstants.PointsRecordType.POINTS_RECORD_TYPE_LOTTERY_CONSUME);
+        record.setAmount(-points);
+        record.setDescription("抽奖消耗积分");
+        record.setCreateTime(LocalDateTime.now());
+        pointsRecordService.save(record);
+    }
+
+    @Override
+    public void lotteryReward(Integer type) {
+        if (type == null) {
+            throw new CommonException("奖品不存在");
+        }
+
+        int points = 0;
+
+        if (Objects.equals(type, PointsRecordConstants.LotteryPrizeConstants.PRIZE_POINTS_50)) {
+            points = 50;
+        } else if (Objects.equals(type, PointsRecordConstants.LotteryPrizeConstants.PRIZE_POINTS_200)) {
+            points = 200;
+        } else if (Objects.equals(type, PointsRecordConstants.LotteryPrizeConstants.PRIZE_POINTS_1000)) {
+            points = 1000;
+        } else if (Objects.equals(type, PointsRecordConstants.LotteryPrizeConstants.PRIZE_VOUCHER_50)) {
+            PointsExchange pointsExchange = new PointsExchange();
+            pointsExchange.setUserId(UserContext.getUser());
+            pointsExchange.setGoodsId(29L);
+            pointsExchange.setPoints(100);
+            pointsExchange.setStatus(PointsRecordConstants.PointsExchangeStatus.COMPLETED);
+            pointsExchange.setCreateTime(LocalDateTime.now());
+            pointsExchange.setUpdateTime(LocalDateTime.now());
+            pointsExchangeService.save(pointsExchange);
+        } else if (Objects.equals(type, PointsRecordConstants.LotteryPrizeConstants.PRIZE_TRAVEL_FUND)) {
+            PointsExchange pointsExchange = new PointsExchange();
+            pointsExchange.setUserId(UserContext.getUser());
+            pointsExchange.setGoodsId(36L);
+            pointsExchange.setPoints(100);
+            pointsExchange.setStatus(PointsRecordConstants.PointsExchangeStatus.COMPLETED);
+            pointsExchange.setCreateTime(LocalDateTime.now());
+            pointsExchange.setUpdateTime(LocalDateTime.now());
+            pointsExchangeService.save(pointsExchange);
+        }
+
+        if (points != 0) {
+            this.lambdaUpdate()
+                    .eq(UserPoints::getUserId, UserContext.getUser())
+                    .setSql("points = points + " + points)
+                    .update();
+
+            PointsRecord record = new PointsRecord();
+            record.setUserId(UserContext.getUser());
+            record.setType(PointsRecordConstants.PointsRecordType.POINTS_RECORD_TYPE_LOTTERY_WIN);
+            record.setAmount(points);
+            record.setDescription("抽奖获得积分");
+            record.setCreateTime(LocalDateTime.now());
+            pointsRecordService.save(record);
+        }
     }
 }
 

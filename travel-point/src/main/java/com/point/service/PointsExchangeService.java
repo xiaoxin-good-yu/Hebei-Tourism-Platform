@@ -1,0 +1,13 @@
+package com.point.service;
+
+import com.point.domain.PointsExchange;
+import com.baomidou.mybatisplus.extension.service.IService;
+
+/**
+* @author 86151
+* @description 针对表【points_exchange(积分兑换记录表)】的数据库操作Service
+* @createDate 2026-03-17 15:30:57
+*/
+public interface PointsExchangeService extends IService<PointsExchange> {
+
+}

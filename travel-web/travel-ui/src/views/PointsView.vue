@@ -83,10 +83,10 @@
                     :type="task.status === 1 ? 'primary' : (task.status === 2 ? 'success' : 'info')" 
                     size="small" 
                     round
-                    :disabled="task.status === 2"
+                    :disabled="task.status === 2 || task.status === 3"
                     @click="handleTask(task)"
                   >
-                    {{ task.status === 0 ? (task.id === 1 ? '去签到' : '去完成') : (task.status === 1 ? '领取' : '已完成') }}
+                    {{ task.status === 0 ? (task.id === 1 ? '去签到' : '去完成') : (task.status === 1 ? '领取' : (task.status === 2 ? '已完成' : '待开放')) }}
                   </el-button>
                 </div>
               </div>
@@ -99,16 +99,37 @@
           <!-- Lucky Draw -->
           <el-card class="section-card mb-20 lucky-card">
             <div class="lucky-draw-box">
-              <h3>🎡 积分大转盘</h3>
-              <p>100积分/次，赢取千元大奖</p>
+              <div class="lucky-header">
+                <h3>🎡 积分大转盘</h3>
+                <el-popover
+                  placement="bottom"
+                  title="🎁 奖品说明"
+                  :width="250"
+                  trigger="hover"
+                >
+                  <template #reference>
+                    <el-icon class="info-icon"><InfoFilled /></el-icon>
+                  </template>
+                  <div class="prize-info-content">
+                    <p class="prize-tip">单次抽奖消耗 100 积分</p>
+                    <div class="prize-list">
+                      <div class="prize-item" v-for="(item, i) in prizeList" :key="i">
+                        <span class="prize-name">{{ item.name }}</span>
+                        <span class="prize-rate">{{ item.rate }}%</span>
+                      </div>
+                    </div>
+                  </div>
+                </el-popover>
+              </div>
+              <p class="sub-title">100积分/次，赢取千元大奖</p>
               <div class="lucky-wheel">
                 <div class="wheel-pointer" @click="handleLottery">
                   <span>抽奖</span>
                 </div>
               </div>
               <div class="lucky-winners">
-                <div class="winner-scroll">
-                  <p v-for="(winner, i) in winners" :key="i">🎉 恭喜 {{ winner }} 获得 50积分</p>
+                <div class="winner-scroll" :style="scrollStyle" @transitionend="handleTransitionEnd">
+                  <p v-for="(winner, i) in winnersList" :key="i">🎉 恭喜 <span>{{ winner.name }}</span> 获得 <span class="highlight-prize">{{ winner.prize }}</span></p>
                 </div>
               </div>
             </div>
@@ -122,13 +143,15 @@
               </div>
             </template>
             <div class="ranking-list">
-              <div v-for="(item, index) in rankingList" :key="index" class="ranking-item">
-                <span class="rank-num" :class="`rank-${index + 1}`">{{ index + 1 }}</span>
-                <div class="rank-info">
-                  <div class="rank-name">{{ item.name }}</div>
-                  <div class="rank-hot">🔥 {{ item.hot }}人已兑换</div>
+              <div class="ranking-scroll-area">
+                <div v-for="(item, index) in rankingList" :key="index" class="ranking-item">
+                  <span class="rank-num" :class="`rank-${index + 1}`">{{ index + 1 }}</span>
+                  <div class="rank-info">
+                    <div class="rank-name">{{ item.name }}</div>
+                    <div class="rank-hot">🔥 {{ item.exchangeCount }}人已兑换</div>
+                  </div>
+                  <el-image :src="item.image" class="rank-img" fit="cover" />
                 </div>
-                <el-image :src="item.image" class="rank-img" fit="cover" />
               </div>
             </div>
           </el-card>
@@ -144,7 +167,7 @@
               v-for="tab in mallTabs" 
               :key="tab.value" 
               :class="{ active: currentMallTab === tab.value }"
-              @click="currentMallTab = tab.value"
+              @click="handleTabChange(tab.value)"
             >
               {{ tab.label }}
             </span>
@@ -177,10 +200,11 @@
     </div>
 
     <!-- Lottery Result Dialog -->
-    <el-dialog v-model="showLotteryResult" title="抽奖结果" width="300px" center>
+    <el-dialog v-model="showLotteryResult" title="🎉 抽奖结果" width="300px" center>
       <div class="lottery-result">
         <el-icon :size="50" color="#f56c6c"><Present /></el-icon>
-        <p class="result-text">恭喜获得 <span class="highlight">20积分</span></p>
+        <p class="result-text" v-if="lotteryPrize === '谢谢参与'">很遗憾，这次没有中奖哦~</p>
+        <p class="result-text" v-else>恭喜获得 <span class="highlight">{{ lotteryPrize }}</span></p>
       </div>
       <template #footer>
         <el-button type="primary" @click="showLotteryResult = false">开心收下</el-button>
@@ -190,12 +214,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Check, Edit, Share, ChatLineRound, User, Present } from '@element-plus/icons-vue'
-import { sign, isSign, getSignDays, checkHotView, claimHotViewReward, claimSignReward, checkSignReward, checkHotViewReward, claimUserInfoReward, checkUserInfoReward } from '@/api/point'
+import { Check, Edit, Share, ChatLineRound, User, Present, InfoFilled } from '@element-plus/icons-vue'
+import { sign, isSign, getSignDays, checkHotView, claimHotViewReward, claimSignReward, checkSignReward, checkHotViewReward, claimUserInfoReward, checkUserInfoReward, getGoodsQuery, getGoodsExchangeRank, lottery, lotteryReward } from '@/api/point'
+import type { GoodsVO, GoodsRankVO } from '@/api/point'
 import { getUserInfo } from '@/api/user'
 import { useUserStore } from '@/stores/user'
 
@@ -345,6 +370,9 @@ onMounted(async () => {
   await checkSignStatus()
   await fetchSignDays()
   await checkHotViewTaskStatus()
+  await fetchGoods(0)
+  await fetchRankingList()
+  startWinnerScroll()
 })
 
 // Check-in
@@ -388,10 +416,10 @@ const handleCheckIn = async () => {
 
 // Tasks Data
 const tasks = ref([
-  { id: 1, title: '每日签到', desc: '连续签到有惊喜', reward: 10, status: 0, icon: 'Check', iconColor: '#67C23A' }, // 0:去签到 1:领取 2:已完成
+  { id: 1, title: '每日签到', desc: '连续签到有惊喜', reward: 10, status: 0, icon: 'Check', iconColor: '#67C23A' }, // 0:去签到 1:领取 2:已完成 3:待开放
   { id: 2, title: '浏览热门景点', desc: '浏览3个热门景点详情页', reward: 20, status: 0, icon: 'View', iconColor: '#409EFF' },
   { id: 3, title: '完善个人信息', desc: '补充昵称、头像等资料', reward: 50, status: 0, icon: 'User', iconColor: '#E6A23C' },
-  { id: 4, title: '分享活动', desc: '分享活动给好友', reward: 30, status: 2, icon: 'Share', iconColor: '#F56C6C' },
+  { id: 4, title: '分享活动', desc: '分享活动给好友', reward: 30, status: 3, icon: 'Share', iconColor: '#909399' },
 ])
 
 const handleTask = async (task: any) => {
@@ -474,7 +502,117 @@ const handleTask = async (task: any) => {
 
 // Lottery
 const showLotteryResult = ref(false)
-const winners = ref(['用户88**', '用户小**', '用户Tr**', '用户李**'])
+const lotteryPrize = ref('')
+
+const prizeList = [
+  { id: 1, name: '1000元旅行基金', rate: 0.1 },
+  { id: 2, name: '50元无门槛代金券', rate: 1 },
+  { id: 3, name: '1000积分', rate: 5 },
+  { id: 4, name: '200积分', rate: 20 },
+  { id: 5, name: '50积分', rate: 40 },
+  { id: 6, name: '谢谢参与', rate: 33.9 }
+]
+
+// Dynamic Winners List
+const winnerScrollIndex = ref(0)
+const baseNames = ['张', '王', '李', '赵', '刘', '陈', '杨', '黄', '吴', '周']
+const generateRandomWinners = () => {
+  const list = []
+  for (let i = 0; i < 20; i++) {
+    const randomName = baseNames[Math.floor(Math.random() * baseNames.length)] + '**'
+    // 过滤掉"谢谢参与"，只展示中奖信息
+    const validPrizes = prizeList.filter(p => p.name !== '谢谢参与')
+    // 赋予不同概率，小奖概率高
+    let randomPrize = ''
+    const rand = Math.random()
+    if (rand < 0.05 && validPrizes.length > 0) randomPrize = validPrizes[0]?.name || '' // 1000元
+    else if (rand < 0.15 && validPrizes.length > 1) randomPrize = validPrizes[1]?.name || '' // 50元券
+    else if (rand < 0.3 && validPrizes.length > 2) randomPrize = validPrizes[2]?.name || '' // 1000积分
+    else if (rand < 0.6 && validPrizes.length > 3) randomPrize = validPrizes[3]?.name || '' // 200积分
+    else if (validPrizes.length > 4) randomPrize = validPrizes[4]?.name || '' // 50积分
+    else randomPrize = validPrizes[0]?.name || '神秘大奖'
+    
+    list.push({ name: randomName, prize: randomPrize })
+  }
+  return list
+}
+const winnersList = ref<{ name: string; prize: string }[]>(generateRandomWinners())
+// 复制第一条到最后，用于实现无缝滚动
+if (winnersList.value.length > 0) {
+  const firstItem = winnersList.value[0]
+  if (firstItem) {
+    winnersList.value.push({ 
+      name: firstItem.name, 
+      prize: firstItem.prize 
+    })
+  }
+}
+
+let scrollInterval: any = null
+const isTransitioning = ref(true)
+
+const scrollStyle = computed(() => {
+  return {
+    transform: `translateY(-${winnerScrollIndex.value * 30}px)`,
+    transition: isTransitioning.value ? 'transform 0.5s ease-in-out' : 'none'
+  }
+})
+
+const startWinnerScroll = () => {
+  if (scrollInterval) clearInterval(scrollInterval)
+  scrollInterval = setInterval(() => {
+    // Check if document is hidden to pause the animation when tab is inactive
+    if (document.hidden) return
+    
+    isTransitioning.value = true
+    winnerScrollIndex.value++
+  }, 2000) // 每2秒滚动一次
+}
+
+const handleTransitionEnd = () => {
+  // 如果滚动到了最后一条（也就是第一条的复制）
+  if (winnerScrollIndex.value === winnersList.value.length - 1) {
+    // 关闭过渡动画，瞬间拉回顶部
+    isTransitioning.value = false
+    winnerScrollIndex.value = 0
+  }
+}
+
+// 监听标签页可见性变化，优化后台休眠时的动画堆积问题
+const handleVisibilityChange = () => {
+  if (document.hidden) {
+    if (scrollInterval) {
+      clearInterval(scrollInterval)
+      scrollInterval = null
+    }
+  } else {
+    startWinnerScroll()
+  }
+}
+
+onMounted(async () => {
+  await fetchUserInfo()
+  await checkSignStatus()
+  await fetchSignDays()
+  await checkHotViewTaskStatus()
+  await fetchGoods(0)
+  await fetchRankingList()
+  
+  // 监听标签页可见性变化，优化后台休眠时的动画堆积问题
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+  // Only start scroll if page is visible initially
+  if (!document.hidden) {
+    startWinnerScroll()
+  }
+})
+
+onUnmounted(() => {
+  if (scrollInterval) {
+    clearInterval(scrollInterval)
+  }
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+})
+
 const handleLottery = () => {
   if (userPoints.value < 100) {
     ElMessage.warning('积分不足100，无法抽奖')
@@ -485,62 +623,106 @@ const handleLottery = () => {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
     type: 'warning'
-  }).then(() => {
-    userPoints.value -= 100
-    // Simulate lottery delay
-    setTimeout(() => {
-      showLotteryResult.value = true
-      userPoints.value += 20 // Simulate win
-    }, 1000)
+  }).then(async () => {
+    try {
+      // 1. 调用抽奖接口（消耗积分）
+      const lotRes = await lottery(100)
+      if (lotRes.code === 200) {
+        userPoints.value -= 100 // 扣减本地积分
+        
+        // 模拟转盘动画时间
+        setTimeout(async () => {
+          // 根据概率计算抽到的奖品
+          const rand = Math.random() * 100
+          let accumulatedRate = 0
+          let selectedPrize = prizeList[prizeList.length - 1] // 默认谢谢参与
+          
+          for (const prize of prizeList) {
+            accumulatedRate += prize.rate
+            if (rand <= accumulatedRate) {
+              selectedPrize = prize
+              break
+            }
+          }
+          // 安全获取最终奖品（兜底逻辑）
+          const finalPrize = selectedPrize || prizeList[prizeList.length - 1]
+          if (!finalPrize) return // 理论上绝不会触发，满足TS检查
+
+          lotteryPrize.value = finalPrize.name
+          showLotteryResult.value = true
+          
+          // 如果中奖了（不是谢谢参与），调用发奖接口
+          if (finalPrize.id !== 6) {
+            const rewardRes = await lotteryReward(finalPrize.id)
+            if (rewardRes.code === 200) {
+              // 发奖成功，如果是积分奖励，直接更新本地数值
+              if (finalPrize.name.includes('积分')) {
+                const addPoints = parseInt(finalPrize.name.replace('积分', ''))
+                if (!isNaN(addPoints)) {
+                  userPoints.value += addPoints
+                }
+              }
+            } else {
+              ElMessage.error(rewardRes.msg || '奖品发放失败')
+            }
+          }
+        }, 1500) // 假设动画持续 1.5 秒
+      } else {
+        ElMessage.error(lotRes.msg || '抽奖失败')
+      }
+    } catch (error: any) {
+      ElMessage.error(error.response?.data?.msg || error.msg || '抽奖接口调用失败')
+    }
   }).catch(() => {})
 }
 
 // Ranking Data
-const rankingList = ref([
-  { name: '10元无门槛券', hot: 2345, image: 'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?ixlib=rb-1.2.1&auto=format&fit=crop&w=200&q=80' },
-  { name: '景区门票9折券', hot: 1890, image: 'https://images.unsplash.com/photo-1552566626-52f8b828add9?ixlib=rb-1.2.1&auto=format&fit=crop&w=200&q=80' },
-  { name: '定制旅行背包', hot: 1200, image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?ixlib=rb-1.2.1&auto=format&fit=crop&w=200&q=80' },
-])
+const rankingList = ref<GoodsRankVO[]>([])
+
+const fetchRankingList = async () => {
+  try {
+    const res = await getGoodsExchangeRank()
+    if (res.code === 200 && res.data) {
+      rankingList.value = res.data
+    }
+  } catch (error) {
+    console.error('Failed to fetch ranking list', error)
+  }
+}
 
 // Mall Data
-const currentMallTab = ref('all')
+const currentMallTab = ref<number>(0) // 0: all, 1: coupon, 2: gift, 3: virtual
 const mallTabs = [
-  { label: '全部商品', value: 'all' },
-  { label: '超值券包', value: 'coupon' },
-  { label: '实物好礼', value: 'gift' },
-  { label: '虚拟权益', value: 'virtual' },
+  { label: '全部商品', value: 0 },
+  { label: '超值券包', value: 1 },
+  { label: '实物好礼', value: 2 },
+  { label: '虚拟权益', value: 3 },
 ]
 
-const allGoods = [
-  { id: 1, name: '10元无门槛代金券', points: 1000, type: 'coupon', image: 'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?ixlib=rb-1.2.1&auto=format&fit=crop&w=600&q=80', tag: '热销' },
-  { id: 2, name: '景区门票9折券', points: 500, type: 'coupon', image: 'https://images.unsplash.com/photo-1552566626-52f8b828add9?ixlib=rb-1.2.1&auto=format&fit=crop&w=600&q=80' },
-  { id: 3, name: '定制旅行背包', points: 5000, price: 0, type: 'gift', image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?ixlib=rb-1.2.1&auto=format&fit=crop&w=600&q=80', tag: '限量' },
-  { id: 4, name: '舒适U型枕', points: 2000, price: 0, type: 'gift', image: 'https://images.unsplash.com/photo-1520697968532-6192138a4d40?ixlib=rb-1.2.1&auto=format&fit=crop&w=600&q=80' },
-  { id: 5, name: 'VIP月卡会员', points: 3000, type: 'virtual', image: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?ixlib=rb-1.2.1&auto=format&fit=crop&w=600&q=80' },
-  { id: 6, name: '50元酒店抵扣券', points: 4500, type: 'coupon', image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-1.2.1&auto=format&fit=crop&w=600&q=80' },
-  { id: 7, name: '旅行收纳袋套装', points: 1500, price: 9.9, type: 'gift', image: 'https://images.unsplash.com/photo-1553531580-652231dae097?ixlib=rb-1.2.1&auto=format&fit=crop&w=600&q=80' },
-  { id: 8, name: '快速通道权益', points: 800, type: 'virtual', image: 'https://images.unsplash.com/photo-1519817914152-22d216bb9170?ixlib=rb-1.2.1&auto=format&fit=crop&w=600&q=80' },
-]
+const allGoods = ref<GoodsVO[]>([])
+const filteredGoods = ref<GoodsVO[]>([])
 
-const filteredGoods = computed(() => {
-  if (currentMallTab.value === 'all') return allGoods
-  return allGoods.filter(g => g.type === currentMallTab.value)
-})
+const fetchGoods = async (type: number) => {
+  try {
+    const res = await getGoodsQuery(type)
+    if (res.code === 200 && res.data) {
+      if (type === 0) {
+        allGoods.value = res.data
+      }
+      filteredGoods.value = res.data
+    }
+  } catch (error) {
+    console.error('Failed to fetch goods', error)
+  }
+}
+
+const handleTabChange = (value: number) => {
+  currentMallTab.value = value
+  fetchGoods(value)
+}
 
 const handleExchange = (goods: any) => {
-  if (userPoints.value < goods.points) {
-    ElMessage.error('积分不足，无法兑换')
-    return
-  }
-  
-  ElMessageBox.confirm(`确定消耗 ${goods.points} 积分兑换 "${goods.name}" 吗？`, '兑换确认', {
-    confirmButtonText: '确认兑换',
-    cancelButtonText: '取消',
-    type: 'success'
-  }).then(() => {
-    userPoints.value -= goods.points
-    ElMessage.success('兑换成功！请在"我的订单"或"卡券包"查看')
-  }).catch(() => {})
+  router.push(`/points/goods/${goods.id}`)
 }
 </script>
 
@@ -865,15 +1047,69 @@ const handleExchange = (goods: any) => {
   padding: 10px;
 }
 
-.lucky-draw-box h3 {
-  color: #ff5e62;
+.lucky-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   margin-bottom: 5px;
 }
 
-.lucky-draw-box p {
+.lucky-header h3 {
+  color: #ff5e62;
+  margin: 0;
+}
+
+.info-icon {
+  color: #909399;
+  cursor: pointer;
+  font-size: 16px;
+  transition: color 0.3s;
+}
+
+.info-icon:hover {
+  color: #ff5e62;
+}
+
+.sub-title {
   font-size: 12px;
   color: #999;
   margin-bottom: 20px;
+}
+
+.prize-info-content {
+  padding: 5px;
+}
+
+.prize-tip {
+  font-size: 12px;
+  color: #606266;
+  margin-bottom: 10px;
+  text-align: center;
+}
+
+.prize-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prize-item {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #303133;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed #ebeef5;
+}
+
+.prize-item:last-child {
+  border-bottom: none;
+}
+
+.prize-rate {
+  color: #909399;
+  font-size: 12px;
 }
 
 .lucky-wheel {
@@ -906,20 +1142,65 @@ const handleExchange = (goods: any) => {
 }
 
 .lucky-winners {
-  background: rgba(255,255,255,0.8);
+  margin-top: 15px;
+  background: rgba(255,255,255,0.5);
   border-radius: 8px;
   padding: 10px;
-  font-size: 12px;
-  color: #666;
   height: 40px;
   overflow: hidden;
+  position: relative;
+}
+
+.winner-scroll {
+  /* Transition is now handled dynamically via inline style */
+}
+
+.winner-scroll p {
+  margin: 0;
+  height: 30px;
+  line-height: 30px;
+  font-size: 13px;
+  color: #666;
+}
+
+.highlight-prize {
+  color: #ff5e62;
+  font-weight: 500;
+  margin-left: 4px;
 }
 
 /* Ranking */
 .ranking-list {
   display: flex;
   flex-direction: column;
+}
+
+.ranking-scroll-area {
+  max-height: 180px; /* Approximately height of 3 items (40px + 12px gap) * 3 */
+  overflow-y: auto;
+  padding-right: 5px;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
+}
+
+/* Custom Scrollbar for Ranking List */
+.ranking-scroll-area::-webkit-scrollbar {
+  width: 4px;
+}
+
+.ranking-scroll-area::-webkit-scrollbar-track {
+  background: #f1f1f1; 
+  border-radius: 4px;
+}
+
+.ranking-scroll-area::-webkit-scrollbar-thumb {
+  background: #dcdfe6; 
+  border-radius: 4px;
+}
+
+.ranking-scroll-area::-webkit-scrollbar-thumb:hover {
+  background: #c0c4cc; 
 }
 
 .ranking-item {

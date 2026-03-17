@@ -98,3 +98,84 @@ export const checkHotViewReward = async (): Promise<ApiResponse<boolean>> => {
     throw error;
   }
 };
+
+export interface GoodsVO {
+  id: number;
+  name: string;
+  image: string;
+  points: number;
+  price: number;
+  type: number;
+  tag?: string;
+  stock: number;
+  exchangeCount: number;
+  description?: string;
+}
+
+export const getGoodsQuery = async (type: number): Promise<ApiResponse<GoodsVO[]>> => {
+  try {
+    const response = await instance.get<ApiResponse<GoodsVO[]>>('/point/goods/query', {
+      params: { type }
+    });
+    return response as unknown as ApiResponse<GoodsVO[]>;
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const getGoodsDetail = async (id: number): Promise<ApiResponse<GoodsVO>> => {
+  try {
+    const response = await instance.get<ApiResponse<GoodsVO>>(`/point/goods/detail/${id}`);
+    return response as unknown as ApiResponse<GoodsVO>;
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const exchangeGoods = async (id: number, points: number): Promise<ApiResponse<void>> => {
+  try {
+    const response = await instance.post<ApiResponse<void>>('/point/goods/exchange', null, {
+      params: { id, points }
+    });
+    return response as unknown as ApiResponse<void>;
+  } catch (error) {
+    throw error;
+  }
+};
+
+export interface GoodsRankVO {
+  name: string;
+  image: string;
+  exchangeCount: number;
+}
+
+export const getGoodsExchangeRank = async (): Promise<ApiResponse<GoodsRankVO[]>> => {
+  try {
+    const response = await instance.get<ApiResponse<GoodsRankVO[]>>('/point/goods/rank');
+    return response as unknown as ApiResponse<GoodsRankVO[]>;
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const lottery = async (points: number): Promise<ApiResponse<void>> => {
+  try {
+    const response = await instance.post<ApiResponse<void>>('/point/goods/lottery', null, {
+      params: { points }
+    });
+    return response as unknown as ApiResponse<void>;
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const lotteryReward = async (type: number): Promise<ApiResponse<void>> => {
+  try {
+    const response = await instance.post<ApiResponse<void>>('/point/goods/lottery/reward', null, {
+      params: { type }
+    });
+    return response as unknown as ApiResponse<void>;
+  } catch (error) {
+    throw error;
+  }
+};

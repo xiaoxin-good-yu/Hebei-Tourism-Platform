@@ -1,7 +1,7 @@
 package com.point.service;
 
-import com.point.domain.UserPoints;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.point.domain.UserPoints;
 
 /**
 * @author 86151
@@ -33,4 +33,8 @@ public interface UserPointsService extends IService<UserPoints> {
     Boolean checkHotViewReward();
 
     Boolean checkUserInfoReward();
+
+    void lottery(Integer points);
+
+    void lotteryReward(Integer type);
 }
