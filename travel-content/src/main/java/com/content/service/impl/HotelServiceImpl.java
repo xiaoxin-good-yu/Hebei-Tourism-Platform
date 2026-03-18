@@ -473,9 +473,62 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
             if (StringUtils.isNotBlank(imageUrl)) {
                 resultMap.put(hotel.getHotelId(), imageUrl.split(",")[0]);
             }
-            resultMap.put(hotel.getHotelId(), imageUrl);
         }
         return resultMap;
+    }
+
+    @Override
+    public PageDTO<HotelListVO> queryCollectedHotels(Integer pageNum) {
+        Integer userId = UserContext.getUser();
+        String key = RedisConstants.COLLECTION_HOTEL_KEY + userId;
+        Set<String> hotelIdSet = redisTemplate.opsForSet().members(key);
+
+        if (CollectionUtil.isEmpty(hotelIdSet)) {
+            return PageDTO.empty(new Page<>(pageNum, 10));
+        }
+
+        int total = hotelIdSet.size();
+        int pageSize = 10;
+        int fromIndex = (pageNum - 1) * pageSize;
+
+        if (fromIndex >= total) {
+            return PageDTO.empty(new Page<>(pageNum, pageSize));
+        }
+
+        List<String> hotelIdList = new ArrayList<>(hotelIdSet);
+        Collections.sort(hotelIdList);
+
+        int toIndex = Math.min(fromIndex + pageSize, total);
+        List<String> subList = hotelIdList.subList(fromIndex, toIndex);
+
+        List<Hotel> hotelList = this.lambdaQuery().in(Hotel::getHotelId, subList).list();
+        Map<String, Hotel> hotelMap = hotelList.stream().collect(Collectors.toMap(Hotel::getHotelId, v -> v));
+
+        List<HotelListVO> voList = new ArrayList<>();
+        for (String id : subList) {
+            Hotel hotel = hotelMap.get(id);
+            if (hotel != null) {
+                HotelListVO vo = new HotelListVO();
+                vo.setHotelId(hotel.getHotelId());
+                vo.setHotelName(hotel.getName());
+                vo.setLocation(hotel.getLocation());
+                vo.setCityName(hotel.getCityName());
+                vo.setAdName(hotel.getAdName());
+                vo.setAddress(hotel.getAddress());
+                vo.setRating(hotel.getRating());
+                vo.setMinPrice(hotel.getCost());
+                vo.setImageUrl(hotel.getImageUrl() != null ? hotel.getImageUrl().split(",")[0] : null);
+                vo.setCharacteristic(hotel.getCharacteristic());
+                voList.add(vo);
+            }
+        }
+
+        PageDTO<HotelListVO> pageDTO = new PageDTO<>();
+        pageDTO.setTotal((long) total);
+        pageDTO.setPages((long) ((total + pageSize - 1) / pageSize));
+        pageDTO.setList(voList);
+
+        return pageDTO;
     }
 }
 

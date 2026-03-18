@@ -8,7 +8,7 @@ import { getUserCity } from '@/api/user';
 import { getHotViewList, type ViewHotVO } from '@/api/view';
 import { getHotHotelList, type HotelHotVO } from '@/api/hotel';
 import { getRestaurantHotList, type RestaurantHotVO } from '@/api/food';
-import { Search, Location, Picture, Food, OfficeBuilding } from '@element-plus/icons-vue';
+import { Search, Location, Picture, Food, OfficeBuilding, ArrowRight } from '@element-plus/icons-vue';
 
 const router = useRouter();
 

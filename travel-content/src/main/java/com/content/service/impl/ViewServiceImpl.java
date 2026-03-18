@@ -122,7 +122,7 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
                         .openTimeToday(view.getOpenTimeToday())
                         .openTimeWeek(view.getOpenTimeWeek())
                         .rating(view.getRating())
-                        .cost(String.valueOf(view.getCost()))
+                        .cost(view.getCost() != null ? String.valueOf(view.getCost()) : null)
                         .distance(distance)
                         .url(view.getImageUrl() != null ? Arrays.stream(view.getImageUrl().split( ",")).toList().get(0) :  null)
                         .build();
@@ -204,7 +204,7 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
                     .openTimeToday(vd.view.getOpenTimeToday())
                     .openTimeWeek(vd.view.getOpenTimeWeek())
                     .rating(vd.view.getRating())
-                    .cost(String.valueOf(vd.view.getCost()))
+                    .cost(vd.view.getCost() != null ? String.valueOf(vd.view.getCost()) : null)
                     .distance(vd.distance)
                     .url(vd.view.getImageUrl() != null ? Arrays.stream(vd.view.getImageUrl().split( ",")).toList().get(0) : null)
                     .build()).collect(Collectors.toList());
@@ -656,6 +656,63 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
             }
         }
         return imageMap;
+    }
+
+    @Override
+    public PageDTO<ViewListVO> queryCollectedViews(Integer pageNum) {
+        Integer userId = UserContext.getUser();
+        String key = RedisConstants.COLLECTION_VIEW_KEY + userId;
+        Set<String> viewIdSet = redisTemplate.opsForSet().members(key);
+
+        if (CollectionUtil.isEmpty(viewIdSet)) {
+            return PageDTO.empty(new Page<>(pageNum, 10));
+        }
+
+        int total = viewIdSet.size();
+        int pageSize = 10;
+        int fromIndex = (pageNum - 1) * pageSize;
+
+        if (fromIndex >= total) {
+            return PageDTO.empty(new Page<>(pageNum, pageSize));
+        }
+
+        List<String> viewIdList = new ArrayList<>(viewIdSet);
+        // 为了分页稳定，可以排个序，但这取决于Set取出顺序，最好按加入时间排（ZSet），但这用的Set，就简单排序ID吧
+        Collections.sort(viewIdList);
+        
+        int toIndex = Math.min(fromIndex + pageSize, total);
+        List<String> subList = viewIdList.subList(fromIndex, toIndex);
+
+        List<View> viewList = this.lambdaQuery().in(View::getViewId, subList).list();
+        
+        // 保持ID顺序
+        Map<String, View> viewMap = viewList.stream().collect(Collectors.toMap(View::getViewId, v -> v));
+        List<ViewListVO> voList = new ArrayList<>();
+        
+        for (String id : subList) {
+            View view = viewMap.get(id);
+            if (view != null) {
+                 voList.add(ViewListVO.builder()
+                        .id(view.getViewId())
+                        .name(view.getName())
+                        .location(view.getLocation())
+                        .cityName(view.getCityName())
+                        .adName(view.getAdName())
+                        .openTimeToday(view.getOpenTimeToday())
+                        .openTimeWeek(view.getOpenTimeWeek())
+                        .rating(view.getRating())
+                        .cost(view.getCost() != null ? String.valueOf(view.getCost()) : null)
+                        .url(view.getImageUrl() != null ? view.getImageUrl().split(",")[0] : null)
+                        .build());
+            }
+        }
+
+        PageDTO<ViewListVO> pageDTO = new PageDTO<>();
+        pageDTO.setTotal((long) total);
+        pageDTO.setPages((long) ((total + pageSize - 1) / pageSize));
+        pageDTO.setList(voList);
+
+        return pageDTO;
     }
 
     @Override

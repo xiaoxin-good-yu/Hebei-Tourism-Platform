@@ -63,6 +63,12 @@ public class HotelController {
         return R.ok(hotelService.collectHotel(dto));
     }
 
+    @ApiOperation("我的收藏")
+    @GetMapping("/collect/list")
+    public R<PageDTO<HotelListVO>> queryCollectedHotels(@RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum) {
+        return R.ok(hotelService.queryCollectedHotels(pageNum));
+    }
+
     @ApiOperation("判断自己是否对酒店进行收藏")
     @GetMapping("/collect/check")
     public R<Set<String>> checkCollection(@RequestParam("HotelIdList") List<String> HotelIdList) {

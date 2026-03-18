@@ -64,6 +64,16 @@
               </div>
               <el-icon class="arrow-icon"><ArrowRight /></el-icon>
             </div>
+            <div 
+              class="menu-item" 
+              :class="{ active: activeTab === 'privileges' }"
+              @click="activeTab = 'privileges'"
+            >
+              <div class="menu-item-content">
+                <el-icon><Present /></el-icon> <span>我的权益</span>
+              </div>
+              <el-icon class="arrow-icon"><ArrowRight /></el-icon>
+            </div>
           </div>
         </el-card>
       </div>
@@ -74,26 +84,38 @@
           <template #header>
             <div class="content-header">
               <span class="content-title">
-                {{ activeTab === 'basicInfo' ? '个人资料' : activeTab === 'passwordSettings' ? '账号安全' : '我的收藏' }}
+                {{ activeTab === 'basicInfo' ? '个人资料' : activeTab === 'passwordSettings' ? '账号安全' : activeTab === 'collections' ? '我的收藏' : '我的权益' }}
               </span>
               <span class="content-subtitle" v-if="activeTab === 'basicInfo'">管理您的个人基本信息</span>
               <span class="content-subtitle" v-if="activeTab === 'passwordSettings'">修改登录密码，保障账号安全</span>
               <span class="content-subtitle" v-if="activeTab === 'collections'">查看您收藏的景点和酒店</span>
+              <span class="content-subtitle" v-if="activeTab === 'privileges'">查看您在积分商城兑换的商品和权益</span>
             </div>
           </template>
           
           <div class="content-body">
             <!-- Basic Info -->
-            <div v-if="activeTab === 'basicInfo'" class="tab-content">
+            <div v-if="activeTab === 'basicInfo'" class="tab-content fade-in">
               <el-form :model="userInfo" label-position="top" class="info-form" ref="formRef" :rules="rules">
                 <el-form-item label="昵称" prop="nickName">
-                  <el-input v-model="userInfo.nickName" placeholder="请输入您的昵称" size="large"></el-input>
+                  <el-input v-model="userInfo.nickName" placeholder="请输入您的昵称" size="large">
+                    <template #prefix>
+                      <el-icon class="input-icon"><User /></el-icon>
+                    </template>
+                  </el-input>
                 </el-form-item>
                 <el-form-item label="手机号" prop="userMobile">
-                  <el-input v-model="userInfo.userMobile" placeholder="请输入手机号" size="large"></el-input>
+                  <el-input v-model="userInfo.userMobile" placeholder="请输入手机号" size="large">
+                    <template #prefix>
+                      <el-icon class="input-icon"><Iphone /></el-icon>
+                    </template>
+                  </el-input>
                 </el-form-item>
                 <el-form-item label="积分">
                   <el-input v-model="userInfo.points" disabled size="large">
+                    <template #prefix>
+                      <el-icon class="input-icon"><Coin /></el-icon>
+                    </template>
                     <template #suffix>
                       <el-tooltip content="积分可通过消费获得" placement="top">
                         <el-icon><InfoFilled /></el-icon>
@@ -102,25 +124,37 @@
                   </el-input>
                 </el-form-item>
                 <div class="form-actions">
-                  <el-button type="primary" size="large" @click="saveBasicInfo" class="save-btn">保存修改</el-button>
+                  <el-button type="primary" size="large" @click="saveBasicInfo" class="save-btn" round>保存修改</el-button>
                 </div>
               </el-form>
             </div>
 
             <!-- Password Settings -->
-            <div v-if="activeTab === 'passwordSettings'" class="tab-content">
+            <div v-if="activeTab === 'passwordSettings'" class="tab-content fade-in">
               <el-form :model="passwordForm" label-position="top" class="password-form" ref="passwordFormRef" :rules="passwordRules">
                 <el-form-item label="旧密码" prop="oldPassword">
-                  <el-input type="password" v-model="passwordForm.oldPassword" show-password placeholder="请输入当前密码" size="large"></el-input>
+                  <el-input type="password" v-model="passwordForm.oldPassword" show-password placeholder="请输入当前密码" size="large">
+                    <template #prefix>
+                      <el-icon class="input-icon"><Key /></el-icon>
+                    </template>
+                  </el-input>
                 </el-form-item>
                 <el-form-item label="新密码" prop="newPassword">
-                  <el-input type="password" v-model="passwordForm.newPassword" show-password placeholder="请输入新密码 (6-20位字母数字)" size="large"></el-input>
+                  <el-input type="password" v-model="passwordForm.newPassword" show-password placeholder="请输入新密码 (6-20位字母数字)" size="large">
+                    <template #prefix>
+                      <el-icon class="input-icon"><Lock /></el-icon>
+                    </template>
+                  </el-input>
                 </el-form-item>
                 <el-form-item label="确认密码" prop="confirmPassword">
-                  <el-input type="password" v-model="passwordForm.confirmPassword" show-password placeholder="请再次输入新密码" size="large"></el-input>
+                  <el-input type="password" v-model="passwordForm.confirmPassword" show-password placeholder="请再次输入新密码" size="large">
+                    <template #prefix>
+                      <el-icon class="input-icon"><Check /></el-icon>
+                    </template>
+                  </el-input>
                 </el-form-item>
                 <div class="form-actions">
-                  <el-button type="primary" size="large" @click="changeThePassword" class="save-btn">修改密码</el-button>
+                  <el-button type="primary" size="large" @click="changeThePassword" class="save-btn" round>修改密码</el-button>
                 </div>
               </el-form>
             </div>
@@ -152,9 +186,14 @@
                               <el-icon><Location /></el-icon> {{ item.cityName }}
                             </div>
                             <div class="card-price">
-                              <span class="currency">¥</span>
-                              <span class="amount">{{ item.cost || '免费' }}</span>
-                              <span class="unit" v-if="item.cost">起</span>
+                              <template v-if="item.cost && item.cost !== 'null'">
+                                <span class="currency">¥</span>
+                                <span class="amount">{{ item.cost }}</span>
+                                <span class="unit">起</span>
+                              </template>
+                              <template v-else>
+                                <span class="amount">免费</span>
+                              </template>
                             </div>
                           </div>
                         </div>
@@ -218,6 +257,42 @@
                 </el-tab-pane>
               </el-tabs>
             </div>
+
+            <!-- Privileges -->
+            <div v-if="activeTab === 'privileges'" class="tab-content full-width">
+              <div v-loading="loading" class="collection-list-container">
+                <el-empty v-if="privilegeList.length === 0" description="您还没有兑换任何权益" :image-size="120" />
+                <div v-else class="collection-grid">
+                  <div v-for="item in privilegeList" :key="item.id" class="collection-card" @click="router.push(`/points/goods/${item.goodsId}`)">
+                    <div class="card-image-wrapper">
+                      <el-image :src="item.image" fit="cover" loading="lazy" class="card-image">
+                        <template #error>
+                          <div class="image-slot">
+                            <el-icon><Picture /></el-icon>
+                          </div>
+                        </template>
+                      </el-image>
+                      <div class="status-badge" :class="getStatusClass(item.status)">
+                        {{ getStatusText(item.status) }}
+                      </div>
+                    </div>
+                    <div class="card-details">
+                      <h3 class="card-title" :title="item.name">{{ item.name }}</h3>
+                      <div class="card-meta">
+                        <div class="card-time" :title="item.createTime">
+                          <el-icon><Clock /></el-icon> {{ formatDate(item.createTime) }}
+                        </div>
+                        <div class="card-price">
+                          <span class="amount">{{ item.points }}</span>
+                          <span class="unit">积分</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
           </div>
         </el-card>
       </div>
@@ -229,10 +304,11 @@
 import { ref, reactive, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElUpload, ElAvatar, ElInput, ElButton, ElForm, ElFormItem, ElCard, ElTabs, ElTabPane, ElTooltip, ElIcon, ElEmpty, ElPagination, ElImage, ElDivider, type TabPaneName } from 'element-plus';
-import { InfoFilled, Picture, StarFilled, Location, User, Lock, Star, Wallet, Camera, ArrowRight } from '@element-plus/icons-vue';
+import { InfoFilled, Picture, StarFilled, Location, User, Lock, Star, Wallet, Camera, ArrowRight, Present, Clock, Iphone, Coin, Key, Check } from '@element-plus/icons-vue';
 import { getUserInfo, updateUserInfo, changePassword, uploadAvatar } from '@/api/user';
 import { getCollectionList as getViewCollection, type ViewListVO } from '@/api/view';
 import { getCollectionList as getHotelCollection, type HotelVO } from '@/api/hotel';
+import { getExchangeRecords, type ExchangeRecordVO } from '@/api/point';
 
 import { useUserStore } from '@/stores/user';
 
@@ -253,6 +329,8 @@ const hotelList = ref<HotelVO[]>([]);
 const hotelTotal = ref(0);
 const hotelPageNum = ref(1);
 
+const privilegeList = ref<ExchangeRecordVO[]>([]);
+
 const userInfo = reactive({
   userName: '',
   nickName: '',
@@ -271,6 +349,7 @@ const fetchViewCollection = async () => {
     }
   } catch (e) {
     console.error(e);
+    ElMessage.error('获取收藏景点失败');
   } finally {
     loading.value = false;
   }
@@ -286,6 +365,22 @@ const fetchHotelCollection = async () => {
     }
   } catch (e) {
     console.error(e);
+    ElMessage.error('获取收藏酒店失败');
+  } finally {
+    loading.value = false;
+  }
+};
+
+const fetchPrivileges = async () => {
+  loading.value = true;
+  try {
+    const res = await getExchangeRecords();
+    if (res.code === 200 && res.data) {
+      privilegeList.value = res.data;
+    }
+  } catch (e) {
+    console.error(e);
+    ElMessage.error('获取权益数据失败');
   } finally {
     loading.value = false;
   }
@@ -307,8 +402,38 @@ watch(activeTab, (val) => {
     } else if (collectionType.value === 'hotel' && hotelList.value.length === 0) {
       fetchHotelCollection();
     }
+  } else if (val === 'privileges') {
+    if (privilegeList.value.length === 0) {
+      fetchPrivileges();
+    }
   }
 });
+
+const getStatusText = (status: number) => {
+  const statusMap: Record<number, string> = {
+    0: '待发货',
+    1: '已发货',
+    2: '已完成',
+    3: '已取消'
+  };
+  return statusMap[status] || '未知状态';
+};
+
+const getStatusClass = (status: number) => {
+  const classMap: Record<number, string> = {
+    0: 'status-pending',
+    1: 'status-shipped',
+    2: 'status-completed',
+    3: 'status-cancelled'
+  };
+  return classMap[status] || '';
+};
+
+const formatDate = (dateStr: string) => {
+  if (!dateStr) return '';
+  const date = new Date(dateStr);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
 
 onMounted(async () => {
   // Try to use data from store first
@@ -477,7 +602,7 @@ const changeThePassword = async () => {
 .personal-info-container {
   min-height: calc(100vh - 60px);
   background-color: #f5f7fa;
-  padding: 30px 20px;
+  padding: 40px 20px;
   display: flex;
   justify-content: center;
 }
@@ -486,14 +611,17 @@ const changeThePassword = async () => {
   display: flex;
   width: 100%;
   max-width: 1200px;
-  gap: 24px;
+  gap: 30px;
   align-items: flex-start;
 }
 
 /* Sidebar Styles */
 .sidebar {
-  width: 300px;
+  width: 320px;
   flex-shrink: 0;
+  position: sticky;
+  top: 20px;
+  transition: all 0.3s ease;
 }
 
 .profile-card {
@@ -501,11 +629,16 @@ const changeThePassword = async () => {
   overflow: hidden;
   border: none;
   background: #fff;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.05);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.profile-card:hover {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
 }
 
 .profile-header {
-  padding: 40px 20px;
+  padding: 50px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -516,7 +649,7 @@ const changeThePassword = async () => {
 
 .avatar-container {
   position: relative;
-  margin-bottom: 16px;
+  margin-bottom: 20px;
   cursor: pointer;
   z-index: 1;
 }
@@ -525,6 +658,7 @@ const changeThePassword = async () => {
   border: 4px solid #fff;
   box-shadow: 0 8px 24px rgba(64, 158, 255, 0.25);
   transition: transform 0.3s ease;
+  background-color: #fff;
 }
 
 .avatar-container:hover .user-avatar {
@@ -557,18 +691,20 @@ const changeThePassword = async () => {
   align-items: center;
   color: #fff;
   font-size: 12px;
+  backdrop-filter: blur(2px);
 }
 
 .overlay-content .el-icon {
-  font-size: 20px;
-  margin-bottom: 4px;
+  font-size: 24px;
+  margin-bottom: 6px;
 }
 
 .user-name {
-  margin: 0 0 12px;
-  font-size: 22px;
+  margin: 0 0 16px;
+  font-size: 24px;
   font-weight: 700;
   color: #1a1a1a;
+  letter-spacing: 0.5px;
 }
 
 .user-points {
@@ -576,26 +712,31 @@ const changeThePassword = async () => {
   align-items: center;
   background: linear-gradient(90deg, #ff9a9e 0%, #fad0c4 99%, #fad0c4 100%);
   color: #fff;
-  padding: 6px 16px;
+  padding: 8px 20px;
   border-radius: 20px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
-  box-shadow: 0 2px 8px rgba(255, 154, 158, 0.4);
+  box-shadow: 0 4px 12px rgba(255, 154, 158, 0.4);
+  transition: transform 0.3s;
+}
+
+.user-points:hover {
+  transform: translateY(-2px);
 }
 
 .points-icon {
-  margin-right: 6px;
-  font-size: 16px;
+  margin-right: 8px;
+  font-size: 18px;
 }
 
 .menu-divider {
   height: 1px;
-  background-color: #f0f2f5;
+  background: linear-gradient(90deg, transparent, #f0f2f5, transparent);
   margin: 0 24px;
 }
 
 .menu-list {
-  padding: 16px;
+  padding: 24px;
 }
 
 .menu-item {
@@ -603,38 +744,40 @@ const changeThePassword = async () => {
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  margin-bottom: 8px;
+  margin-bottom: 12px;
   border-radius: 12px;
   cursor: pointer;
-  color: #555;
-  transition: all 0.3s ease;
+  color: #606266;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   font-weight: 500;
+  border-left: 4px solid transparent;
 }
 
 .menu-item:hover {
-  background-color: #f0f9ff;
+  background-color: #f5f7fa;
   color: #409eff;
-  transform: translateX(4px);
+  transform: translateX(6px);
 }
 
 .menu-item.active {
-  background: linear-gradient(90deg, #409eff 0%, #66b1ff 100%);
-  color: #fff;
-  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
+  background: #ecf5ff;
+  color: #409eff;
+  border-left-color: #409eff;
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.1);
 }
 
 .menu-item.active .arrow-icon {
-  color: #fff;
+  color: #409eff;
 }
 
 .menu-item-content {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
 }
 
 .menu-item-content .el-icon {
-  font-size: 18px;
+  font-size: 20px;
 }
 
 .arrow-icon {
@@ -650,27 +793,28 @@ const changeThePassword = async () => {
 }
 
 .content-card {
-  min-height: 600px;
+  min-height: 650px;
   border-radius: 16px;
   border: none;
   background: #fff;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.05);
 }
 
 .content-header {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-bottom: 20px;
+  gap: 10px;
+  padding-bottom: 24px;
   border-bottom: 1px solid #f0f2f5;
 }
 
 .content-title {
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 700;
   color: #1a1a1a;
   position: relative;
-  padding-left: 16px;
+  padding-left: 20px;
+  letter-spacing: 0.5px;
 }
 
 .content-title::before {
@@ -679,24 +823,24 @@ const changeThePassword = async () => {
   left: 0;
   top: 50%;
   transform: translateY(-50%);
-  width: 4px;
-  height: 20px;
-  background-color: #409eff;
-  border-radius: 2px;
+  width: 6px;
+  height: 24px;
+  background: linear-gradient(to bottom, #409eff, #79bbff);
+  border-radius: 3px;
 }
 
 .content-subtitle {
   font-size: 14px;
   color: #909399;
-  padding-left: 16px;
+  padding-left: 20px;
 }
 
 .content-body {
-  padding: 30px 20px;
+  padding: 40px 30px;
 }
 
 .tab-content {
-  max-width: 600px;
+  max-width: 640px;
   margin: 0 auto;
 }
 
@@ -704,26 +848,46 @@ const changeThePassword = async () => {
   max-width: 100%;
 }
 
+.fade-in {
+  animation: fadeIn 0.4s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.info-form .el-form-item,
+.password-form .el-form-item {
+  margin-bottom: 28px;
+}
+
 .form-actions {
-  margin-top: 50px;
+  margin-top: 60px;
   display: flex;
   justify-content: center;
 }
 
 .save-btn {
-  width: 200px;
-  height: 44px;
+  width: 240px;
+  height: 48px;
   font-size: 16px;
-  border-radius: 22px;
+  font-weight: 600;
+  border-radius: 24px;
   background: linear-gradient(90deg, #409eff 0%, #66b1ff 100%);
   border: none;
-  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
+  box-shadow: 0 8px 20px rgba(64, 158, 255, 0.3);
   transition: all 0.3s;
 }
 
 .save-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(64, 158, 255, 0.4);
+  transform: translateY(-3px);
+  box-shadow: 0 12px 24px rgba(64, 158, 255, 0.4);
+}
+
+.input-icon {
+  font-size: 18px;
+  color: #909399;
 }
 
 /* Collection Grid Styles */
@@ -732,34 +896,41 @@ const changeThePassword = async () => {
   background-color: #ebeef5;
 }
 
+.collection-tabs :deep(.el-tabs__item) {
+  font-size: 16px;
+  height: 50px;
+}
+
 .collection-list-container {
-  padding-top: 20px;
+  padding-top: 24px;
 }
 
 .collection-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 24px;
 }
 
 .collection-card {
   background: #fff;
-  border-radius: 8px;
+  border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.05);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
   cursor: pointer;
-  transition: all 0.3s ease;
-  border: 1px solid #ebeef5;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1px solid #f0f2f5;
+  position: relative;
 }
 
 .collection-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+  transform: translateY(-8px);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.1);
+  border-color: transparent;
 }
 
 .card-image-wrapper {
   position: relative;
-  height: 140px;
+  height: 160px;
   width: 100%;
   overflow: hidden;
 }
@@ -768,7 +939,7 @@ const changeThePassword = async () => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.5s ease;
+  transition: transform 0.6s ease;
 }
 
 .collection-card:hover .card-image {
@@ -777,46 +948,72 @@ const changeThePassword = async () => {
 
 .rating-badge {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  background-color: rgba(255, 255, 255, 0.9);
+  top: 10px;
+  right: 10px;
+  background-color: rgba(255, 255, 255, 0.95);
   color: #fa8c16;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 13px;
   font-weight: bold;
   display: flex;
   align-items: center;
-  gap: 2px;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  gap: 4px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  backdrop-filter: blur(4px);
 }
 
+.status-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  backdrop-filter: blur(4px);
+  text-shadow: 0 1px 2px rgba(0,0,0,0.1);
+}
+
+.status-pending { background-color: rgba(230, 162, 60, 0.9); }
+.status-shipped { background-color: rgba(64, 158, 255, 0.9); }
+.status-completed { background-color: rgba(103, 194, 58, 0.9); }
+.status-cancelled { background-color: rgba(144, 147, 153, 0.9); }
+
 .card-details {
-  padding: 12px;
+  padding: 16px;
 }
 
 .card-title {
-  margin: 0 0 8px;
-  font-size: 15px;
+  margin: 0 0 10px;
+  font-size: 16px;
   font-weight: 600;
   color: #303133;
-  white-space: nowrap;
+  line-height: 1.4;
+  height: 44px; /* Fixed height for 2 lines */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: normal;
 }
 
 .card-meta {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  margin-top: auto;
 }
 
-.card-location {
+.card-location, .card-time {
   display: flex;
   align-items: center;
   color: #909399;
-  font-size: 12px;
-  gap: 2px;
+  font-size: 13px;
+  gap: 4px;
   max-width: 60%;
   overflow: hidden;
   white-space: nowrap;
@@ -825,18 +1022,18 @@ const changeThePassword = async () => {
 
 .card-price {
   color: #f56c6c;
-  font-weight: 600;
+  font-weight: 700;
   display: flex;
   align-items: baseline;
 }
 
 .card-price .currency {
-  font-size: 12px;
-  margin-right: 1px;
+  font-size: 13px;
+  margin-right: 2px;
 }
 
 .card-price .amount {
-  font-size: 16px;
+  font-size: 18px;
 }
 
 .card-price .unit {
@@ -847,29 +1044,56 @@ const changeThePassword = async () => {
 }
 
 .pagination-wrapper {
-  margin-top: 30px;
+  margin-top: 40px;
   display: flex;
   justify-content: center;
 }
 
 /* Responsive adjustments */
-@media (max-width: 768px) {
+@media (max-width: 992px) {
   .container-wrapper {
     flex-direction: column;
+    align-items: stretch;
   }
   
   .sidebar {
     width: 100%;
+    position: static;
   }
   
   .profile-header {
     flex-direction: row;
     text-align: left;
-    gap: 20px;
+    gap: 24px;
+    padding: 30px;
   }
   
   .avatar-container {
     margin-bottom: 0;
+  }
+  
+  .user-name {
+    margin-bottom: 8px;
+  }
+  
+  .menu-list {
+    display: flex;
+    overflow-x: auto;
+    padding: 10px;
+    gap: 10px;
+  }
+  
+  .menu-item {
+    flex-shrink: 0;
+    margin-bottom: 0;
+    width: auto;
+    border-left: none;
+    border-bottom: 3px solid transparent;
+  }
+  
+  .menu-item.active {
+    border-left-color: transparent;
+    border-bottom-color: #409eff;
   }
 }
 </style>

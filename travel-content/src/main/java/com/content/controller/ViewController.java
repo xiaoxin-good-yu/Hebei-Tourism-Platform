@@ -50,6 +50,12 @@ public class ViewController {
         return R.ok(viewService.collectView(dto));
     }
 
+    @ApiOperation("我的收藏")
+    @GetMapping("/collect/list")
+    public R<PageDTO<ViewListVO>> queryCollectedViews(@RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum) {
+        return R.ok(viewService.queryCollectedViews(pageNum));
+    }
+
     @ApiOperation("判断自己是否对景点进行收藏")
     @GetMapping("/collect/check")
     public R<Set<String>> checkCollection(@RequestParam("ViewIdList") List<String> ViewIdList) {

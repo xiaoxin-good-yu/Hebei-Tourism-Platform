@@ -38,5 +38,7 @@ public interface ViewService extends IService<View> {
 
     Map<String, String> getImageByViewIdSet(Set<String> targetIdSet);
 
+    PageDTO<ViewListVO> queryCollectedViews(Integer pageNum);
+
     Void reportView(String viewId);
 }

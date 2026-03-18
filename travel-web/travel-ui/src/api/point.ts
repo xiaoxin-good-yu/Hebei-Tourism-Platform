@@ -179,3 +179,22 @@ export const lotteryReward = async (type: number): Promise<ApiResponse<void>> =>
     throw error;
   }
 };
+
+export interface ExchangeRecordVO {
+  id: number;
+  goodsId: number;
+  name: string;
+  image: string;
+  points: number;
+  status: number;
+  createTime: string;
+}
+
+export const getExchangeRecords = async (): Promise<ApiResponse<ExchangeRecordVO[]>> => {
+  try {
+    const response = await instance.get<ApiResponse<ExchangeRecordVO[]>>('/point/exchange/records');
+    return response as unknown as ApiResponse<ExchangeRecordVO[]>;
+  } catch (error) {
+    throw error;
+  }
+};

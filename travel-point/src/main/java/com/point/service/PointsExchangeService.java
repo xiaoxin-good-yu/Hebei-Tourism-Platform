@@ -1,7 +1,10 @@
 package com.point.service;
 
 import com.point.domain.PointsExchange;
+import com.point.domain.vo.ExchangeRecordVO;
 import com.baomidou.mybatisplus.extension.service.IService;
+
+import java.util.List;
 
 /**
 * @author 86151
@@ -10,4 +13,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
 */
 public interface PointsExchangeService extends IService<PointsExchange> {
 
+    List<ExchangeRecordVO> getExchangeRecords();
 }

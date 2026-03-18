@@ -3,6 +3,8 @@ package com.point.controller;
 import com.common.domain.R;
 import com.point.domain.vo.GoodsRankVO;
 import com.point.domain.vo.GoodsVO;
+import com.point.domain.vo.ExchangeRecordVO;
+import com.point.service.PointsExchangeService;
 import com.point.service.PointsGoodsService;
 import com.point.service.UserPointsService;
 import io.swagger.annotations.Api;
@@ -22,6 +24,13 @@ public class PointController {
 
     private final UserPointsService userPointsService;
     private final PointsGoodsService pointsGoodsService;
+    private final PointsExchangeService pointsExchangeService;
+
+    @GetMapping("/exchange/records")
+    @ApiOperation("查询用户的积分兑换记录")
+    public R<List<ExchangeRecordVO>> getExchangeRecords() {
+        return R.ok(pointsExchangeService.getExchangeRecords());
+    }
 
     @PostMapping("/sign")
     @ApiOperation("用户签到")

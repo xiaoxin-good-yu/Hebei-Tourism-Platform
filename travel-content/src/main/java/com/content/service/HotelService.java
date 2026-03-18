@@ -40,4 +40,6 @@ public interface HotelService extends IService<Hotel> {
     Boolean checkLike(String hotelId);
 
     Map<String, String> getImageByHotelIdSet(Set<String> targetIdSet);
+
+    PageDTO<HotelListVO> queryCollectedHotels(Integer pageNum);
 }
