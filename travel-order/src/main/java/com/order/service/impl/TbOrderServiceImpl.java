@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.common.constants.MqConstants;
 import com.common.constants.OrderConstants;
 import com.common.domain.dto.DeductStockDTO;
 import com.common.domain.dto.PageDTO;
@@ -12,6 +13,7 @@ import com.common.exceptions.BadRequestException;
 import com.common.utils.CollUtils;
 import com.common.utils.UserContext;
 import com.order.client.ContentClient;
+import com.order.client.PointClient;
 import com.order.domain.dto.OrderCreateDTO;
 import com.order.domain.po.TbOrder;
 import com.order.domain.po.TbOrderItem;
@@ -22,6 +24,7 @@ import com.order.mapper.TbOrderMapper;
 import com.order.service.TbOrderItemService;
 import com.order.service.TbOrderService;
 import com.order.service.TbPayLogService;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +46,12 @@ public class TbOrderServiceImpl extends ServiceImpl<TbOrderMapper, TbOrder> impl
 
     @Autowired
     private TbPayLogService payLogService;
+
+    @Autowired
+    private PointClient pointClient;
+
+    @Autowired
+    private RabbitTemplate rabbitTemplate;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -143,8 +152,19 @@ public class TbOrderServiceImpl extends ServiceImpl<TbOrderMapper, TbOrder> impl
         payLog.setPayTime(LocalDateTime.now());
         payLogService.save(payLog);
 
-        // TODO: 发送延时消息到 MQ，10分钟未支付自动取消订单 (这里作为面试亮点可以提到)
-        
+        // 发送延时消息到 MQ，10分钟后如果未支付，自动取消订单
+        // 消息内容为 orderId，必须转换为 String 类型发送，避免反序列化时 Long 精度丢失或类型推断错误
+        rabbitTemplate.convertAndSend(
+                MqConstants.Exchange.ORDER_DELAY_EXCHANGE,
+                MqConstants.Key.ORDER_CANCEL_KEY,
+                String.valueOf(orderId),
+                message -> {
+                    // 设置消息延迟时间，单位：毫秒。10分钟 = 10 * 60 * 1000 = 600000 毫秒
+                    message.getMessageProperties().setDelay(600000);
+                    return message;
+                }
+        );
+
         return orderId;
     }
 
@@ -397,7 +417,11 @@ public class TbOrderServiceImpl extends ServiceImpl<TbOrderMapper, TbOrder> impl
         }
 
         // 退款逻辑,由于模拟支付,暂不实现
-        // todo 回归积分
+        try {
+            pointClient.regressionPoints(orderId);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
 
         // 恢复库存
         restoreInventory(orderId);

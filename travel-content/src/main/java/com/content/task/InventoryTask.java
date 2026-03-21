@@ -1,22 +1,29 @@
 package com.content.task;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.content.domain.po.Hotel;
 import com.content.domain.po.HotelRoomInventory;
 import com.content.domain.po.HotelRoomType;
 import com.content.service.HotelRoomInventoryHistoryService;
 import com.content.service.HotelRoomInventoryService;
 import com.content.service.HotelRoomTypeService;
+import com.content.service.HotelService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
@@ -28,11 +35,12 @@ import java.util.stream.Collectors;
 @Component
 @Slf4j
 @RequiredArgsConstructor
-public class InventoryTask {
+public class InventoryTask implements ApplicationRunner {
 
     private final HotelRoomInventoryService inventoryService;
     private final HotelRoomInventoryHistoryService inventoryHistoryService;
     private final HotelRoomTypeService roomTypeService;
+    private final HotelService hotelService;
     
     // 配置生成未来多少天的数据
     // 优化：设置为 95 天，提供 5 天的缓冲期 (Buffer)
@@ -49,6 +57,7 @@ public class InventoryTask {
     @Transactional(rollbackFor = Exception.class)
     public void maintainInventory() {
         log.info("开始执行酒店库存维护任务...");
+        // todo 优化定时任务房型
         LocalDate today = LocalDate.now();
         
         // 1. 归档过期数据
@@ -92,7 +101,11 @@ public class InventoryTask {
         log.info("开始检查并补充未来库存...");
         LocalDate endDate = today.plusDays(DAYS_TO_GENERATE);
         
-        // 获取所有房型
+        // 获取所有房型 (连表查出酒店的 min_price，或者先查所有酒店，再把 min_price 映射给房型)
+        List<Hotel> allHotels = hotelService.list();
+        Map<Long, BigDecimal> hotelMinPriceMap = allHotels.stream()
+                .collect(Collectors.toMap(h -> Long.valueOf(h.getId()), Hotel::getMinPrice, (v1, v2) -> v1));
+        
         List<HotelRoomType> roomTypes = roomTypeService.list();
         if (roomTypes.isEmpty()) {
             log.warn("未找到房型数据，跳过库存生成");
@@ -125,7 +138,15 @@ public class InventoryTask {
         
         for (HotelRoomType roomType : roomTypes) {
             Long roomTypeId = roomType.getId();
-            BigDecimal basePrice = roomType.getBasePrice() != null ? roomType.getBasePrice() : new BigDecimal("200");
+            Long hotelId = roomType.getHotelId();
+            
+            // 获取该酒店的基础底价，如果找不到则默认 200
+            BigDecimal minPrice = hotelMinPriceMap.getOrDefault(hotelId, new BigDecimal("200"));
+            
+            // 房型价格在 minPrice 基础上浮动 (1.0倍 ~ 2.5倍)
+            // 例如大床房可能是 1.1 倍，豪华套房可能是 2.5 倍。这里用随机数模拟不同房型的差异
+            double multiplier = ThreadLocalRandom.current().nextDouble(1.0, 2.5);
+            BigDecimal basePrice = minPrice.multiply(new BigDecimal(multiplier)).setScale(0, RoundingMode.HALF_UP);
             
             for (LocalDate date : dateList) {
                 String key = roomTypeId + "_" + date.toString();
@@ -163,5 +184,11 @@ public class InventoryTask {
         }
         
         log.info("库存补充完成");
+    }
+
+    @Override
+    public void run(ApplicationArguments args) throws Exception {
+        // 在项目启动后，异步执行一次任务，不会阻塞主线程启动
+        CompletableFuture.runAsync(this::maintainInventory);
     }
 }

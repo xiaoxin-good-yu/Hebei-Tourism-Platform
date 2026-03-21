@@ -28,8 +28,8 @@
             <div v-for="order in orders" :key="order.orderId" class="order-card">
               <div class="card-header">
                 <div class="header-left">
-                  <span class="order-type-tag" :class="order.type === 1 ? 'scenic' : 'hotel'">
-                    {{ order.type === 1 ? '景点门票' : '酒店住宿' }}
+                  <span class="order-type-tag" :class="order.type === 1 ? 'scenic' : order.type === 2 ? 'hotel' : 'restaurant'">
+                    {{ order.type === 1 ? '景点门票' : order.type === 2 ? '酒店住宿' : '餐厅预订' }}
                   </span>
                   <span class="order-no">订单号：{{ order.orderId }}</span>
                   <span class="create-time">{{ formatTime(order.createTime) }}</span>
@@ -58,8 +58,9 @@
                     </div>
                     <div class="meta-item">
                       <el-icon v-if="order.type === 1"><Ticket /></el-icon>
-                      <el-icon v-else><House /></el-icon>
-                      <span>{{ order.totalNum }} {{ order.type === 1 ? '张' : '间' }}</span>
+                      <el-icon v-else-if="order.type === 2"><House /></el-icon>
+                      <el-icon v-else><ForkSpoon /></el-icon>
+                      <span>{{ order.totalNum }} {{ order.type === 1 ? '张' : order.type === 2 ? '间' : '人' }}</span>
                     </div>
                   </div>
                   <div class="visitor-names" v-if="order.items && order.items.length">
@@ -111,6 +112,14 @@
                     @click="handleComment(order)"
                   >
                     评价
+                  </el-button>
+                  <el-button 
+                    v-if="order.status === 2" 
+                    type="success" 
+                    size="small" 
+                    @click.stop="showQRCode(order)"
+                  >
+                    查看核销码
                   </el-button>
                   <el-button 
                     v-if="order.status === 2" 
@@ -177,7 +186,7 @@
               <div class="product-detail-info">
                 <div class="pd-name">{{ currentOrder.targetName }}</div>
                 <div class="pd-meta">
-                  <span>{{ currentOrder.type === 1 ? '景点门票' : '酒店住宿' }}</span>
+                  <span>{{ currentOrder.type === 1 ? '景点门票' : currentOrder.type === 2 ? '酒店住宿' : '餐厅预订' }}</span>
                   <span class="divider">|</span>
                   <span>{{ formatDate(currentOrder.useStartTime, currentOrder.useEndTime) }}</span>
                 </div>
@@ -250,17 +259,33 @@
         </div>
       </template>
     </el-dialog>
+
+    <!-- QR Code Dialog -->
+    <el-dialog
+      v-model="qrCodeDialogVisible"
+      title="订单核销码"
+      width="400px"
+      align-center
+      destroy-on-close
+    >
+      <div class="qr-code-container">
+        <QrcodeVue v-if="qrCodeData" :value="qrCodeData" :size="200" level="M" class="qr-code-img" />
+        <p class="qr-code-tip">请向工作人员出示此二维码进行核销</p>
+        <p class="qr-code-order-id">订单号：{{ currentQrOrder?.orderId }}</p>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue'
 import HeaderBar from '../components/HeaderBar.vue'
-import { Calendar, User, CircleCheckFilled, WarningFilled, InfoFilled, Loading, Ticket, House } from '@element-plus/icons-vue'
+import { Calendar, User, CircleCheckFilled, WarningFilled, InfoFilled, Loading, Ticket, House, ForkSpoon } from '@element-plus/icons-vue'
 import { getOrderList, cancelOrder, refundOrder, deleteOrder, getOrderDetail, payOrder, type OrderVO, type OrderDetailVO } from '../api/order'
 import type { ApiResponse } from '../api/request'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
+import QrcodeVue from 'qrcode.vue'
 
 const router = useRouter()
 const loading = ref(false)
@@ -271,6 +296,22 @@ const total = ref(0)
 const showDetailDialog = ref(false)
 const currentOrder = ref<OrderDetailVO | null>(null)
 const detailLoading = ref(false)
+
+const qrCodeDialogVisible = ref(false)
+const currentQrOrder = ref<OrderVO | null>(null)
+const qrCodeData = computed(() => {
+  if (!currentQrOrder.value) return ''
+  return JSON.stringify({
+    orderId: currentQrOrder.value.orderId,
+    type: currentQrOrder.value.type,
+    timestamp: Date.now()
+  })
+})
+
+const showQRCode = (order: OrderVO) => {
+  currentQrOrder.value = order
+  qrCodeDialogVisible.value = true
+}
 
 const queryParams = reactive({
   pageNum: 1,
@@ -483,12 +524,12 @@ const handleDelete = (order: OrderVO) => {
 }
 
 const handleComment = (order: OrderVO) => {
-    const path = order.type === 1 ? `/scenic/${order.targetId}` : `/hotel/${order.targetId}`
+    const path = order.type === 1 ? `/scenic/${order.targetId}` : order.type === 2 ? `/hotel/${order.targetId}` : `/food/${order.targetId}`
     router.push(path)
 }
 
 const goToDetail = (order: OrderVO) => {
-  const path = order.type === 1 ? `/scenic/${order.targetId}` : `/hotel/${order.targetId}`
+  const path = order.type === 1 ? `/scenic/${order.targetId}` : order.type === 2 ? `/hotel/${order.targetId}` : `/food/${order.targetId}`
   router.push(path)
 }
 
@@ -614,6 +655,11 @@ onMounted(() => {
 .order-type-tag.hotel {
   background-color: #eff6ff;
   color: #2563eb;
+}
+
+.order-type-tag.restaurant {
+  background-color: #fff1f2;
+  color: #e11d48;
 }
 
 .order-no {
@@ -932,5 +978,36 @@ onMounted(() => {
 .loading-more .el-icon {
   vertical-align: middle;
   margin-right: 5px;
+}
+
+/* QR Code Dialog Styles */
+.qr-code-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 0;
+}
+
+.qr-code-img {
+  padding: 10px;
+  background-color: #fff;
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.qr-code-tip {
+  margin-top: 24px;
+  font-size: 15px;
+  color: #303133;
+  font-weight: 500;
+}
+
+.qr-code-order-id {
+  margin-top: 8px;
+  font-size: 13px;
+  color: #909399;
+  font-family: monospace;
 }
 </style>

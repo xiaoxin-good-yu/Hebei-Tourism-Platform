@@ -146,21 +146,13 @@
           <div class="content-body">
             <!-- 左侧筛选栏 -->
             <aside class="filters-sidebar">
-              <!-- 地图入口 -->
-              <div class="map-card">
-                <div class="map-content">
-                  <el-icon class="map-icon"><MapLocation /></el-icon>
-                  <span>地图找房</span>
-                </div>
-              </div>
-
               <!-- 统一的筛选大卡片 -->
               <div class="filters-container-card">
                 <!-- 价格筛选 -->
                 <div class="filter-group">
                   <div class="group-title">价格范围</div>
                   <div class="price-slider">
-                    <el-slider v-model="priceRange" range :max="3000" :step="100" />
+                    <el-slider v-model="priceRange" range :max="1000" :step="100" />
                     <div class="price-range-text">¥{{ priceRange[0] }} - ¥{{ priceRange[1] }}+</div>
                   </div>
                 </div>
@@ -297,6 +289,7 @@ import { getUserCity } from '@/api/user'
 import { fetchHotelList, type HotelVO, collectHotel, checkCollection, type HotelCollectDTO } from '@/api/hotel'
 import { HEBEI_CITIES, type City } from '@/constants/cities'
 
+
 const route = useRoute()
 const router = useRouter()
 
@@ -336,7 +329,7 @@ const selectedAdCode = ref('') // Stores the adCode of the selected city/distric
 const hotFilters = ref<string[]>([])
 const typeFilters = ref<string[]>([])
 const brandFilters = ref<string[]>([])
-const priceRange = ref([0, 3000])
+const priceRange = ref([0, 1000])
 const sortType = ref(0) // 0: Recommend, 1: Rating, 2: Price Low, 3: Distance
 
 // Mappings (Mock IDs for backend)
@@ -365,7 +358,9 @@ const isError = ref(false)
 
 const noMore = computed(() => {
   // 如果 totalHotels 为 0 且列表为空，也认为没有更多，防止无限触发
-  if (totalHotels.value === 0 && hotels.value.length === 0) return true
+  if (totalHotels.value === 0 && hotels.value.length === 0) {
+    return true
+  }
   return totalHotels.value > 0 && hotels.value.length >= totalHotels.value
 })
 const disabled = computed(() => loading.value || noMore.value || isError.value)
@@ -473,12 +468,10 @@ const getGeoLocation = () => {
       },
       (error) => {
         console.warn('Geolocation failed', error)
-        // Fallback or empty
       }
     )
   }
 }
-
 // Sync state to URL
 const updateUrlState = () => {
   router.replace({
@@ -509,8 +502,12 @@ const toggleCollection = async (hotel: HotelVO) => {
 }
 
 // Main Search Function
+let currentSearchId = 0;
+
 const loadHotels = async (isLoadMore = false) => {
-  if (loading.value) return
+  if (isLoadMore && loading.value) return
+  
+  const searchId = ++currentSearchId;
   loading.value = true
   isError.value = false
   try {
@@ -547,6 +544,8 @@ const loadHotels = async (isLoadMore = false) => {
       sortType: sortType.value
     })
     
+    if (searchId !== currentSearchId) return; // 忽略过期的请求
+
     if (res.code === 200 && res.data) {
       // Handle the nested structure from backend: data.data.list
       const resultData = res.data as any
@@ -593,10 +592,13 @@ const loadHotels = async (isLoadMore = false) => {
       // ElMessage.error(res.msg || '获取酒店列表失败')
     }
   } catch (e) {
+    if (searchId !== currentSearchId) return; // 忽略过期的请求
     console.error(e)
     isError.value = true
   } finally {
-    loading.value = false
+    if (searchId === currentSearchId) {
+      loading.value = false
+    }
   }
 }
 
@@ -916,48 +918,6 @@ onMounted(() => {
   gap: 28px;
   border: 1px solid #f0f0f0;
   min-height: 700px;
-}
-
-.map-card {
-  height: 160px;
-  border-radius: 16px;
-  overflow: hidden;
-  position: relative;
-  cursor: pointer;
-  background-image: url('https://images.unsplash.com/photo-1524661135-423995f22d0b?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80');
-  background-size: cover;
-  background-position: center;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.08);
-  transition: all 0.3s ease;
-  flex-shrink: 0;
-  border: 2px solid #fff;
-}
-
-.map-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 32px rgba(0,0,0,0.12);
-}
-
-.map-content {
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.6) 100%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font-weight: 600;
-  gap: 12px;
-}
-
-.map-icon {
-  font-size: 24px;
-  background: #fff;
-  color: #3b82f6;
-  padding: 12px;
-  border-radius: 50%;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
 }
 
 .filter-group {

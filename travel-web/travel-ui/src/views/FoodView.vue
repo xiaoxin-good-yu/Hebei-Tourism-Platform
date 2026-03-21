@@ -155,7 +155,7 @@
         </div>
 
         <div class="restaurant-list" v-loading="loading">
-          <div v-for="restaurant in filteredRestaurants" :key="restaurant.id" class="restaurant-card">
+          <div v-for="restaurant in filteredRestaurants" :key="restaurant.id" class="restaurant-card" @click="goToDetail(restaurant.id)">
             <div class="res-img-wrapper">
               <img :src="restaurant.image" :alt="restaurant.name" />
               <div class="res-rating-badge">{{ restaurant.rating }}分</div>
@@ -205,8 +205,8 @@
                   {{ restaurant.address }}
                   <span class="distance">距您 {{ restaurant.distance }}km</span>
                 </div>
-                <button class="book-btn" @click="handleBooking(restaurant.name)">
-                  立即预订
+                <button class="book-btn" @click.stop="goToDetail(restaurant.id)">
+                  查看详情
                 </button>
               </div>
             </div>
@@ -267,7 +267,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
 import { Search, Location, ArrowRight, LocationInformation, Trophy, ArrowDown, MapLocation, Position } from '@element-plus/icons-vue'
 import { getUserCity } from '@/api/user'
@@ -276,6 +276,11 @@ import { ElMessage } from 'element-plus'
 import { HEBEI_CITIES, type City } from '@/constants/cities'
 
 const route = useRoute()
+const router = useRouter()
+
+const goToDetail = (id: string | number) => {
+  router.push(`/food/${id}`)
+}
 
 const popoverWidth = ref(600)
 const updatePopoverWidth = () => {
@@ -363,9 +368,12 @@ const loading = ref(false)
 const totalRestaurants = ref(0)
 const pageNum = ref(1)
 
+let currentSearchId = 0;
+
 const fetchRestaurants = async () => {
   if (!selectedAdCode.value) return;
   
+  const searchId = ++currentSearchId;
   loading.value = true;
   try {
     const params = {
@@ -377,6 +385,8 @@ const fetchRestaurants = async () => {
     };
     
     const res = await getRestaurantList(params);
+    if (searchId !== currentSearchId) return;
+
     if (res.code === 200 && res.data) {
       restaurants.value = res.data.list;
       totalRestaurants.value = res.data.total;
@@ -384,10 +394,13 @@ const fetchRestaurants = async () => {
       ElMessage.error(res.msg || '获取餐厅列表失败');
     }
   } catch (error) {
+    if (searchId !== currentSearchId) return;
     console.error('Failed to fetch restaurants:', error);
     ElMessage.error('获取餐厅列表失败');
   } finally {
-    loading.value = false;
+    if (searchId === currentSearchId) {
+      loading.value = false;
+    }
   }
 };
 
@@ -414,10 +427,6 @@ const scrollToRestaurants = () => {
   if (element) {
     element.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
-}
-
-const handleBooking = (name: string) => {
-  ElMessage.success(`已为您发起预订：${name}`)
 }
 
 const fetchCity = async () => {
@@ -450,7 +459,6 @@ const selectCity = (name: string, adcode: string) => {
   selectedAdCode.value = adcode
   activeCity.value = null
   document.body.click() // 关闭 Popover
-  // TODO: 触发搜索逻辑，根据 selectedAdCode 筛选饭店
   console.log('Selected city:', name, adcode)
   pageNum.value = 1;
   fetchRestaurants();

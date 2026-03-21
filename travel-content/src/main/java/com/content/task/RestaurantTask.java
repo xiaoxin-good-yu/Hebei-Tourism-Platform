@@ -18,9 +18,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -74,6 +72,7 @@ public class RestaurantTask {
     @Scheduled(cron = "0 0 2 1/1 * ?")
     public void foodListUpdate() {
         log.info("开始更新美食餐厅列表到数据库");
+        // todo 优化定时任务美食
 
         List<String> regionList = List.of(
                 ApiConstants.API_REGION_SHIJIAZHUANG,
@@ -107,7 +106,8 @@ public class RestaurantTask {
         }
 
         int pageSize = 20;
-        List<Restaurant> batchList = new ArrayList<>();
+        // 使用Map去重，避免同一个批次内有重复的restaurant_id
+        Map<String, Restaurant> batchMap = new HashMap<>();
         int regionCount = 0;
 
         String apiFoodType = ApiConstants.API_FOOD_TYPE;
@@ -158,12 +158,13 @@ public class RestaurantTask {
                     for (PoiResponse.POI poi : poiList) {
                         Restaurant restaurant = convertToFood(poi);
                         if (restaurant != null) {
-                            batchList.add(restaurant);
+                            batchMap.put(restaurant.getRestaurantId(), restaurant);
                         }
                     }
 
-                    if (batchList.size() >= 100) {
-                        saveBatch(batchList);
+                    if (batchMap.size() >= 100) {
+                        saveBatch(new ArrayList<>(batchMap.values()));
+                        batchMap.clear();
                     }
 
                 } catch (IOException e) {
@@ -175,8 +176,8 @@ public class RestaurantTask {
 
         }
 
-        if (CollectionUtil.isNotEmpty(batchList)) {
-            saveBatch(batchList);
+        if (!batchMap.isEmpty()) {
+            saveBatch(new ArrayList<>(batchMap.values()));
         }
         log.info("区域 {} 处理完成，共获取数据: {} 条", region, regionCount);
     }
@@ -240,4 +241,10 @@ public class RestaurantTask {
             return null;
         }
     }
+
+//    @Override
+//    public void run(ApplicationArguments args) throws Exception {
+//        // 在项目启动后，异步执行一次任务，不会阻塞主线程启动
+//        CompletableFuture.runAsync(this::foodListUpdate);
+//    }
 }

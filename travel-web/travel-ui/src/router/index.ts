@@ -39,6 +39,11 @@ const router = createRouter({
       component: () => import('../views/FoodView.vue')
     },
     {
+      path: '/food/:id',
+      name: 'food-detail',
+      component: () => import('../views/RestaurantDetailView.vue')
+    },
+    {
       path: '/points',
       name: 'points',
       component: () => import('../views/PointsView.vue')
@@ -79,7 +84,7 @@ const router = createRouter({
 import { useUserStore } from '@/stores/user';
 
 // 路由白名单（无需登录即可访问的页面）
-const whiteList = ['home', 'login', 'register', 'scenic', 'scenic-detail', 'hotel', 'hotel-detail', 'hotel-map', 'food', 'points', 'reset-password']
+const whiteList = ['home', 'login', 'register', 'scenic', 'scenic-detail', 'hotel', 'hotel-detail', 'hotel-map', 'food', 'food-detail', 'points', 'reset-password']
 
 router.beforeEach(async (to, from, next) => {
   const userStore = useUserStore();

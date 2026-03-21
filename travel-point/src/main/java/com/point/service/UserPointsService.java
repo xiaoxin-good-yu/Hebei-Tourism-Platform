@@ -37,4 +37,8 @@ public interface UserPointsService extends IService<UserPoints> {
     void lottery(Integer points);
 
     void lotteryReward(Integer type);
+
+    void deductPointsForOrder(Integer userId, Integer amount, Long orderId);
+
+    void regressionPoints(Long orderId);
 }

@@ -11,16 +11,19 @@ import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SimpleVectorStore;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Service;
+import org.springframework.boot.CommandLineRunner;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import java.util.concurrent.CompletableFuture;
+
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class RagService {
+public class RagService implements CommandLineRunner {
 
     private final SimpleVectorStore vectorStore;
     private final ViewService viewService;
@@ -33,16 +36,29 @@ public class RagService {
         return vectorStore;
     }
 
-    @PostConstruct
-    public void init() {
-        File file = new File(VECTOR_STORE_FILE);
-        if (file.exists()) {
-            log.info("Loading existing vector store from file...");
-            vectorStore.load(file);
-        } else {
-            log.info("Initializing vector store with data from database...");
-            refreshKnowledgeBase();
-        }
+    @Override
+    public void run(String... args) throws Exception {
+        // 异步初始化向量库，防止阻塞 Spring Boot 主线程启动
+        CompletableFuture.runAsync(() -> {
+            try {
+                File file = new File(VECTOR_STORE_FILE);
+                if (file.exists()) {
+                    log.info("Loading existing vector store from file...");
+                    try {
+                        vectorStore.load(file);
+                        log.info("Vector store loaded successfully.");
+                    } catch (Exception e) {
+                        log.error("Failed to load vector store from file, rebuilding...", e);
+                        refreshKnowledgeBase();
+                    }
+                } else {
+                    log.info("Initializing vector store with data from database...");
+                    refreshKnowledgeBase();
+                }
+            } catch (Exception e) {
+                log.error("Error occurred during RagService initialization: ", e);
+            }
+        });
     }
 
     public void refreshKnowledgeBase() {

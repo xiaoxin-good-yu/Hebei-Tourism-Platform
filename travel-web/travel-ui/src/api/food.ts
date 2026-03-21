@@ -110,6 +110,41 @@ export const getFeaturedFoodList = async (): Promise<ApiResponse<FoodItem[]>> =>
   });
 };
 
+export interface RestaurantPackageVO {
+  id: number;
+  name: string;
+  price: number;
+  originalPrice: number;
+  description: string;
+  salesCount: number;
+}
+
+export interface RestaurantDetailVO {
+  restaurantId: string;
+  name: string;
+  cityName: string;
+  adName: string;
+  address: string;
+  openTimeToday: string;
+  openTimeWeek: string;
+  tel: string;
+  rating: string;
+  cost: number;
+  imageUrl: string;
+  images: string[];
+  typeCode: string;
+  type: string;
+  tag: string;
+  location: string;
+  hasPackage: boolean;
+  packages: RestaurantPackageVO[];
+}
+
+export const getRestaurantDetail = async (restaurantId: string): Promise<ApiResponse<RestaurantDetailVO>> => {
+  const res = await request.get<any, ApiResponse<RestaurantDetailVO>>('/food/detail', { params: { restaurantId } });
+  return res;
+};
+
 export const getRestaurantList = async (params: RestaurantQueryParams): Promise<ApiResponse<PageDTO<RestaurantItem>>> => {
   const res = await request.get<any, ApiResponse<any>>('/food/list', { params });
   if (res.code === 200 && res.data && res.data.list) {

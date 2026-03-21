@@ -1,5 +1,5 @@
 <template>
-  <div class="common-layout">
+  <div class="common-layout hotel-theme">
     <el-container class="page-container" direction="vertical">
       <HeaderBar />
       <el-main class="main-content">
@@ -87,7 +87,7 @@
                   <div class="price-box-lg">
                      <div class="price-row">
                        <span class="currency">¥</span>
-                       <span class="amount">{{ hotelData.cost }}</span>
+                       <span class="amount">{{ hotelData.minPrice || hotelData.cost }}</span>
                        <span class="unit">起</span>
                      </div>
                      <div class="tax-tip">已含税费，免费取消</div>
@@ -1011,7 +1011,9 @@ const fetchDetail = async () => {
   const id = route.params.id as string
   loading.value = true
   try {
-    const res = await getHotelDetail(id)
+    const startDate = dateRange.value?.[0]
+    const endDate = dateRange.value?.[1]
+    const res = await getHotelDetail(id, startDate, endDate)
     if (res.data) {
       hotelData.value = res.data
       const hotelId = id
@@ -1334,15 +1336,24 @@ const submitComment = async () => {
 </script>
 
 <style scoped>
-.common-layout {
+/* Hero Header Section - Removed */
+
+.common-layout.hotel-theme {
   min-height: 100vh;
-  background-color: #fff; /* Clean white background */
+  background-color: #f0f4f8; /* A slightly cooler, soft grey-blue for hotels */
+  position: relative;
+}
+
+.page-container {
+  position: relative;
+  z-index: 1;
 }
 
 .main-content {
   padding: 0;
   display: flex;
   justify-content: center;
+  margin-top: 20px;
 }
 
 .detail-container {
@@ -1355,17 +1366,26 @@ const submitComment = async () => {
 /* Nav Header */
 .nav-header {
   padding: 16px 0;
+  margin-bottom: 10px;
+}
+.nav-header .el-button {
+  color: #606266;
+  font-size: 15px;
+}
+.nav-header .el-button:hover {
+  color: #409eff;
 }
 
 /* Hotel Overview Card */
 .hotel-overview-card {
   display: flex;
   background: #fff;
-  border-radius: 12px;
+  border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 4px 24px rgba(0,0,0,0.06);
+  box-shadow: 0 8px 30px rgba(64, 158, 255, 0.08); /* Cool blue shadow */
   margin-bottom: 32px;
-  height: 360px;
+  height: 380px;
+  border: 1px solid #e4e7ed;
 }
 
 .overview-left-gallery {
@@ -2662,9 +2682,10 @@ const submitComment = async () => {
 /* Section Block Styling */
 .section-block {
   background: #fff;
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 32px;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.04);
+  box-shadow: 0 4px 16px rgba(64, 158, 255, 0.05); /* Matching cool shadow */
+  border: 1px solid #ebeef5;
 }
 
 .section-title {

@@ -385,6 +385,55 @@ public class UserPointsServiceImpl extends ServiceImpl<UserPointsMapper, UserPoi
             pointsRecordService.save(record);
         }
     }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deductPointsForOrder(Integer userId, Integer amount, Long orderId) {
+        if (userId == null || amount == null || amount <= 0) {
+            return;
+        }
+        
+        UserPoints userPoints = this.getById(userId);
+        if (userPoints == null || userPoints.getPoints() < amount) {
+            throw new CommonException("积分不足以抵扣");
+        }
+        
+        // 扣减积分
+        this.lambdaUpdate()
+                .eq(UserPoints::getUserId, userId)
+                .ge(UserPoints::getPoints, amount)
+                .setSql("points = points - " + amount)
+                .update();
+
+        // 记录积分流水
+        PointsRecord record = new PointsRecord();
+        record.setUserId(userId);
+        record.setType(PointsRecordConstants.PointsRecordType.POINTS_RECORD_TYPE_PAYMENT_DISCOUNT);
+        record.setAmount(-amount);
+        record.setDescription("订单支付抵扣");
+        record.setOrderId(orderId);
+        record.setCreateTime(LocalDateTime.now());
+        pointsRecordService.save(record);
+    }
+
+    @Override
+    public void regressionPoints(Long orderId) {
+        if (orderId == null) {
+            return;
+        }
+
+        PointsRecord record = pointsRecordService.lambdaQuery()
+                .eq(PointsRecord::getOrderId, orderId)
+                .eq(PointsRecord::getType, PointsRecordConstants.PointsRecordType.POINTS_RECORD_TYPE_PAYMENT_DISCOUNT)
+                .one();
+        if (record == null) {
+            return;
+        }
+        this.lambdaUpdate()
+                .eq(UserPoints::getUserId, record.getUserId())
+                .setSql("points = points - " + record.getAmount())
+                .update();
+    }
 }
 
 

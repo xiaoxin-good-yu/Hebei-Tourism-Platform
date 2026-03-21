@@ -15,3 +15,11 @@ spring:
         shared-configs:
           - data-id: base.yaml
             refresh: true
+
+travel:
+  auth:
+    path:
+      exclude-path:
+        - /travel/point/deduct/order
+        - /travel/point/getUserPoints
+        - /travel/point/checkTask

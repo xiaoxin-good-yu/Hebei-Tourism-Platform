@@ -12,7 +12,7 @@ import lombok.Data;
  * 酒店信息表
  * @TableName hotel
  */
-@TableName(value ="hotel")
+@TableName(value ="hotel", autoResultMap = true)
 @Data
 public class Hotel {
     /**
@@ -133,7 +133,7 @@ public class Hotel {
      * 空间索引字段，不需要查询出来，仅用于SQL计算
      */
     @TableField(value = "location_point", select = false)
-    private Object locationPoint;
+    private String locationPoint;
 
     @Override
     public boolean equals(Object that) {

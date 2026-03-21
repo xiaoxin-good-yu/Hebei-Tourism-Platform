@@ -238,8 +238,12 @@ const disabled = computed(() => loading.value || noMore.value)
  * 1. 优先使用高德驾车路径规划接口（准确，考虑路况）
  * 2. 若接口调用失败或无结果，降级使用 Haversine 公式计算直线距离（兜底，保证有数据）
  */
+let currentSearchId = 0;
+
 const loadData = async (isLoadMore = false) => {
-  if (loading.value) return
+  if (isLoadMore && loading.value) return
+  
+  const searchId = ++currentSearchId;
   loading.value = true
   try {
     const keyword = query.value || ''
@@ -254,6 +258,9 @@ const loadData = async (isLoadMore = false) => {
     const sortTypeParam = sortMap[selectedRanking.value] || 1 // 默认为1(综合排序)
 
     const res = await getViewList(keyword, currentPage.value, locationParam, typeParam, distanceTypeParam, sortTypeParam)
+    
+    if (searchId !== currentSearchId) return;
+
     if (res.code === 200) {
       const records = res.data?.list || []
       
@@ -313,10 +320,13 @@ const loadData = async (isLoadMore = false) => {
       }
     }
   } catch (error) {
+    if (searchId !== currentSearchId) return;
     console.error('Failed to load scenic spots', error)
     ElMessage.error('获取景点列表失败')
   } finally {
-    loading.value = false
+    if (searchId === currentSearchId) {
+      loading.value = false
+    }
   }
 }
 

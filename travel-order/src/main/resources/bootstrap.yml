@@ -21,8 +21,6 @@ travel:
     path:
       exclude-path:
         - /travel/mock/pay/**
-        - /travel/order/**
-        - /travel/pay/**
   wechat:
     app-id: 1234567890
     mch-id: 1234567890

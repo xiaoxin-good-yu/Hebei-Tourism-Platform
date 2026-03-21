@@ -1,6 +1,7 @@
 package com.order.controller;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.order.client.PointClient;
 import com.order.domain.po.TbOrder;
 import com.order.domain.po.TbPayLog;
 import com.order.service.TbOrderService;
@@ -25,6 +26,9 @@ public class MockPayController {
 
     @Autowired
     private TbPayLogService payLogService;
+
+    @Autowired
+    private PointClient pointClient;
 
     /**
      * 渲染模拟支付页面
@@ -61,8 +65,16 @@ public class MockPayController {
         long timeLeft = validDurationSeconds - elapsedSeconds;
         if (timeLeft < 0) timeLeft = 0;
 
-        // 模拟用户积分 (实际应从User服务获取)
-        int userPoints = 2000;
+        // 从积分服务获取真实积分
+        Integer userPoints = null;
+        try {
+            userPoints = pointClient.getUserPoints(order.getUserId());
+        } catch (Exception e) {
+            log.error("获取用户积分失败", e);
+        }
+        if (userPoints == null) {
+            userPoints = 0;
+        }
         BigDecimal exchangeRate = new BigDecimal("10"); // 10积分 = 1元
         BigDecimal maxDeductAmount = new BigDecimal(userPoints).divide(exchangeRate, 2, BigDecimal.ROUND_DOWN);
         
@@ -214,14 +226,11 @@ public class MockPayController {
             return;
         }
         
-        //todo 酒店房间恢复库存
-        
         // 如果订单是待支付状态，则取消
         if (order.getStatus() == 1) {
-            // 状态 3 代表已取消
-            order.setStatus(3);
-            orderService.updateById(order);
-            log.info("订单 {} 已取消", orderId);
+            // 调用 orderService 的取消逻辑，里面包含了恢复库存和更新状态
+            orderService.cancel(orderId);
+            log.info("订单 {} 已取消并恢复库存", orderId);
         }
 
         String html = "<!DOCTYPE html><html><head><meta charset='UTF-8'><title>订单已取消</title>" +
@@ -300,10 +309,35 @@ public class MockPayController {
              return getSuccessHtml(usePoints);
         }
 
-        // TODO: 如果 usePoints 为 true，调用积分服务扣减积分
+        // 如果 usePoints 为 true，调用积分服务扣减积分
         if (usePoints) {
             log.info("用户选择使用积分抵扣，正在扣减积分...");
-            // IntegralService.deduct(...)
+            // 从积分服务获取真实积分
+            Integer userPoints = null;
+            try {
+                userPoints = pointClient.getUserPoints(order.getUserId());
+            } catch (Exception e) {
+                log.error("获取用户积分失败", e);
+            }
+            if (userPoints == null) {
+                userPoints = 0;
+            }
+
+            // 计算需要扣减的积分，这里按照10积分=1元，最多抵扣订单金额
+            BigDecimal maxDeductAmount = new BigDecimal(userPoints).divide(new BigDecimal("10"), 2, BigDecimal.ROUND_DOWN);
+            BigDecimal deductAmount = order.getTotalFee();
+            if (deductAmount.compareTo(maxDeductAmount) > 0) {
+                deductAmount = maxDeductAmount;
+            }
+            int pointsToDeduct = deductAmount.multiply(new BigDecimal("10")).intValue();
+            
+            try {
+                pointClient.deductPointsForOrder(order.getUserId(), pointsToDeduct, orderId);
+                log.info("成功扣减积分：{}", pointsToDeduct);
+            } catch (Exception e) {
+                log.error("扣减积分失败", e);
+                return "扣减积分失败，请重试";
+            }
         }
 
         // 模拟支付成功逻辑

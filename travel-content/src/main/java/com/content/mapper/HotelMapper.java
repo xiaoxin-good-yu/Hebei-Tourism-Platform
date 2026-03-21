@@ -36,6 +36,7 @@ public interface HotelMapper extends BaseMapper<Hotel> {
                                       @Param("name") String name, @Param("minPrice") Integer minPrice, @Param("maxPrice") Integer maxPrice, @Param("peopleNum") Integer peopleNum,
                                       @Param("typeCodeList") List<String> typeCodeList, @Param("brandList") List<Integer> brandList);
 
+    void saveOrUpdateByHotelId(@Param("list") List<Hotel> list);
 }
 
 

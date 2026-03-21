@@ -45,7 +45,7 @@
             #{item.restaurantId}, #{item.name}, #{item.location}, #{item.naviPoiid}, #{item.cityName},
             #{item.adName}, #{item.address}, #{item.openTimeToday}, #{item.openTimeWeek}, #{item.tel},
             #{item.rating}, #{item.cost}, #{item.imageUrl}, #{item.typeCode}, #{item.type}, #{item.tag},
-            #{ST_PointFromText(CONCAT('POINT(', REPLACE(item.location, ',', ' '), ')'))}, now(), now()
+            ST_PointFromText(CONCAT('POINT(', REPLACE(#{item.location}, ',', ' '), ')')), now(), now()
             )
         </foreach>
         ON DUPLICATE KEY UPDATE

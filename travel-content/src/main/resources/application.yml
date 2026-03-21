@@ -22,4 +22,10 @@ spring:
       embedding:
         options:
           model: text-embedding-v1
+  servlet:
+    multipart:
+      max-file-size: 5MB
 
+logging:
+  level:
+    org.springframework.ai.vectorstore.SimpleVectorStore: WARN

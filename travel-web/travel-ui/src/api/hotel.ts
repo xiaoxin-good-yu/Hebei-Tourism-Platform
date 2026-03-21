@@ -33,7 +33,7 @@ export interface HotelVO {
   cost: number;
   imageUrl: string;
   description: string;
-  minPrice: number;
+  minPrice?: number;
   createTime: string;
   updateTime: string;
   tags?: string[];
@@ -62,6 +62,7 @@ export interface HotelDetailVO extends HotelVO {
   windPower: string;
   humidity: string;
   images: string[]; // For carousel
+  minPrice?: number;
 }
 
 export interface HotelPageResult {
@@ -74,7 +75,26 @@ export interface HotelPageResult {
 
 export const fetchHotelList = async (params: HotelSearchParams): Promise<ApiResponse<HotelPageResult>> => {
   try {
-    const response = await instance.get<ApiResponse<HotelPageResult>>('/hotel/list', { params });
+    const response = await instance.get<ApiResponse<HotelPageResult>>('/hotel/list', { 
+      params: params,
+      paramsSerializer: function(p) {
+        let result = '';
+        for (const key in p) {
+          if (p[key] === undefined || p[key] === null) continue;
+          if (p[key] === '' && (key === 'typeCodeList' || key === 'brandList')) continue;
+          if (Array.isArray(p[key])) {
+            if (p[key].length > 0) {
+              p[key].forEach((val: any) => {
+                result += `${encodeURIComponent(key)}=${encodeURIComponent(val)}&`;
+              });
+            }
+          } else {
+            result += `${encodeURIComponent(key)}=${encodeURIComponent(p[key])}&`;
+          }
+        }
+        return result.slice(0, -1);
+      }
+    });
     
     // Data Adapter: Map backend HotelListVO to frontend HotelVO
     // Since interceptor returns response.data, 'response' here IS the ApiResponse object
@@ -113,10 +133,13 @@ export const fetchHotelList = async (params: HotelSearchParams): Promise<ApiResp
   }
 };
 
-export const getHotelDetail = async (hotelId: string): Promise<ApiResponse<HotelDetailVO>> => {
+export const getHotelDetail = async (hotelId: string, startDate?: string, endDate?: string): Promise<ApiResponse<HotelDetailVO>> => {
   try {
+    const params: any = { hotelId };
+    if (startDate) params.startDate = startDate;
+    if (endDate) params.endDate = endDate;
     const response = await instance.get<ApiResponse<HotelDetailVO>>('/hotel/detail', {
-      params: { hotelId }
+      params
     });
     
     const res = response as unknown as ApiResponse<any>;
@@ -155,9 +178,27 @@ export const getHotelDetail = async (hotelId: string): Promise<ApiResponse<Hotel
         }
 
         // 3. Ensure other fields
-        data.phone = data.phone || '0311-88888888';
-        data.hotelName = data.hotelName || data.name; // Map name to hotelName
-        data.hotelId = data.hotelId || data.id; // Ensure hotelId exists
+        const finalDetail: HotelDetailVO = {
+            id: data.id || '',
+            hotelId: data.hotelId || data.id || hotelId,
+            hotelName: data.hotelName || data.name || '未知酒店',
+            location: data.location || '',
+            address: data.address || '',
+            rating: String(data.rating || '4.5'),
+            characteristic: data.characteristic || '',
+            imageUrl: data.imageUrl || '',
+            images: data.images || (data.imageUrl ? data.imageUrl.split(',') : []),
+            description: data.description || '暂无详细介绍',
+            minPrice: data.minPrice || 0,
+            roomList: data.roomList || [],
+            // Provide mappings for frontend specific fields
+            cost: data.minPrice || data.cost || 0,
+            rooms: data.rooms || [],
+            typecode: data.typecode || data.characteristic || '舒适型',
+            phone: data.phone || '400-123-4567' // Mock phone if not in backend
+        } as unknown as HotelDetailVO;
+
+        return { ...res, data: finalDetail } as ApiResponse<HotelDetailVO>;
     }
 
     return res as unknown as ApiResponse<HotelDetailVO>;

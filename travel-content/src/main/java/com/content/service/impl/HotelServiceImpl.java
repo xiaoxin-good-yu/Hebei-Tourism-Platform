@@ -66,93 +66,9 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
 
         List<Hotel> distinctHotelList = new ArrayList<>(uniqueHotelMap.values());
 
-        // 2. 查询数据库中已存在的所有数据
-        List<String> hotelIds = distinctHotelList.stream().map(Hotel::getHotelId).collect(Collectors.toList());
-        List<Hotel> queryHotelList = this.lambdaQuery().in(Hotel::getHotelId, hotelIds).list();
-        if (CollectionUtil.isEmpty(queryHotelList)) {
-            this.saveBatch(distinctHotelList);
-            return;
-        }
-        Map<String, Hotel> dbHotelMap = queryHotelList.stream()
-                .collect(Collectors.toMap(Hotel::getHotelId, hotel -> hotel));
-
-        List<Hotel> insertHotelList = new ArrayList<>();
-        List<Hotel> updateHotelList = new ArrayList<>();
-
-        // 3. 分类：新增或更新
-        for (Hotel hotel : distinctHotelList) {
-            Hotel queryHotel = dbHotelMap.get(hotel.getHotelId());
-            if (queryHotel == null) {
-                // 只有当传入的关键数据不为空时才新增
-                if (hotel.getName() != null && !hotel.getName().trim().isEmpty()) {
-                    hotel.setCreateTime(LocalDateTime.now());
-                    hotel.setUpdateTime(LocalDateTime.now());
-                    insertHotelList.add(hotel);
-                }
-            } else {
-                boolean needUpdate = false;
-                Hotel updateHotel = new Hotel();
-                updateHotel.setId(queryHotel.getId());
-
-                // 逐个字段比对，只更新有变化且不为空的字段
-                if (hotel.getName() != null && !Objects.equals(queryHotel.getName(), hotel.getName())) {
-                    updateHotel.setName(hotel.getName());
-                    needUpdate = true;
-                }
-                if (hotel.getLocation() != null && !Objects.equals(queryHotel.getLocation(), hotel.getLocation())) {
-                    updateHotel.setLocation(hotel.getLocation());
-                    needUpdate = true;
-                }
-                if (hotel.getCityName() != null && !Objects.equals(queryHotel.getCityName(), hotel.getCityName())) {
-                    updateHotel.setCityName(hotel.getCityName());
-                    needUpdate = true;
-                }
-                if (hotel.getAdName() != null && !Objects.equals(queryHotel.getAdName(), hotel.getAdName())) {
-                    updateHotel.setAdName(hotel.getAdName());
-                    needUpdate = true;
-                }
-                if (hotel.getAddress() != null && !Objects.equals(queryHotel.getAddress(), hotel.getAddress())) {
-                    updateHotel.setAddress(hotel.getAddress());
-                    needUpdate = true;
-                }
-                if (hotel.getTypecode() != null && !Objects.equals(queryHotel.getTypecode(), hotel.getTypecode())) {
-                    updateHotel.setTypecode(hotel.getTypecode());
-                    needUpdate = true;
-                }
-                if (hotel.getRating() != null && !Objects.equals(queryHotel.getRating(), hotel.getRating())) {
-                    updateHotel.setRating(hotel.getRating());
-                    needUpdate = true;
-                }
-                if (hotel.getOpentimeToday() != null && !Objects.equals(queryHotel.getOpentimeToday(), hotel.getOpentimeToday())) {
-                    updateHotel.setOpentimeToday(hotel.getOpentimeToday());
-                    needUpdate = true;
-                }
-                if (hotel.getOpentimeWeek() != null && !Objects.equals(queryHotel.getOpentimeWeek(), hotel.getOpentimeWeek())) {
-                    updateHotel.setOpentimeWeek(hotel.getOpentimeWeek());
-                    needUpdate = true;
-                }
-                if (hotel.getCost() != null && !Objects.equals(queryHotel.getCost(), hotel.getCost())) {
-                    updateHotel.setCost(hotel.getCost());
-                    needUpdate = true;
-                }
-                if (hotel.getImageUrl() != null && !Objects.equals(queryHotel.getImageUrl(), hotel.getImageUrl())) {
-                    updateHotel.setImageUrl(hotel.getImageUrl());
-                    needUpdate = true;
-                }
-
-                if (needUpdate) {
-                    updateHotel.setUpdateTime(LocalDateTime.now());
-                    updateHotelList.add(updateHotel);
-                }
-            }
-        }
-
-        // 4. 执行批量操作
-        if (CollectionUtil.isNotEmpty(insertHotelList)) {
-            this.saveBatch(insertHotelList);
-        }
-        if (CollectionUtil.isNotEmpty(updateHotelList)) {
-            this.updateBatchById(updateHotelList);
+        // 使用自定义 Mapper 批量 upsert，以支持空间字段
+        if (CollectionUtil.isNotEmpty(distinctHotelList)) {
+            this.baseMapper.saveOrUpdateByHotelId(distinctHotelList);
         }
     }
 
@@ -232,7 +148,7 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
     }
 
     @Override
-    public HotelDetailVO hotelDetailQuery(String hotelId) {
+    public HotelDetailVO hotelDetailQuery(String hotelId, LocalDate startDate, LocalDate endDate) {
 
         Hotel hotel = this.lambdaQuery().eq(Hotel::getHotelId, hotelId).one();
         if (hotel == null) {
@@ -248,6 +164,7 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
         hotelDetailVO.setCharacteristic(hotel.getCharacteristic());
         hotelDetailVO.setImageUrl(hotel.getImageUrl());
         hotelDetailVO.setDescription(hotel.getDescription());
+        hotelDetailVO.setMinPrice(hotel.getMinPrice());
 
         Integer id = hotel.getId();
         List<HotelRoomType> hotelRoomTypeList = hotelRoomTypeService.lambdaQuery()
@@ -256,9 +173,19 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
 
         List<Long> roomTypeIdList = hotelRoomTypeList.stream().map(HotelRoomType::getId).toList();
 
-        List<HotelRoomInventory> hotelRoomInventoryList = hotelRoomInventoryService.lambdaQuery()
-                .in(HotelRoomInventory::getRoomTypeId, roomTypeIdList)
-                .list();
+        List<HotelRoomInventory> hotelRoomInventoryList;
+        if (startDate != null && endDate != null) {
+            hotelRoomInventoryList = hotelRoomInventoryService.lambdaQuery()
+                    .in(HotelRoomInventory::getRoomTypeId, roomTypeIdList)
+                    .ge(HotelRoomInventory::getDate, startDate)
+                    .lt(HotelRoomInventory::getDate, endDate) // endDate是离店日期，库存计算通常不包含离店当天
+                    .list();
+        } else {
+            hotelRoomInventoryList = hotelRoomInventoryService.lambdaQuery()
+                    .in(HotelRoomInventory::getRoomTypeId, roomTypeIdList)
+                    .ge(HotelRoomInventory::getDate, LocalDate.now())
+                    .list();
+        }
 
         Map<Long, List<HotelRoomInventory>> hotelRoomInventoryMap = new HashMap<>();
         if (CollectionUtil.isNotEmpty(hotelRoomInventoryList)) {
@@ -278,8 +205,23 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
                 room.setMaxPeople(hotelRoomType.getMaxPeople());
                 room.setImageUrl(hotelRoomType.getImageUrl());
                 if (CollectionUtil.isNotEmpty(hotelRoomInventoryMap) && hotelRoomInventoryMap.containsKey(hotelRoomType.getId())) {
-                    /*room.setPrice(hotelRoomInventoryMap.get(hotelRoomType.getId()).getPrice());
-                    room.setStock(hotelRoomInventoryMap.get(hotelRoomType.getId()).getStock());*/
+                    List<HotelRoomInventory> inventories = hotelRoomInventoryMap.get(hotelRoomType.getId());
+                    if (CollectionUtil.isNotEmpty(inventories)) {
+                        // 找到价格（最早日期）
+                        HotelRoomInventory earliestInventory = inventories.stream()
+                                .min(Comparator.comparing(HotelRoomInventory::getDate))
+                                .orElse(null);
+                        
+                        // 找到库存（区间内库存最少的一天）
+                        HotelRoomInventory minStockInventory = inventories.stream()
+                                .min(Comparator.comparing(HotelRoomInventory::getStock))
+                                .orElse(null);
+
+                        if (earliestInventory != null && minStockInventory != null) {
+                            room.setPrice(earliestInventory.getPrice());
+                            room.setStock(minStockInventory.getStock());
+                        }
+                    }
                 }
                 roomList.add(room);
             }
@@ -370,7 +312,7 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
                     if (StringUtils.isNotBlank(imageUrl)) {
                         hotelHotVO.setImageUrl(imageUrl.split(",")[0]);
                     }
-                    hotelHotVO.setCost(hotel.getCost());
+                    hotelHotVO.setCost(hotel.getMinPrice());
                     hotelHotVOList.add(hotelHotVO);
                 }
             }
@@ -389,7 +331,7 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
                     if (StringUtils.isNotBlank(imageUrl)) {
                         hotelHotVO.setImageUrl(imageUrl.split(",")[0]);
                     }
-                    hotelHotVO.setCost(hotel.getCost());
+                    hotelHotVO.setCost(hotel.getMinPrice());
                     hotelHotVOList.add(hotelHotVO);
                 }
             }
@@ -409,7 +351,7 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
                     if (StringUtils.isNotBlank(imageUrl)) {
                         hotelHotVO.setImageUrl(imageUrl.split(",")[0]);
                     }
-                    hotelHotVO.setCost(hotel.getCost());
+                    hotelHotVO.setCost(hotel.getMinPrice());
                     hotelHotVOList.add(hotelHotVO);
                 }
             }
@@ -427,7 +369,7 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
                 if (StringUtils.isNotBlank(imageUrl)) {
                     hotelHotVO.setImageUrl(imageUrl.split(",")[0]);
                 }
-                hotelHotVO.setCost(hotel.getCost());
+                hotelHotVO.setCost(hotel.getMinPrice());
                 hotelHotVOList.add(hotelHotVO);
             }
         }

@@ -146,4 +146,17 @@ public class PointController {
         return R.ok();
     }
 
+    @PostMapping("/deduct/order")
+    @ApiOperation("订单支付抵扣积分")
+    public R<Void> deductPointsForOrder(@RequestParam("userId") Integer userId, @RequestParam("amount") Integer amount, @RequestParam("orderId") Long orderId) {
+        userPointsService.deductPointsForOrder(userId, amount, orderId);
+        return R.ok();
+    }
+
+    @PostMapping("/regression")
+    @ApiOperation("订单取消时回归积分")
+    void regressionPoints(@RequestParam("orderId") Long orderId) {
+        userPointsService.regressionPoints(orderId);
+    }
+
 }

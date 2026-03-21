@@ -43,6 +43,33 @@ import java.util.Collections;
 @Slf4j
 public class CommentServiceImpl extends ServiceImpl<CommentMapper, Comment> implements CommentService{
 
+    private static final DefaultRedisScript<Long> LIKE_SCRIPT;
+    static {
+        String script = "local key = KEYS[1] " +
+                        "local likeCountKey = KEYS[2] " +
+                        "local dirtyKey = KEYS[3] " +
+                        "local value = ARGV[1] " +
+                        "local commentId = ARGV[2] " +
+                        "local isLiked = ARGV[3] " +
+                        "if isLiked == '1' then " +
+                        "    local added = redis.call('SADD', key, value) " +
+                        "    if added == 1 then " +
+                        "        redis.call('INCR', likeCountKey) " +
+                        "    end " +
+                        "    redis.call('SADD', dirtyKey, commentId) " +
+                        "else " +
+                        "    local removed = redis.call('SREM', key, value) " +
+                        "    if removed == 1 then " +
+                        "        redis.call('DECR', likeCountKey) " +
+                        "    end " +
+                        "    redis.call('SADD', dirtyKey, commentId) " +
+                        "end " +
+                        "return 1";
+        LIKE_SCRIPT = new DefaultRedisScript<>();
+        LIKE_SCRIPT.setScriptText(script);
+        LIKE_SCRIPT.setResultType(Long.class);
+    }
+
     private final UserServiceClient userServiceClient;
 
     private final RabbitTemplate rabbitTemplate;
@@ -250,21 +277,14 @@ public class CommentServiceImpl extends ServiceImpl<CommentMapper, Comment> impl
 
         String likeCount = RedisConstants.LIKE_COUNT_KEY_PREFIX + likeDTO.getCommentId();
 
-        // todo 使用lua脚本
-        if (likeDTO.isLiked()) {
-            //点赞
-            redisTemplate.opsForSet().add(key, value);
-            //更新点赞数
-            redisTemplate.opsForValue().increment(likeCount);
-        } else {
-            //取消点赞
-            redisTemplate.opsForSet().remove(key, value);
-            //更新点赞数
-            redisTemplate.opsForValue().decrement(likeCount);
-        }
-
-        //记录点赞发生变化的评论
-        redisTemplate.opsForSet().add(RedisConstants.DIRTY_KEY, likeDTO.getCommentId().toString());
+        // 使用lua脚本
+        redisTemplate.execute(
+                LIKE_SCRIPT,
+                Arrays.asList(key, likeCount, RedisConstants.DIRTY_KEY),
+                value,
+                likeDTO.getCommentId().toString(),
+                likeDTO.isLiked() ? "1" : "0"
+        );
 
         return null;
     }

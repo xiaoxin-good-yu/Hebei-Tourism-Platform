@@ -47,8 +47,10 @@ public class HotelController {
 
     @ApiOperation("查询酒店详情")
     @GetMapping("/detail")
-    public R<HotelDetailVO> hotelDetailQuery(@RequestParam("hotelId") String hotelId) {
-        return R.ok(hotelService.hotelDetailQuery(hotelId));
+    public R<HotelDetailVO> hotelDetailQuery(@RequestParam("hotelId") String hotelId,
+                                             @RequestParam(value = "startDate", required = false) LocalDate startDate,
+                                             @RequestParam(value = "endDate", required = false) LocalDate endDate) {
+        return R.ok(hotelService.hotelDetailQuery(hotelId, startDate, endDate));
     }
 
     @ApiOperation("查询酒店房间类型映射")

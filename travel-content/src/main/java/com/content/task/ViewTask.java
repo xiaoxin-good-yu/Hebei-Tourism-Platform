@@ -47,6 +47,7 @@ public class ViewTask {
     @Scheduled(cron = "0 0 1 1/1 * ?")
     public void viewListUpdate() {
         log.info("开始更新景点列表到数据库");
+        // TODO: 优化定时任务景点
 
         List<String> regionList = List.of(
                 ApiConstants.API_REGION_SHIJIAZHUANG,

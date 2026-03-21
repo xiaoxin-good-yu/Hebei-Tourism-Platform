@@ -72,7 +72,7 @@
             <if test="typeCodeList != null and typeCodeList.size() > 0">
                 AND (
                 <foreach collection="typeCodeList" item="typeCode" separator="OR">
-                    FIND_IN_SET(#{typeCode}, h.typeCode) > 0
+                    h.typeCode LIKE CONCAT('%', #{typeCode}, '%')
                 </foreach>
                 )
             </if>
@@ -85,30 +85,26 @@
             <if test="minPrice != null">
                 AND h.min_price &gt;= #{minPrice}
             </if>
-            <if test="maxPrice != null">
+            <if test="maxPrice != null and maxPrice != 1000">
                 AND h.min_price &lt;= #{maxPrice}
             </if>
 
             <!-- 核心优化：库存与人数容量检查 -->
             <!-- 只有当选择了日期范围时才进行校验 -->
             <if test="startHousingTime != null and endHousingTime != null">
-                AND h.id IN (
-                SELECT t.hotel_id FROM (
-                SELECT hrt.hotel_id, hri.date
-                FROM hotel_room_type hrt
-                INNER JOIN hotel_room_inventory hri ON hrt.id = hri.room_type_id
-                WHERE hri.date &gt;= #{startHousingTime}
-                AND hri.date &lt; #{endHousingTime}
-                AND hri.stock > 0  <!-- 必须有库存 -->
-                GROUP BY hrt.hotel_id, hri.date
-                <!-- 校验当天总接待能力是否满足入住人数 -->
-                <if test="peopleNum != null">
-                    HAVING SUM(hri.stock * hrt.max_people) &gt;= #{peopleNum}
-                </if>
-                ) t
-                GROUP BY t.hotel_id
-                <!-- 关键：校验满足条件的有效天数是否等于用户入住的总天数（保证连续有房） -->
-                HAVING COUNT(t.date) = DATEDIFF(#{endHousingTime}, #{startHousingTime})
+                AND EXISTS (
+                    SELECT 1
+                    FROM hotel_room_inventory hri
+                    INNER JOIN hotel_room_type hrt ON hrt.id = hri.room_type_id
+                    WHERE hri.hotel_id = h.id  <!-- 直接利用库存表的冗余字段进行关联 -->
+                    AND hri.date &gt;= #{startHousingTime}
+                    AND hri.date &lt; #{endHousingTime}
+                    AND hri.stock > 0
+                    <if test="peopleNum != null">
+                        AND (hri.stock * hrt.max_people) &gt;= #{peopleNum}
+                    </if>
+                    GROUP BY hri.room_type_id
+                    HAVING COUNT(DISTINCT hri.date) = DATEDIFF(#{endHousingTime}, #{startHousingTime})
                 )
             </if>
         </where>
@@ -130,6 +126,41 @@
         
         LIMIT #{offset}, #{pageSize}
     </select>
+
+    <insert id="saveOrUpdateByHotelId">
+        INSERT INTO hotel (
+            hotel_id, name, location, city_name, ad_name,
+            address, brand, characteristic, opentime_today, opentime_week,
+            typeCode, rating, cost, image_url, description,
+            min_price, location_point, create_time, update_time
+        ) VALUES
+        <foreach collection="list" item="item" separator=",">
+            (
+            #{item.hotelId}, #{item.name}, #{item.location}, #{item.cityName}, #{item.adName},
+            #{item.address}, #{item.brand}, #{item.characteristic}, #{item.opentimeToday}, #{item.opentimeWeek},
+            #{item.typecode}, #{item.rating}, #{item.cost}, #{item.imageUrl}, #{item.description},
+            #{item.minPrice}, ST_PointFromText(#{item.locationPoint}), now(), now()
+            )
+        </foreach>
+        ON DUPLICATE KEY UPDATE
+            name = VALUES(name),
+            location = VALUES(location),
+            city_name = VALUES(city_name),
+            ad_name = VALUES(ad_name),
+            address = VALUES(address),
+            brand = VALUES(brand),
+            characteristic = VALUES(characteristic),
+            opentime_today = VALUES(opentime_today),
+            opentime_week = VALUES(opentime_week),
+            typeCode = VALUES(typeCode),
+            rating = VALUES(rating),
+            cost = VALUES(cost),
+            image_url = VALUES(image_url),
+            description = VALUES(description),
+            min_price = VALUES(min_price),
+            location_point = VALUES(location_point),
+            update_time = now()
+    </insert>
 
     <select id="getHotelListWithAdName" resultType="com.content.domain.vo.HotelVO">
         SELECT
@@ -169,7 +200,7 @@
             <if test="typeCodeList != null and typeCodeList.size() > 0">
                 AND (
                 <foreach collection="typeCodeList" item="typeCode" separator="OR">
-                    FIND_IN_SET(#{typeCode}, h.typeCode) > 0
+                    h.typeCode LIKE CONCAT('%', #{typeCode}, '%')
                 </foreach>
                 )
             </if>
@@ -182,30 +213,26 @@
             <if test="minPrice != null">
                 AND h.min_price &gt;= #{minPrice}
             </if>
-            <if test="maxPrice != null">
+            <if test="maxPrice != null and maxPrice != 1000">
                 AND h.min_price &lt;= #{maxPrice}
             </if>
 
             <!-- 核心优化：库存与人数容量检查 -->
             <!-- 只有当选择了日期范围时才进行校验 -->
             <if test="startHousingTime != null and endHousingTime != null">
-                AND h.id IN (
-                SELECT t.hotel_id FROM (
-                SELECT hrt.hotel_id, hri.date
-                FROM hotel_room_type hrt
-                INNER JOIN hotel_room_inventory hri ON hrt.id = hri.room_type_id
-                WHERE hri.date &gt;= #{startHousingTime}
-                AND hri.date &lt; #{endHousingTime}
-                AND hri.stock > 0  <!-- 必须有库存 -->
-                GROUP BY hrt.hotel_id, hri.date
-                <!-- 校验当天总接待能力是否满足入住人数 -->
-                <if test="peopleNum != null">
-                    HAVING SUM(hri.stock * hrt.max_people) &gt;= #{peopleNum}
-                </if>
-                ) t
-                GROUP BY t.hotel_id
-                <!-- 关键：校验满足条件的有效天数是否等于用户入住的总天数（保证连续有房） -->
-                HAVING COUNT(t.date) = DATEDIFF(#{endHousingTime}, #{startHousingTime})
+                AND EXISTS (
+                    SELECT 1
+                    FROM hotel_room_inventory hri
+                    INNER JOIN hotel_room_type hrt ON hrt.id = hri.room_type_id
+                    WHERE hri.hotel_id = h.id  <!-- 直接利用库存表的冗余字段进行关联 -->
+                    AND hri.date &gt;= #{startHousingTime}
+                    AND hri.date &lt; #{endHousingTime}
+                    AND hri.stock > 0
+                    <if test="peopleNum != null">
+                        AND (hri.stock * hrt.max_people) &gt;= #{peopleNum}
+                    </if>
+                    GROUP BY hri.room_type_id
+                    HAVING COUNT(DISTINCT hri.date) = DATEDIFF(#{endHousingTime}, #{startHousingTime})
                 )
             </if>
         </where>
@@ -244,7 +271,7 @@
             <if test="typeCodeList != null and typeCodeList.size() > 0">
                 AND (
                 <foreach collection="typeCodeList" item="typeCode" separator="OR">
-                    FIND_IN_SET(#{typeCode}, h.typeCode) > 0
+                    h.typeCode LIKE CONCAT('%', #{typeCode}, '%')
                 </foreach>
                 )
             </if>
@@ -257,30 +284,26 @@
             <if test="minPrice != null">
                 AND h.min_price &gt;= #{minPrice}
             </if>
-            <if test="maxPrice != null">
+            <if test="maxPrice != null and maxPrice != 1000">
                 AND h.min_price &lt;= #{maxPrice}
             </if>
 
             <!-- 核心优化：库存与人数容量检查 -->
             <!-- 只有当选择了日期范围时才进行校验 -->
             <if test="startHousingTime != null and endHousingTime != null">
-                AND h.id IN (
-                SELECT t.hotel_id FROM (
-                SELECT hrt.hotel_id, hri.date
-                FROM hotel_room_type hrt
-                INNER JOIN hotel_room_inventory hri ON hrt.id = hri.room_type_id
-                WHERE hri.date &gt;= #{startHousingTime}
-                AND hri.date &lt; #{endHousingTime}
-                AND hri.stock > 0  <!-- 必须有库存 -->
-                GROUP BY hrt.hotel_id, hri.date
-                <!-- 校验当天总接待能力是否满足入住人数 -->
-                <if test="peopleNum != null">
-                    HAVING SUM(hri.stock * hrt.max_people) &gt;= #{peopleNum}
-                </if>
-                ) t
-                GROUP BY t.hotel_id
-                <!-- 关键：校验满足条件的有效天数是否等于用户入住的总天数（保证连续有房） -->
-                HAVING COUNT(t.date) = DATEDIFF(#{endHousingTime}, #{startHousingTime})
+                AND EXISTS (
+                    SELECT 1
+                    FROM hotel_room_inventory hri
+                    INNER JOIN hotel_room_type hrt ON hrt.id = hri.room_type_id
+                    WHERE hri.hotel_id = h.id  <!-- 直接利用库存表的冗余字段进行关联 -->
+                    AND hri.date &gt;= #{startHousingTime}
+                    AND hri.date &lt; #{endHousingTime}
+                    AND hri.stock > 0
+                    <if test="peopleNum != null">
+                        AND (hri.stock * hrt.max_people) &gt;= #{peopleNum}
+                    </if>
+                    GROUP BY hri.room_type_id
+                    HAVING COUNT(DISTINCT hri.date) = DATEDIFF(#{endHousingTime}, #{startHousingTime})
                 )
             </if>
         </where>
@@ -302,7 +325,7 @@
             <if test="typeCodeList != null and typeCodeList.size() > 0">
                 AND (
                 <foreach collection="typeCodeList" item="typeCode" separator="OR">
-                    FIND_IN_SET(#{typeCode}, h.typeCode) > 0
+                    h.typeCode LIKE CONCAT('%', #{typeCode}, '%')
                 </foreach>
                 )
             </if>
@@ -315,7 +338,7 @@
             <if test="minPrice != null">
                 AND h.min_price &gt;= #{minPrice}
             </if>
-            <if test="maxPrice != null">
+            <if test="maxPrice != null and maxPrice != 1000">
                 AND h.min_price &lt;= #{maxPrice}
             </if>
 

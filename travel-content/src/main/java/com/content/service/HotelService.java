@@ -25,7 +25,7 @@ public interface HotelService extends IService<Hotel> {
 
     PageDTO<HotelListVO> hotelListQuery(String adCode, Integer pageNum, String currentLocation, LocalDate startHousingTime, LocalDate endHousingTime, Integer peopleNum, String name, Integer minPrice, Integer maxPrice, List<String> typeCodeList, List<Integer> brandList, Integer sortType);
 
-    HotelDetailVO hotelDetailQuery(String hotelId);
+    HotelDetailVO hotelDetailQuery(String hotelId, LocalDate startDate, LocalDate endDate);
 
     Map<String, Long> getRoomTypeMapping(String hotelId);
 

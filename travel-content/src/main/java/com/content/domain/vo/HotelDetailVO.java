@@ -24,6 +24,8 @@ public class HotelDetailVO {
 
     private String description;
 
+    private BigDecimal minPrice;
+
     private List<Room> roomList;
 
     private List<Comment> commentList;

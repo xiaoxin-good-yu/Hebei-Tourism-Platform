@@ -223,7 +223,7 @@ const themeTravels = [
                           <h3>{{ item.viewName }}</h3>
                           <div class="card-bottom">
                             <span class="price">¥{{ item.cost }}<span class="unit">起</span></span>
-                            <el-button type="primary" size="small" plain>查看详情</el-button>
+                            <el-button type="primary" size="small" plain @click="router.push(`/scenic/${item.viewId}`)">查看详情</el-button>
                           </div>
                         </div>
                       </div>
@@ -245,7 +245,7 @@ const themeTravels = [
                           <h3>{{ item.hotelName }}</h3>
                           <div class="card-bottom">
                             <span class="price">¥{{ item.cost }}<span class="unit">/晚</span></span>
-                            <el-button type="primary" size="small" plain>立即预订</el-button>
+                            <el-button type="primary" size="small" plain @click="router.push(`/hotel/${item.hotelId}`)">立即预订</el-button>
                           </div>
                         </div>
                       </div>
@@ -267,7 +267,7 @@ const themeTravels = [
                           <h3>{{ item.restaurantName }}</h3>
                           <div class="card-bottom">
                             <span class="price">¥{{ item.cost }}<span class="unit">/人</span></span>
-                            <el-button type="primary" size="small" plain>探索美味</el-button>
+                            <el-button type="primary" size="small" plain @click="router.push(`/food/${item.restaurantId}`)">探索美味</el-button>
                           </div>
                         </div>
                       </div>

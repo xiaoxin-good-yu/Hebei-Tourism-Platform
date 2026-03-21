@@ -19,7 +19,10 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -44,12 +47,48 @@ public class HotelTask {
             .build();
 
     // 优化2: 创建线程池用于并发处理不同区域的任务
-    // 高德API并发限制(QPS<3)，将线程数调整为1，配合sleep串行执行以避免限流
-    private final ExecutorService executorService = Executors.newFixedThreadPool(1);
+    // 高德API并发限制(QPS<3)，使用 RateLimiter 控制速率，允许并发
+    private final ExecutorService executorService = Executors.newFixedThreadPool(3);
+
+    // 速率控制相关
+    private final Object rateLock = new Object();
+    private long nextAvailableTime = 0L;
+    // 最小间隔时间 (ms): 1000ms / 3次 ≈ 333ms，取 350ms 保证安全
+    private static final long MIN_INTERVAL = 350L;
+
+    private void acquireRateLimit() {
+        long waitTime;
+        synchronized (rateLock) {
+            long now = System.currentTimeMillis();
+            // 如果下一次可用时间在过去，重置为当前时间
+            if (nextAvailableTime < now) {
+                nextAvailableTime = now;
+            }
+            // 计算需要等待的时间
+            waitTime = nextAvailableTime - now;
+            // 更新下一次可用时间
+            nextAvailableTime += MIN_INTERVAL;
+        }
+
+        if (waitTime > 0) {
+            try {
+                TimeUnit.MILLISECONDS.sleep(waitTime);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    /*@Override
+    public void run(ApplicationArguments args) {
+        // 在项目启动后，异步执行一次任务，不会阻塞主线程启动
+        CompletableFuture.runAsync(this::hotelListUpdate);
+    }*/
 
     @Scheduled(cron = "0 0 3 1/1 * ?")
     public void hotelListUpdate() {
         log.info("开始更新酒店列表到数据库");
+        // todo 优化定时任务酒店
 
         List<String> regionList = List.of(
                 ApiConstants.API_REGION_SHIJIAZHUANG,
@@ -85,78 +124,80 @@ public class HotelTask {
         }
 
         int pageSize = 20;
-        // 优化4: 分批次保存数据，避免一次性加载过多数据到内存
-        List<Hotel> batchList = new ArrayList<>();
+        // 优化4: 分批次保存数据，使用Map去重，避免同一个批次内有重复的hotel_id
+        Map<String, Hotel> batchMap = new HashMap<>();
         int regionCount = 0;
 
-        for (int i = 1; i <= 500; i++) {
-            HttpUrl url = httpUrl.newBuilder()
-                    .addQueryParameter("key", webApiKey)
-                    .addQueryParameter("types", ApiConstants.API_HOTEL_TYPE)
-                    .addQueryParameter("region", region)
-                    .addQueryParameter("city_limit", String.valueOf(true))
-                    .addQueryParameter("show_fields", "children,business,indoor,navi,photos")
-                    .addQueryParameter("page_size", String.valueOf(pageSize))
-                    .addQueryParameter("page_num", String.valueOf(i))
-                    .build();
+        String apiHotelType = ApiConstants.API_HOTEL_TYPE;
+        List<String> apiHotelList = Arrays.stream(apiHotelType.split("\\|")).toList();
 
-            Request newRequest = new Request.Builder()
-                    .url(url)
-                    .get()
-                    .build();
+        for (String type : apiHotelList) {
+            for (int i = 1; i <= 100; i++) {
+                HttpUrl url = httpUrl.newBuilder()
+                        .addQueryParameter("key", webApiKey)
+                        .addQueryParameter("types", type)
+                        .addQueryParameter("region", region)
+                        .addQueryParameter("city_limit", String.valueOf(true))
+                        .addQueryParameter("show_fields", "children,business,indoor,navi,photos")
+                        .addQueryParameter("page_size", String.valueOf(pageSize))
+                        .addQueryParameter("page_num", String.valueOf(i))
+                        .build();
 
-            try (Response response = CLIENT.newCall(newRequest).execute()) {
-                // 速率限制保护：每次请求后休眠350毫秒 (1秒/3次 ≈ 333ms，稍微多一点保证安全)
-                try {
-                    TimeUnit.MILLISECONDS.sleep(350);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
+                Request newRequest = new Request.Builder()
+                        .url(url)
+                        .get()
+                        .build();
 
-                if (!response.isSuccessful() || response.body() == null) {
-                    log.warn("请求API失败: {}, code: {}", url, response.code());
-                    continue;
-                }
+                // 获取令牌，控制请求速率
+                acquireRateLimit();
 
-                String result = response.body().string();
-                PoiResponse poiResponse = JsonUtils.fromJson(result, PoiResponse.class);
-                
-                if (poiResponse == null) {
-                    continue;
-                }
-                
-                List<PoiResponse.POI> poiList = poiResponse.getPois();
-                if (CollectionUtil.isEmpty(poiList)) {
-                    // API返回的list为空，说明已经没有数据了，停止翻页
-                    log.info("Region: {}, Page: {}, List is empty, break.", region, i);
-                    break;
-                }
-
-                regionCount += poiList.size();
-                totalCount.addAndGet(poiList.size());
-
-                for (PoiResponse.POI poi : poiList) {
-                    Hotel hotel = convertToHotel(poi);
-                    if (hotel != null) {
-                        batchList.add(hotel);
+                try (Response response = CLIENT.newCall(newRequest).execute()) {
+                    if (!response.isSuccessful() || response.body() == null) {
+                        log.warn("请求API失败: {}, code: {}", url, response.code());
+                        continue;
                     }
-                }
 
-                // 每收集100条数据保存一次
-                if (batchList.size() >= 100) {
-                    saveBatch(batchList);
-                }
+                    String result = response.body().string();
+                    PoiResponse poiResponse = JsonUtils.fromJson(result, PoiResponse.class);
 
-            } catch (IOException e) {
-                log.error("调用高德API异常, region: {}, page: {}", region, i, e);
-            } catch (Exception e) {
-                log.error("处理数据异常, region: {}, page: {}", region, i, e);
+                    if (poiResponse == null) {
+                        continue;
+                    }
+
+                    List<PoiResponse.POI> poiList = poiResponse.getPois();
+                    if (CollectionUtil.isEmpty(poiList)) {
+                        // API返回的list为空，说明已经没有数据了，停止翻页
+                        log.info("Region: {}, Page: {}, List is empty, break.", region, i);
+                        break;
+                    }
+
+                    regionCount += poiList.size();
+                    totalCount.addAndGet(poiList.size());
+
+                    for (PoiResponse.POI poi : poiList) {
+                        Hotel hotel = convertToHotel(poi);
+                        if (hotel != null) {
+                            batchMap.put(hotel.getHotelId(), hotel);
+                        }
+                    }
+
+                    // 每收集100条数据保存一次
+                    if (batchMap.size() >= 100) {
+                        saveBatch(new ArrayList<>(batchMap.values()));
+                        batchMap.clear();
+                    }
+
+                } catch (IOException e) {
+                    log.error("调用高德API异常, region: {}, page: {}", region, i, e);
+                } catch (Exception e) {
+                    log.error("处理数据异常, region: {}, page: {}", region, i, e);
+                }
             }
         }
 
         // 保存剩余数据
-        if (CollectionUtil.isNotEmpty(batchList)) {
-            saveBatch(batchList);
+        if (!batchMap.isEmpty()) {
+            saveBatch(new ArrayList<>(batchMap.values()));
         }
         log.info("区域 {} 处理完成，共获取数据: {} 条", region, regionCount);
     }
@@ -182,6 +223,15 @@ public class HotelTask {
             hotel.setAdName(poi.getAdname());
             hotel.setAddress(poi.getAddress());
             hotel.setTypecode(poi.getTypecode());
+            
+            // 设置空间字段
+            if (poi.getLocation() != null && !poi.getLocation().isEmpty()) {
+                String[] split = poi.getLocation().split(",");
+                if (split.length == 2) {
+                    // WKT 格式: POINT(lng lat)
+                    hotel.setLocationPoint("POINT(" + split[0] + " " + split[1] + ")");
+                }
+            }
 
             PoiResponse.Business business = poi.getBusiness();
             if (business != null) {

@@ -11,7 +11,9 @@ import com.content.mapper.RestaurantMapper;
 import com.content.domain.po.CityCode;
 import com.content.domain.vo.RestaurantDetailVO;
 import com.content.domain.vo.RestaurantListVO;
+import com.content.domain.vo.RestaurantPackageVO;
 import com.content.domain.vo.RestaurantVO;
+import java.math.BigDecimal;
 import com.content.domain.po.Restaurant;
 import com.content.service.CityCodeService;
 import com.content.service.RestaurantService;
@@ -152,7 +154,67 @@ public class RestaurantServiceImpl extends ServiceImpl<RestaurantMapper, Restaur
 
     @Override
     public RestaurantDetailVO restaurantDetailQuery(String restaurantId) {
-        return null;
+        Restaurant restaurant = this.lambdaQuery()
+                .eq(Restaurant::getRestaurantId, restaurantId)
+                .one();
+        if (restaurant == null) {
+            return null;
+        }
+
+        RestaurantDetailVO vo = new RestaurantDetailVO();
+        vo.setRestaurantId(restaurant.getRestaurantId());
+        vo.setName(restaurant.getName());
+        vo.setCityName(restaurant.getCityName());
+        vo.setAdName(restaurant.getAdName());
+        vo.setAddress(restaurant.getAddress());
+        vo.setOpenTimeToday(restaurant.getOpenTimeToday());
+        vo.setOpenTimeWeek(restaurant.getOpenTimeWeek());
+        vo.setTel(restaurant.getTel());
+        vo.setRating(restaurant.getRating());
+        vo.setCost(restaurant.getCost());
+        vo.setTypeCode(restaurant.getTypeCode());
+        vo.setType(restaurant.getType());
+        vo.setTag(restaurant.getTag());
+        vo.setLocation(restaurant.getLocation());
+
+        String imageUrl = restaurant.getImageUrl();
+        if (StringUtils.isNotBlank(imageUrl)) {
+            vo.setImageUrl(imageUrl.split(",")[0]);
+            vo.setImages(Arrays.asList(imageUrl.split(",")));
+        } else {
+            vo.setImages(new ArrayList<>());
+        }
+
+        // 模拟团购套餐数据：根据餐厅ID的哈希值决定是否有套餐，部分有部分没有
+        boolean hasPackage = Math.abs(restaurantId.hashCode()) % 2 == 0;
+        vo.setHasPackage(hasPackage);
+        if (hasPackage) {
+            List<RestaurantPackageVO> packages = new ArrayList<>();
+            
+            RestaurantPackageVO pkg1 = new RestaurantPackageVO();
+            pkg1.setId(1L);
+            pkg1.setName("双人特惠套餐");
+            pkg1.setPrice(new BigDecimal("98.00"));
+            pkg1.setOriginalPrice(new BigDecimal("128.00"));
+            pkg1.setDescription("包含：招牌主菜1份，精美凉菜2份，例汤2位，米饭2碗。");
+            pkg1.setSalesCount(128);
+            packages.add(pkg1);
+
+            RestaurantPackageVO pkg2 = new RestaurantPackageVO();
+            pkg2.setId(2L);
+            pkg2.setName("豪华四人聚餐");
+            pkg2.setPrice(new BigDecimal("288.00"));
+            pkg2.setOriginalPrice(new BigDecimal("368.00"));
+            pkg2.setDescription("包含：特色大菜2份，热炒3份，时蔬1份，甜品1份，果盘1份。");
+            pkg2.setSalesCount(56);
+            packages.add(pkg2);
+
+            vo.setPackages(packages);
+        } else {
+            vo.setPackages(new ArrayList<>());
+        }
+
+        return vo;
     }
 
     @Override
