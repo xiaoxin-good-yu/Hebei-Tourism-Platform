@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.admin.mapper.HotelMapper">
+
+    <resultMap id="BaseResultMap" type="com.admin.domain.po.Hotel">
+            <id property="id" column="id" />
+            <result property="hotelId" column="hotel_id" />
+            <result property="name" column="name" />
+            <result property="location" column="location" />
+            <result property="cityName" column="city_name" />
+            <result property="adName" column="ad_name" />
+            <result property="address" column="address" />
+            <result property="brand" column="brand" />
+            <result property="characteristic" column="characteristic" />
+            <result property="opentimeToday" column="opentime_today" />
+            <result property="opentimeWeek" column="opentime_week" />
+            <result property="typecode" column="typeCode" />
+            <result property="rating" column="rating" />
+            <result property="cost" column="cost" />
+            <result property="imageUrl" column="image_url" />
+            <result property="description" column="description" />
+            <result property="minPrice" column="min_price" />
+            <result property="createTime" column="create_time" />
+            <result property="updateTime" column="update_time" />
+            <result property="locationPoint" column="location_point" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,hotel_id,name,location,city_name,ad_name,
+        address,brand,characteristic,opentime_today,opentime_week,
+        typeCode,rating,cost,image_url,description,
+        min_price,create_time,update_time,location_point
+    </sql>
+</mapper>

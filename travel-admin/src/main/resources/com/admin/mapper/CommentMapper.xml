@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.admin.mapper.CommentMapper">
+
+    <resultMap id="BaseResultMap" type="com.admin.domain.po.Comment">
+            <id property="id" column="id" />
+            <result property="targetId" column="target_id" />
+            <result property="userId" column="user_id" />
+            <result property="content" column="content" />
+            <result property="rating" column="rating" />
+            <result property="images" column="images" />
+            <result property="pid" column="pid" />
+            <result property="rootId" column="root_id" />
+            <result property="replyToUserId" column="reply_to_user_id" />
+            <result property="likeCount" column="like_count" />
+            <result property="replyCount" column="reply_count" />
+            <result property="status" column="status" />
+            <result property="createTime" column="create_time" />
+            <result property="updateTime" column="update_time" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,target_id,user_id,content,rating,images,
+        pid,root_id,reply_to_user_id,like_count,reply_count,
+        status,create_time,update_time
+    </sql>
+</mapper>

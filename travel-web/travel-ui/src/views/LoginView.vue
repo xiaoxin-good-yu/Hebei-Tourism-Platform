@@ -63,22 +63,24 @@ const login = async () => {
       loading.value = true;
       loginStatus.value = 'validating';
       try {
-        const success = await userStore.login(loginForm.phoneNumber, loginForm.password);
-        if (success) {
+        const result = await userStore.login(loginForm.phoneNumber, loginForm.password);
+        if (result.success) {
           loginStatus.value = 'success';
-          ElMessage.success('登录成功');
+          ElMessage.success(result.msg);
           // Delay redirect slightly to show happy animation
           setTimeout(() => {
             router.replace('/');
           }, 1000);
         } else {
           loginStatus.value = 'error';
-          ElMessage.error('登录失败');
+          ElMessage.error(result.msg);
         }
       } catch (error) {
         loginStatus.value = 'error';
         if (error.response) {
-          ElMessage.error(error.response.data.msg || '登录失败');
+          ElMessage.error(error.response.data?.msg || '登录失败');
+        } else if (error.message) {
+          ElMessage.error(error.message);
         } else {
           ElMessage.error('网络错误或请求失败');
         }

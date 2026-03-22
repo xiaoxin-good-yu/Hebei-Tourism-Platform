@@ -1,0 +1,23 @@
+server:
+  port: 8089
+
+spring:
+  application:
+    name: travel-admin-service
+  cloud:
+    nacos:
+      server-addr: 127.0.0.1:8848
+      discovery:
+        namespace: public
+        group: DEFAULT_GROUP
+      config:
+        file-extension: yaml
+        shared-configs:
+          - data-id: base.yaml
+            refresh: true
+
+travel:
+  auth:
+    path:
+      exclude-path:
+        - /travel/admin/test

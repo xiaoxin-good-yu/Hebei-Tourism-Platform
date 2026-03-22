@@ -25,3 +25,4 @@ travel:
         - /travel/user/login
         - /travel/user/register
         - /travel/user/resetPassword
+        - /travel/admin/login

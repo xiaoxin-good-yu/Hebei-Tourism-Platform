@@ -31,10 +31,12 @@ public interface ErrorInfo {
         String PASSWORD_NOT_CHANGED = "登录密码与原密码相同";
         String PASSWORD_ERROR = "旧密码输入不正确";
         String MOBILE_EXISTS = "更改的手机号已被他人使用";
+        String USER_NOT_ADMIN = "用户没有权限登录";
 
         //解析url
         String URL_PARSE_ERROR = "三方URL解析错误";
         String API_ERROR = "API调用错误";
+
     }
 
     interface Code {

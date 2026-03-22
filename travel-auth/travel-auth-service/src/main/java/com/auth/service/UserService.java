@@ -4,6 +4,7 @@ import com.auth.domain.dto.LoginUserDTO;
 import com.auth.domain.dto.UserPasswordDTO;
 import com.auth.domain.dto.UserUpdateDTO;
 import com.auth.domain.po.User;
+import com.auth.domain.vo.AdminInfoVO;
 import com.auth.domain.vo.UserBaseInfoVO;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.common.domain.vo.UserVO;
@@ -30,4 +31,8 @@ public interface UserService extends IService<User> {
     Void changePassword(UserPasswordDTO dto);
 
     List<UserVO> getUserList(List<Integer> userIdList);
+
+    String adminLogin(LoginUserDTO loginUserDTO);
+
+    AdminInfoVO getAdminInfo();
 }

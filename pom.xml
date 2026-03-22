@@ -23,6 +23,7 @@
         <module>travel-gateway</module>
         <module>travel-order</module>
         <module>travel-point</module>
+        <module>travel-admin</module>
     </modules>
 
     <properties>

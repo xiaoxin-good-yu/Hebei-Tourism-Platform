@@ -10,8 +10,6 @@ import com.content.service.HotelRoomTypeService;
 import com.content.service.HotelService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,7 +21,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
@@ -35,7 +32,7 @@ import java.util.stream.Collectors;
 @Component
 @Slf4j
 @RequiredArgsConstructor
-public class InventoryTask implements ApplicationRunner {
+public class InventoryTask {
 
     private final HotelRoomInventoryService inventoryService;
     private final HotelRoomInventoryHistoryService inventoryHistoryService;
@@ -186,9 +183,9 @@ public class InventoryTask implements ApplicationRunner {
         log.info("库存补充完成");
     }
 
-    @Override
+    /*@Override
     public void run(ApplicationArguments args) throws Exception {
         // 在项目启动后，异步执行一次任务，不会阻塞主线程启动
         CompletableFuture.runAsync(this::maintainInventory);
-    }
+    }*/
 }

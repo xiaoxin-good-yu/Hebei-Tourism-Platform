@@ -16,14 +16,18 @@ export const useUserStore = defineStore('user', () => {
   };
 
   const login = async (mobile: string, pass: string) => {
-    const res = await userLogin(mobile, pass);
-    if (res.code === 200 && typeof res.data === 'string') {
-      setToken(res.data);
-      // After login, fetch user info immediately
-      await fetchUserInfo();
-      return true;
+    try {
+      const res = await userLogin(mobile, pass);
+      if (res.code === 200 && typeof res.data === 'string') {
+        setToken(res.data);
+        // After login, fetch user info immediately
+        await fetchUserInfo();
+        return { success: true, msg: '登录成功' };
+      }
+      return { success: false, msg: res.msg || '登录失败' };
+    } catch (error: any) {
+      return { success: false, msg: error.response?.data?.msg || error.message || '网络错误或请求失败' };
     }
-    return false;
   };
 
   const fetchUserInfo = async () => {

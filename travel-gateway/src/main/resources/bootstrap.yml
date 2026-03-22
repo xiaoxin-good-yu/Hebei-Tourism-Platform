@@ -23,7 +23,7 @@ spring:
         - id: travel-user
           uri: lb://travel-auth-service
           predicates:
-            - Path=/travel/user/**
+            - Path=/travel/user/**,/travel/admin/login,/travel/admin/info
         - id: travel-remark
           uri: lb://travel-remark-service
           predicates:
@@ -36,10 +36,14 @@ spring:
           uri: lb://travel-point-service
           predicates:
             - Path=/travel/point/**
+        - id: travel-admin
+          uri: lb://travel-admin-service
+          predicates:
+            - Path=/travel/admin/**
         - id: travel-content
           uri: lb://travel-content-service
           predicates:
-              - Path=/travel/**
+              - Path=/travel/ai/**, /travel/upload, /ip/city, /travel/food/**, /travel/hotel/**, /travel/view/**
 #      default-filters:
 #        - StripPrefix=1 #移除请求URL路径中的第一个路径段（即第一个 / 前的部分）
       globalcors: # 全局的跨域处理
@@ -65,8 +69,12 @@ auth:
       - /travel/user/register
       - /travel/user/resetPassword
       - /travel/mock/**
+      - /travel/admin/login
     admin-paths:
       - /travel/admin/**
+    user-paths:
+      - /travel/order/**
+      - /travel/pay/**  #todo添加用户端权限路径
 
 travel:
   auth:
