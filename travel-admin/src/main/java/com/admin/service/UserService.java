@@ -1,7 +1,12 @@
 package com.admin.service;
 
 import com.admin.domain.po.User;
+import com.admin.domain.vo.TotalUserVO;
+import com.admin.domain.vo.TotalVO;
 import com.baomidou.mybatisplus.extension.service.IService;
+
+import java.time.LocalDate;
+import java.util.Map;
 
 /**
 * @author 86151
@@ -10,5 +15,11 @@ import com.baomidou.mybatisplus.extension.service.IService;
 */
 public interface UserService extends IService<User> {
 
-    Long queryTotalUser();
+    TotalUserVO queryTotalUser();
+
+    TotalVO queryTotalViewCount();
+
+    TotalVO queryTotalHotelCount();
+
+    Map<LocalDate, Long> queryUserGrowthTrend();
 }

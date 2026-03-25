@@ -1,7 +1,7 @@
 package com.point.service;
 
-import com.point.domain.PointsRecord;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.point.domain.PointsRecord;
 
 /**
 * @author 86151

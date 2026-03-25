@@ -6,6 +6,7 @@ import com.common.utils.JsonUtils;
 import com.content.domain.po.Restaurant;
 import com.content.domain.vo.poi.PoiResponse;
 import com.content.service.RestaurantService;
+import com.google.common.util.concurrent.RateLimiter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import okhttp3.HttpUrl;
@@ -36,43 +37,31 @@ public class RestaurantTask {
     private final RestaurantService restaurantService;
 
     private static final OkHttpClient CLIENT = new OkHttpClient.Builder()
-            .connectTimeout(30, TimeUnit.SECONDS) // 连接超时延长到 30s
+            .connectTimeout(15, TimeUnit.SECONDS) // 连接超时延长到 15s
             .readTimeout(30, TimeUnit.SECONDS)    // 读取超时延长到 30s
-            .writeTimeout(30, TimeUnit.SECONDS)   // 写入超时延长到 30s
+            .writeTimeout(15, TimeUnit.SECONDS)   // 写入超时延长到 15s
+            .connectionPool(new okhttp3.ConnectionPool(50, 5, TimeUnit.MINUTES))
             .retryOnConnectionFailure(true)       // 开启失败重试
             .build();
 
-    private final ExecutorService executorService = Executors.newFixedThreadPool(1);
-
-    // 全局限流相关变量
-    private final Object lock = new Object();
-    private long lastRequestTime = 0L;
-    private static final long MIN_REQUEST_INTERVAL = 350L; // 350ms间隔 -> ~2.85 QPS
-
-    /**
-     * 获取API请求令牌，实现全局限流
-     */
-    private void acquireToken() {
-        synchronized (lock) {
-            long now = System.currentTimeMillis();
-            long timePassed = now - lastRequestTime;
-            if (timePassed < MIN_REQUEST_INTERVAL) {
-                try {
-                    TimeUnit.MILLISECONDS.sleep(MIN_REQUEST_INTERVAL - timePassed);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    log.warn("Rate limiter interrupted", e);
-                }
+    // 增加线程池核心线程数以提高并发度，同时使用自定义线程工厂设置有意义的名称
+    private final ExecutorService executorService = Executors.newFixedThreadPool(
+            Math.max(4, Runtime.getRuntime().availableProcessors()),
+            r -> {
+                Thread t = new Thread(r, "RestaurantTask-Worker-" + java.util.UUID.randomUUID().toString().substring(0, 6));
+                t.setDaemon(true);
+                return t;
             }
-            lastRequestTime = System.currentTimeMillis();
-        }
-    }
+    );
+
+    // 引入全局限流器，高德免费版 QPS 限制为 3，这里设为 2.8 留出一定安全余量
+    @SuppressWarnings("UnstableApiUsage")
+    private final RateLimiter rateLimiter = RateLimiter.create(2.8);
 
     // 每天凌晨2点执行
     @Scheduled(cron = "0 0 2 1/1 * ?")
     public void foodListUpdate() {
         log.info("开始更新美食餐厅列表到数据库");
-        // todo 优化定时任务美食
 
         List<String> regionList = List.of(
                 ApiConstants.API_REGION_SHIJIAZHUANG,
@@ -131,11 +120,17 @@ public class RestaurantTask {
                         .build();
 
                 // 获取令牌，全局限流
-                acquireToken();
+                rateLimiter.acquire();
 
                 try (Response response = CLIENT.newCall(newRequest).execute()) {
                     if (!response.isSuccessful() || response.body() == null) {
                         log.warn("请求API失败: {}, code: {}", url, response.code());
+                        if (response.code() == 429 || response.code() == 403) {
+                            // 触发限流，额外休眠一段时间
+                            try {
+                                TimeUnit.SECONDS.sleep(2);
+                            } catch (InterruptedException ignored) {}
+                        }
                         continue;
                     }
 
@@ -205,6 +200,15 @@ public class RestaurantTask {
             restaurant.setTypeCode(poi.getTypecode());
             restaurant.setType(poi.getType());
 
+            // 优化 location_point 设置
+            String location = poi.getLocation();
+            if (location != null && !location.isEmpty()) {
+                String[] split = location.split(",");
+                if (split.length == 2) {
+                    restaurant.setLocationPoint("POINT(" + split[0] + " " + split[1] + ")");
+                }
+            }
+
             PoiResponse.Business business = poi.getBusiness();
             if (business != null) {
                 restaurant.setOpenTimeToday(business.getOpentime_today());
@@ -217,10 +221,13 @@ public class RestaurantTask {
                     try {
                         restaurant.setCost(new BigDecimal(cost));
                     } catch (NumberFormatException e) {
-                        // log.warn("费用数据格式错误: {}", cost);
-                        restaurant.setCost(null);
+                        restaurant.setCost(generateRandomCost(poi));
                     }
+                } else {
+                    restaurant.setCost(generateRandomCost(poi));
                 }
+            } else {
+                restaurant.setCost(generateRandomCost(poi));
             }
             PoiResponse.NaviInfo navi = poi.getNavi();
             if (navi != null) {
@@ -240,6 +247,32 @@ public class RestaurantTask {
             log.error("数据转换异常: {}", poi.getId(), e);
             return null;
         }
+    }
+
+    private BigDecimal generateRandomCost(PoiResponse.POI poi) {
+        String type = poi.getType() != null ? poi.getType() : "";
+        String name = poi.getName() != null ? poi.getName() : "";
+        
+        int basePrice = 50;
+        int randomRange = 50;
+
+        // 根据名称或类型简单推断餐饮级别
+        if (name.contains("大酒店") || name.contains("私房菜") || name.contains("海鲜") || type.contains("外国餐厅") || type.contains("海鲜")) {
+            basePrice = 120;
+            randomRange = 150;
+        } else if (name.contains("火锅") || name.contains("烤肉") || name.contains("自助") || type.contains("火锅")) {
+            basePrice = 80;
+            randomRange = 80;
+        } else if (name.contains("小吃") || name.contains("面") || name.contains("粉") || name.contains("快餐") || type.contains("快餐") || type.contains("小吃")) {
+            basePrice = 15;
+            randomRange = 30;
+        } else if (name.contains("咖啡") || name.contains("茶") || type.contains("咖啡厅") || type.contains("茶艺馆")) {
+            basePrice = 30;
+            randomRange = 40;
+        }
+
+        int finalPrice = basePrice + (int) (Math.random() * randomRange);
+        return new BigDecimal(finalPrice);
     }
 
 //    @Override

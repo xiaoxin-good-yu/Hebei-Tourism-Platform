@@ -1,7 +1,10 @@
 package com.admin.service;
 
 import com.admin.domain.po.Hotel;
+import com.admin.domain.vo.TopVO;
 import com.baomidou.mybatisplus.extension.service.IService;
+
+import java.util.List;
 
 /**
 * @author 86151
@@ -10,4 +13,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
 */
 public interface HotelService extends IService<Hotel> {
 
+    List<TopVO> queryHotHotelTop();
 }

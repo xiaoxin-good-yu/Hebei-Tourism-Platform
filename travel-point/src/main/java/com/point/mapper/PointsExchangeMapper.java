@@ -1,7 +1,7 @@
 package com.point.mapper;
 
-import com.point.domain.PointsExchange;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.point.domain.PointsExchange;
 
 /**
 * @author 86151

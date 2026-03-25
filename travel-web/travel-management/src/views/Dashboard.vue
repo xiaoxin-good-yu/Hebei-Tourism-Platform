@@ -7,10 +7,14 @@
           <div class="flex items-center justify-between">
             <div>
               <div class="text-sm text-blue-500 font-medium mb-1">平台总用户量</div>
-              <div class="text-3xl font-bold text-gray-800">12,543</div>
+              <div class="text-3xl font-bold text-gray-800">{{ totalUsers.toLocaleString() }}</div>
               <div class="text-xs text-gray-500 mt-2 flex items-center">
-                <el-icon class="text-green-500 mr-1"><TopRight /></el-icon>
-                <span class="text-green-500">+12.5%</span> 较上周
+                <el-icon class="text-blue-500 mr-1">
+                  <User />
+                </el-icon>
+                <span class="text-blue-500 font-medium">
+                  本周新增 {{ newUsersThisWeek }}
+                </span>
               </div>
             </div>
             <div class="p-3 bg-blue-100 rounded-lg text-blue-500">
@@ -23,11 +27,15 @@
         <el-card shadow="hover" class="bg-orange-50 border-orange-100 transition-all hover:-translate-y-1">
           <div class="flex items-center justify-between">
             <div>
-              <div class="text-sm text-orange-500 font-medium mb-1">热门景点总访问量</div>
-              <div class="text-3xl font-bold text-gray-800">89,214</div>
+              <div class="text-sm text-orange-500 font-medium mb-1">本周景点总访问量</div>
+              <div class="text-3xl font-bold text-gray-800">{{ totalViews.toLocaleString() }}</div>
               <div class="text-xs text-gray-500 mt-2 flex items-center">
-                <el-icon class="text-green-500 mr-1"><TopRight /></el-icon>
-                <span class="text-green-500">+5.2%</span> 较上周
+                <el-icon :class="viewDifference >= 0 ? 'text-green-500' : 'text-red-500'" class="mr-1">
+                  <component :is="viewDifference >= 0 ? 'TopRight' : 'BottomRight'" />
+                </el-icon>
+                <span :class="viewDifference >= 0 ? 'text-green-500' : 'text-red-500'">
+                  {{ viewDifference >= 0 ? '+' : '' }}{{ Number(viewDifference).toFixed(2) }}%
+                </span> <span class="ml-1">较上周</span>
               </div>
             </div>
             <div class="p-3 bg-orange-100 rounded-lg text-orange-500">
@@ -40,11 +48,15 @@
         <el-card shadow="hover" class="bg-green-50 border-green-100 transition-all hover:-translate-y-1">
           <div class="flex items-center justify-between">
             <div>
-              <div class="text-sm text-green-500 font-medium mb-1">酒店总点赞量</div>
-              <div class="text-3xl font-bold text-gray-800">45,820</div>
+              <div class="text-sm text-green-500 font-medium mb-1">本周酒店总访问量</div>
+              <div class="text-3xl font-bold text-gray-800">{{ totalHotels.toLocaleString() }}</div>
               <div class="text-xs text-gray-500 mt-2 flex items-center">
-                <el-icon class="text-red-500 mr-1"><BottomRight /></el-icon>
-                <span class="text-red-500">-2.1%</span> 较上周
+                <el-icon :class="hotelDifference >= 0 ? 'text-green-500' : 'text-red-500'" class="mr-1">
+                  <component :is="hotelDifference >= 0 ? 'TopRight' : 'BottomRight'" />
+                </el-icon>
+                <span :class="hotelDifference >= 0 ? 'text-green-500' : 'text-red-500'">
+                  {{ hotelDifference >= 0 ? '+' : '' }}{{ Number(hotelDifference).toFixed(2) }}%
+                </span> <span class="ml-1">较上周</span>
               </div>
             </div>
             <div class="p-3 bg-green-100 rounded-lg text-green-500">
@@ -58,7 +70,7 @@
           <div class="flex items-center justify-between">
             <div>
               <div class="text-sm text-purple-500 font-medium mb-1">待审核评论数</div>
-              <div class="text-3xl font-bold text-gray-800">128</div>
+              <div class="text-3xl font-bold text-gray-800">{{ totalReviews.toLocaleString() }}</div>
               <div class="text-xs text-gray-500 mt-2 flex items-center">
                 <el-icon class="text-orange-500 mr-1"><Warning /></el-icon>
                 <span class="text-orange-500">需及时处理</span>
@@ -90,7 +102,7 @@
           <template #header>
             <div class="flex items-center justify-between">
               <span class="font-bold text-gray-800">热门景点访问量占比</span>
-              <el-tag size="small" type="success">月统计</el-tag>
+              <el-tag size="small" type="success">周统计</el-tag>
             </div>
           </template>
           <div ref="attractionChartRef" class="w-full h-[300px]"></div>
@@ -103,10 +115,10 @@
         <el-card shadow="hover" class="h-[450px]">
           <template #header>
             <div class="flex items-center justify-between">
-              <span class="font-bold text-gray-800">酒店与餐厅点赞量排行 TOP 10</span>
+              <span class="font-bold text-gray-800">景点与酒店点赞量排行 TOP 10</span>
               <el-radio-group v-model="rankType" size="small">
+                <el-radio-button label="view">景点</el-radio-button>
                 <el-radio-button label="hotel">酒店</el-radio-button>
-                <el-radio-button label="restaurant">餐厅</el-radio-button>
               </el-radio-group>
             </div>
           </template>
@@ -120,15 +132,94 @@
 <script setup lang="ts">
 import { ref, onMounted, watch, nextTick } from 'vue'
 import * as echarts from 'echarts'
+import { getTotalUser, getTotalViewCount, getTotalHotelCount, getTotalReviewRemark, getUserGrowthTrend, getHotViewProportion, getHotViewTop, getHotHotelTop } from '../api/admin'
 
 const userChartRef = ref<HTMLElement>()
 const attractionChartRef = ref<HTMLElement>()
 const rankChartRef = ref<HTMLElement>()
-const rankType = ref('hotel')
+const rankType = ref('view')
+
+// 平台数据
+const totalUsers = ref(0)
+const newUsersThisWeek = ref(0)
+const totalViews = ref(0)
+const viewDifference = ref(0)
+const totalHotels = ref(0)
+const hotelDifference = ref(0)
+const totalReviews = ref(0)
 
 let userChart: echarts.ECharts | null = null
 let attractionChart: echarts.ECharts | null = null
 let rankChart: echarts.ECharts | null = null
+
+let viewTopData: any[] = []
+let hotelTopData: any[] = []
+
+const fetchDashboardData = async () => {
+  try {
+    const [userRes, viewRes, hotelRes, reviewRes, trendRes, proportionRes, viewTopRes, hotelTopRes]: any = await Promise.all([
+      getTotalUser(),
+      getTotalViewCount(),
+      getTotalHotelCount(),
+      getTotalReviewRemark(),
+      getUserGrowthTrend(),
+      getHotViewProportion(),
+      getHotViewTop(),
+      getHotHotelTop()
+    ])
+    
+    if (userRes.code === 200) {
+      totalUsers.value = userRes.data.total || 0
+      newUsersThisWeek.value = userRes.data.newTotal || 0
+    }
+    if (viewRes.code === 200) {
+      totalViews.value = viewRes.data.total || 0
+      viewDifference.value = viewRes.data.proportion || viewRes.data.Proportion || 0
+    }
+    if (hotelRes.code === 200) {
+      totalHotels.value = hotelRes.data.total || 0
+      hotelDifference.value = hotelRes.data.proportion || hotelRes.data.Proportion || 0
+    }
+    if (reviewRes.code === 200) {
+      totalReviews.value = reviewRes.data
+    }
+
+    if (trendRes.code === 200 && trendRes.data) {
+      const dates = Object.keys(trendRes.data)
+      const values = Object.values(trendRes.data) as number[]
+      userChart?.setOption({
+        xAxis: { data: dates },
+        series: [{ data: values }]
+      })
+    }
+
+    if (proportionRes.code === 200 && proportionRes.data) {
+      const chartData = proportionRes.data.map((item: any) => {
+        if ('name' in item && 'value' in item) {
+          return { name: item.name, value: item.value }
+        }
+        const key = Object.keys(item)[0]
+        return { name: key, value: item[key] }
+      })
+      attractionChart?.setOption({
+        series: [{ data: chartData }]
+      })
+    }
+
+    if (viewTopRes.code === 200 && viewTopRes.data) {
+      viewTopData = viewTopRes.data
+    }
+    
+    if (hotelTopRes.code === 200 && hotelTopRes.data) {
+      hotelTopData = hotelTopRes.data
+    }
+
+    updateRankChart()
+
+  } catch (error) {
+    console.error('获取仪表盘统计数据失败', error)
+  }
+}
 
 const initUserChart = () => {
   if (!userChartRef.value) return
@@ -139,7 +230,7 @@ const initUserChart = () => {
     xAxis: {
       type: 'category',
       boundaryGap: false,
-      data: ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+      data: []
     },
     yAxis: { type: 'value' },
     series: [
@@ -154,7 +245,7 @@ const initUserChart = () => {
           ])
         },
         itemStyle: { color: '#3a77ff' },
-        data: [120, 132, 101, 134, 90, 230, 210]
+        data: []
       }
     ]
   })
@@ -182,13 +273,7 @@ const initAttractionChart = () => {
           label: { show: true, fontSize: 20, fontWeight: 'bold' }
         },
         labelLine: { show: false },
-        data: [
-          { value: 1048, name: '避暑山庄' },
-          { value: 735, name: '山海关' },
-          { value: 580, name: '白洋淀' },
-          { value: 484, name: '野三坡' },
-          { value: 300, name: '西柏坡' }
-        ]
+        data: []
       }
     ]
   })
@@ -203,30 +288,24 @@ const initRankChart = () => {
 const updateRankChart = () => {
   if (!rankChart) return
   
-  const hotelData = {
-    names: ['国际酒店', '假日酒店', '快捷酒店', '海景房', '温泉度假', '民宿', '青年旅社', '商务宾馆', '星级酒店', '总统套房'],
-    values: [820, 932, 901, 934, 1290, 1330, 1320, 1100, 1400, 1500].sort((a,b)=>a-b)
-  }
+  const currentDataList = rankType.value === 'view' ? viewTopData : hotelTopData
   
-  const restaurantData = {
-    names: ['全聚德', '海底捞', '外婆家', '西贝', '老乡鸡', '肯德基', '麦当劳', '必胜客', '星巴克', '瑞幸'],
-    values: [1200, 1132, 1001, 934, 890, 830, 720, 600, 500, 400].reverse()
-  }
-
-  const data = rankType.value === 'hotel' ? hotelData : restaurantData
+  const names = currentDataList.map((item: any) => item.name)
+  const values = currentDataList.map((item: any) => item.value)
+  
   const color = rankType.value === 'hotel' ? '#10b981' : '#f59e0b'
 
   rankChart.setOption({
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
     grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
     xAxis: { type: 'value' },
-    yAxis: { type: 'category', data: data.names },
+    yAxis: { type: 'category', data: names, inverse: true },
     series: [
       {
         name: '点赞量',
         type: 'bar',
         itemStyle: { color, borderRadius: [0, 4, 4, 0] },
-        data: data.values,
+        data: values,
         label: { show: true, position: 'right' }
       }
     ]
@@ -248,6 +327,8 @@ onMounted(() => {
       attractionChart?.resize()
       rankChart?.resize()
     })
+
+    fetchDashboardData()
   })
 })
 </script>

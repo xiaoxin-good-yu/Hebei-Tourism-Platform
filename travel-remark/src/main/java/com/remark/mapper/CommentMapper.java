@@ -1,7 +1,7 @@
 package com.remark.mapper;
 
-import com.remark.domain.po.Comment;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.remark.domain.po.Comment;
 
 /**
 * @author 86151

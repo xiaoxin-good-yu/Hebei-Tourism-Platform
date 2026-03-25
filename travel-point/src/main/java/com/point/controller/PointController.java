@@ -1,9 +1,9 @@
 package com.point.controller;
 
 import com.common.domain.R;
+import com.point.domain.vo.ExchangeRecordVO;
 import com.point.domain.vo.GoodsRankVO;
 import com.point.domain.vo.GoodsVO;
-import com.point.domain.vo.ExchangeRecordVO;
 import com.point.service.PointsExchangeService;
 import com.point.service.PointsGoodsService;
 import com.point.service.UserPointsService;

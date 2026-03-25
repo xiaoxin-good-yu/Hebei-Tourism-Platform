@@ -70,8 +70,8 @@
             <option name="tableUIInfoList">
               <list>
                 <TableUIInfo>
-                  <option name="className" value="PointsGoods" />
-                  <option name="tableName" value="points_goods" />
+                  <option name="className" value="View" />
+                  <option name="tableName" value="view" />
                 </TableUIInfo>
               </list>
             </option>

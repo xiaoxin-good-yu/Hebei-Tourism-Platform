@@ -1,8 +1,8 @@
 package com.point.service;
 
+import com.baomidou.mybatisplus.extension.service.IService;
 import com.point.domain.PointsExchange;
 import com.point.domain.vo.ExchangeRecordVO;
-import com.baomidou.mybatisplus.extension.service.IService;
 
 import java.util.List;
 

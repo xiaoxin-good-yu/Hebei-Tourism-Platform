@@ -1,7 +1,12 @@
 package com.admin.mapper;
 
+import com.admin.domain.dto.RemarkDTO;
 import com.admin.domain.po.Comment;
+import com.admin.domain.vo.RemarkVO;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.util.List;
 
 /**
 * @author 86151
@@ -11,6 +16,9 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 */
 public interface CommentMapper extends BaseMapper<Comment> {
 
+    List<RemarkVO> queryUserRemark(@Param("dto") RemarkDTO dto, @Param("pageNo") Integer pageNo);
+
+    Long countUserRemark(@Param("dto") RemarkDTO dto);
 }
 
 

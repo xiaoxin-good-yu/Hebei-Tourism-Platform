@@ -21,15 +21,17 @@
             <result property="imageUrl" column="image_url" />
             <result property="typeCode" column="type_code" />
             <result property="type" column="type" />
+            <result property="category" column="category" />
             <result property="description" column="description" />
             <result property="createTime" column="create_time" />
             <result property="updateTime" column="update_time" />
+            <result property="locationPoint" column="location_point" />
     </resultMap>
 
     <sql id="Base_Column_List">
         id,view_id,name,location,navi_poiid,city_name,
         ad_name,address,open_time_today,open_time_week,tel,
         rating,cost,image_url,type_code,type,
-        description,create_time,update_time
+        category,description,create_time,update_time,location_point
     </sql>
 </mapper>

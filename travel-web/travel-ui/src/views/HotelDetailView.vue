@@ -1318,7 +1318,13 @@ const submitComment = async () => {
     
     if (res.code === 200) {
       ElMessage.success('评价发表成功')
-      await fetchComments(route.params.id as string)
+      
+      // 添加1秒延时，等待后端异步AI审核和数据库状态更新完成
+      setTimeout(async () => {
+        // 刷新列表
+        await fetchComments(route.params.id as string)
+      }, 1000)
+      
       showCommentDialog.value = false
       commentForm.value.content = ''
       commentForm.value.rating = 5

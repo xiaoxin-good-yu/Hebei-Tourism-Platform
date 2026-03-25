@@ -6,12 +6,12 @@ import com.common.utils.UserContext;
 import com.point.domain.PointsExchange;
 import com.point.domain.PointsGoods;
 import com.point.domain.vo.ExchangeRecordVO;
+import com.point.mapper.PointsExchangeMapper;
 import com.point.service.PointsExchangeService;
 import com.point.service.PointsGoodsService;
-import com.point.mapper.PointsExchangeMapper;
-import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;

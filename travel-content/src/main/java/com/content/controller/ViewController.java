@@ -31,11 +31,11 @@ public class ViewController {
     @GetMapping("/list")
     public R<PageDTO<ViewListVO>> viewListQuery(@RequestParam(value = "name", required = false) String name,
                                                 @RequestParam("pageNum") Integer pageNum,
-                                                @RequestParam(value = "currentLocation") String currentLocation,
-                                                @RequestParam(value = "type", required = false) Integer type,
+                                                @RequestParam(value = "currentLocation", required = false) String currentLocation,
+                                                @RequestParam(value = "category", required = false) Integer category,
                                                 @RequestParam(value = "distanceType", required = false) Integer distanceType,
                                                 @RequestParam(value = "sortType", required = false) Integer sortType) {
-        return R.ok(viewService.viewListQuery(name, pageNum, currentLocation, type, distanceType, sortType));
+        return R.ok(viewService.viewListQuery(name, pageNum, currentLocation, category, distanceType, sortType));
     }
 
     @ApiOperation("景点详细信息")

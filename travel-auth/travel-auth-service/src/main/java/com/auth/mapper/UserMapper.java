@@ -1,7 +1,7 @@
 package com.auth.mapper;
 
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.auth.domain.po.User;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 
 /**
 * @author 86151

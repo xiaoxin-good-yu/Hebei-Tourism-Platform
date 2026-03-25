@@ -21,15 +21,97 @@
             <result property="imageUrl" column="image_url" />
             <result property="typeCode" column="type_code" />
             <result property="type" column="type" />
+            <result property="category" column="category" />
             <result property="description" column="description" />
             <result property="createTime" column="create_time" />
             <result property="updateTime" column="update_time" />
+            <result property="locationPoint" column="location_point" />
     </resultMap>
 
     <sql id="Base_Column_List">
         id,view_id,name,location,navi_poiid,city_name,
         ad_name,address,open_time_today,open_time_week,tel,
         rating,cost,image_url,type_code,type,
-        description,create_time,update_time
+        category,description,create_time,update_time,location_point
     </sql>
+
+    <insert id="saveOrUpdateByViewId">
+        insert into view (
+        view_id, name, location, navi_poiid,
+        city_name, ad_name, address, open_time_today,
+        open_time_week, tel, rating, cost, image_url,
+        type_code, type, category, description, create_time, update_time, location_point
+        )
+        values
+        <foreach collection="distinctViewList" item="view" separator=",">
+            (
+            #{view.viewId}, #{view.name}, #{view.location}, #{view.naviPoiid},
+            #{view.cityName}, #{view.adName}, #{view.address}, #{view.openTimeToday},
+            #{view.openTimeWeek}, #{view.tel}, #{view.rating}, #{view.cost}, #{view.imageUrl},
+            #{view.typeCode}, #{view.type}, #{view.category}, #{view.description}, #{view.createTime}, #{view.updateTime},
+            ST_PointFromText(#{view.locationPoint})
+            )
+        </foreach>
+        on duplicate key update
+        name = values(name),
+        location = values(location),
+        navi_poiid = values(navi_poiid),
+        city_name = values(city_name),
+        ad_name = values(ad_name),
+        address = values(address),
+        open_time_today = values(open_time_today),
+        open_time_week = values(open_time_week),
+        tel = values(tel),
+        rating = values(rating),
+        cost = values(cost),
+        image_url = values(image_url),
+        type_code = values(type_code),
+        type = values(type),
+        category = values(category),
+        description = values(description),
+        update_time = values(update_time),
+        location_point = ST_PointFromText(values(location_point))
+    </insert>
+
+    <select id="queryViewList" resultType="com.content.domain.vo.ViewListVO">
+        SELECT
+            view_id AS id,
+            name,
+            location,
+            city_name AS cityName,
+            ad_name AS adName,
+            open_time_today AS openTimeToday,
+            open_time_week AS openTimeWeek,
+            rating,
+            cost,
+            image_url AS url
+            <if test="lon != null and lat != null">
+                , ST_Distance_Sphere(POINT(#{lon}, #{lat}), location_point) AS distance
+            </if>
+        FROM view
+        <where>
+            <if test="name != null and name != ''">
+                AND (name LIKE CONCAT('%', #{name}, '%') OR city_name LIKE CONCAT('%', #{name}, '%') OR ad_name LIKE CONCAT('%', #{name}, '%'))
+            </if>
+            <if test="category != null">
+                AND category = #{category}
+            </if>
+            <if test="maxDistance != null and lon != null and lat != null">
+                AND ST_Distance_Sphere(POINT(#{lon}, #{lat}), location_point) &lt;= #{maxDistance}
+            </if>
+        </where>
+        <if test="sortType != null">
+            <choose>
+                <when test="sortType == 2">
+                    ORDER BY rating DESC
+                </when>
+                <when test="sortType == 3">
+                    ORDER BY cost ASC
+                </when>
+                <when test="sortType == 4 and lon != null and lat != null">
+                    ORDER BY distance ASC
+                </when>
+            </choose>
+        </if>
+    </select>
 </mapper>

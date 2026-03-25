@@ -43,7 +43,7 @@ spring:
         - id: travel-content
           uri: lb://travel-content-service
           predicates:
-              - Path=/travel/ai/**, /travel/upload, /ip/city, /travel/food/**, /travel/hotel/**, /travel/view/**
+              - Path=/travel/ai/**, /travel/upload, /travel/ip/city, /travel/food/**, /travel/hotel/**, /travel/view/**
 #      default-filters:
 #        - StripPrefix=1 #移除请求URL路径中的第一个路径段（即第一个 / 前的部分）
       globalcors: # 全局的跨域处理
@@ -65,16 +65,57 @@ spring:
 auth:
   path:
     exclude-path:
+      # 用户认证相关
       - /travel/user/login
       - /travel/user/register
       - /travel/user/resetPassword
-      - /travel/mock/**
+      # 管理端登录
       - /travel/admin/login
+      # 公开资源列表（未登录即可浏览）
+      - /travel/view/list
+      - /travel/view/hot
+      - /travel/view/collect/check
+      - /travel/view/like/check
+      - /travel/hotel/list
+      - /travel/hotel/hot
+      - /travel/hotel/collect/check
+      - /travel/hotel/like/check
+      - /travel/food/list
+      - /travel/food/hot
+      # 其他公共资源
+      - /travel/mock/**
+      - /travel/ip/city
     admin-paths:
       - /travel/admin/**
     user-paths:
+      - /travel/upload
+      # AI交互
+      - /travel/ai/**
+      # 景点
+      - /travel/view/detail
+      - /travel/view/collect
+      - /travel/view/collect/list
+      - /travel/view/like
+      - /travel/view/report
+      # 酒店
+      - /travel/hotel/detail
+      - /travel/hotel/room
+      - /travel/hotel/collect
+      - /travel/hotel/collect/list
+      - /travel/hotel/like
+      # 美食
+      - /travel/food/detail
+      # 用户个人信息相关
+      - /travel/user/update
+      - /travel/user/changePassword
+      - /travel/user/info
+      # 订单与支付相关
       - /travel/order/**
-      - /travel/pay/**  #todo添加用户端权限路径
+      - /travel/pay/**
+      # 积分商城与任务相关
+      - /travel/point/**
+      # 评论发布与互动
+      - /travel/remark/**
 
 travel:
   auth:

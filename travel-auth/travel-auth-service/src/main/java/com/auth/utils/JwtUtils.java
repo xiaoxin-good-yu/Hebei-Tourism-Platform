@@ -7,6 +7,7 @@ import cn.hutool.jwt.JWT;
 import cn.hutool.jwt.JWTValidator;
 import cn.hutool.jwt.signers.JWTSigner;
 import cn.hutool.jwt.signers.JWTSignerUtil;
+import com.auth.properties.AuthProperties;
 import com.authcommon.constants.AuthErrorInfo;
 import com.authcommon.constants.JwtConstants;
 import com.authcommon.domain.LoginUserVO;
@@ -15,7 +16,6 @@ import com.common.utils.AssertUtils;
 import com.common.utils.BooleanUtils;
 import com.common.utils.StringUtils;
 import com.common.utils.UserContext;
-import com.auth.properties.AuthProperties;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 

@@ -1,7 +1,7 @@
 package com.content.mapper;
 
-import com.content.domain.po.CityCode;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.content.domain.po.CityCode;
 
 /**
 * @author 86151

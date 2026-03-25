@@ -156,7 +156,7 @@
             rating = VALUES(rating),
             cost = VALUES(cost),
             image_url = VALUES(image_url),
-            description = VALUES(description),
+            description = VALUES(description)
             min_price = VALUES(min_price),
             location_point = VALUES(location_point),
             update_time = now()

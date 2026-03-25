@@ -2,7 +2,6 @@ package com.auth.config;
 
 import com.common.utils.UserContext;
 import feign.RequestInterceptor;
-import feign.RequestTemplate;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

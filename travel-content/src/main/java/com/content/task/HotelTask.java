@@ -6,6 +6,7 @@ import com.common.utils.JsonUtils;
 import com.content.domain.po.Hotel;
 import com.content.domain.vo.poi.PoiResponse;
 import com.content.service.HotelService;
+import com.google.common.util.concurrent.RateLimiter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import okhttp3.HttpUrl;
@@ -18,11 +19,9 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -39,56 +38,31 @@ public class HotelTask {
 
     private final HotelService hotelService;
 
-    // 优化1: 使用静态变量复用OkHttpClient，并设置超时时间
+    // 优化1: 使用静态变量复用OkHttpClient，并设置超时时间和连接池
     private static final OkHttpClient CLIENT = new OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(10, TimeUnit.SECONDS)
-            .writeTimeout(10, TimeUnit.SECONDS)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
+            .connectionPool(new okhttp3.ConnectionPool(50, 5, TimeUnit.MINUTES))
             .build();
 
-    // 优化2: 创建线程池用于并发处理不同区域的任务
-    // 高德API并发限制(QPS<3)，使用 RateLimiter 控制速率，允许并发
-    private final ExecutorService executorService = Executors.newFixedThreadPool(3);
-
-    // 速率控制相关
-    private final Object rateLock = new Object();
-    private long nextAvailableTime = 0L;
-    // 最小间隔时间 (ms): 1000ms / 3次 ≈ 333ms，取 350ms 保证安全
-    private static final long MIN_INTERVAL = 350L;
-
-    private void acquireRateLimit() {
-        long waitTime;
-        synchronized (rateLock) {
-            long now = System.currentTimeMillis();
-            // 如果下一次可用时间在过去，重置为当前时间
-            if (nextAvailableTime < now) {
-                nextAvailableTime = now;
+    // 优化2: 创建线程池用于并发处理不同区域的任务，动态调整核心数，自定义线程名
+    private final ExecutorService executorService = Executors.newFixedThreadPool(
+            Math.max(4, Runtime.getRuntime().availableProcessors()),
+            r -> {
+                Thread t = new Thread(r, "HotelTask-Worker-" + java.util.UUID.randomUUID().toString().substring(0, 6));
+                t.setDaemon(true);
+                return t;
             }
-            // 计算需要等待的时间
-            waitTime = nextAvailableTime - now;
-            // 更新下一次可用时间
-            nextAvailableTime += MIN_INTERVAL;
-        }
+    );
 
-        if (waitTime > 0) {
-            try {
-                TimeUnit.MILLISECONDS.sleep(waitTime);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        }
-    }
-
-    /*@Override
-    public void run(ApplicationArguments args) {
-        // 在项目启动后，异步执行一次任务，不会阻塞主线程启动
-        CompletableFuture.runAsync(this::hotelListUpdate);
-    }*/
+    // 优化3: 引入全局限流器，高德免费版 QPS 限制为 3，这里设为 2.8 留出一定安全余量
+    @SuppressWarnings("UnstableApiUsage")
+    private final RateLimiter rateLimiter = RateLimiter.create(2.8);
 
     @Scheduled(cron = "0 0 3 1/1 * ?")
     public void hotelListUpdate() {
         log.info("开始更新酒店列表到数据库");
-        // todo 优化定时任务酒店
 
         List<String> regionList = List.of(
                 ApiConstants.API_REGION_SHIJIAZHUANG,
@@ -148,12 +122,18 @@ public class HotelTask {
                         .get()
                         .build();
 
-                // 获取令牌，控制请求速率
-                acquireRateLimit();
+                // 获取令牌，阻塞式控制请求速率
+                rateLimiter.acquire();
 
                 try (Response response = CLIENT.newCall(newRequest).execute()) {
                     if (!response.isSuccessful() || response.body() == null) {
                         log.warn("请求API失败: {}, code: {}", url, response.code());
+                        if (response.code() == 429 || response.code() == 403) {
+                            // 触发限流或超额，额外休眠一段时间
+                            try {
+                                TimeUnit.SECONDS.sleep(2);
+                            } catch (InterruptedException ignored) {}
+                        }
                         continue;
                     }
 
@@ -205,6 +185,7 @@ public class HotelTask {
     private void saveBatch(List<Hotel> list) {
         try {
             if (CollectionUtil.isNotEmpty(list)) {
+                // todo 固定数据不需要更新
                 hotelService.saveOrUpdateByHotelId(list);
                 list.clear();
             }
@@ -253,10 +234,115 @@ public class HotelTask {
                 PoiResponse.Photo photo = photos.get(0);
                 hotel.setImageUrl(photo.getUrl());
             }
+            hotel.setCreateTime(LocalDateTime.now());
+            hotel.setUpdateTime(LocalDateTime.now());
+
+            // 1. 设置品牌 (Brand)
+            // 1.汉庭酒店，2如家酒店，3维也纳酒店，4全季酒店，5格林豪泰酒店，6七天连锁酒店
+            String hotelName = hotel.getName() != null ? hotel.getName() : "";
+            if (hotelName.contains("汉庭")) {
+                hotel.setBrand(1);
+            } else if (hotelName.contains("如家")) {
+                hotel.setBrand(2);
+            } else if (hotelName.contains("维也纳")) {
+                hotel.setBrand(3);
+            } else if (hotelName.contains("全季")) {
+                hotel.setBrand(4);
+            } else if (hotelName.contains("格林豪泰")) {
+                hotel.setBrand(5);
+            } else if (hotelName.contains("7天") || hotelName.contains("七天")) {
+                hotel.setBrand(6);
+            } else {
+                hotel.setBrand(null);
+            }
+
+            // 2. 设置最低价格 (MinPrice)
+            // 如果 API 返回了 cost，可以作为参考，否则根据品牌或随机生成合理价格
+            BigDecimal costPrice = hotel.getCost();
+            if (costPrice != null && costPrice.compareTo(BigDecimal.ZERO) > 0) {
+                // 如果有人均消费，最低价大概是其 0.8 到 1.5 倍之间
+                double multiplier = 0.8 + Math.random() * 0.7;
+                hotel.setMinPrice(costPrice.multiply(new BigDecimal(multiplier)).setScale(0, RoundingMode.HALF_UP));
+            } else {
+                // 根据品牌定位给出基础价格区间
+                int basePrice;
+                int randomRange;
+                switch (hotel.getBrand() != null ? hotel.getBrand() : 0) {
+                    case 4: // 全季（中档）
+                    case 3: // 维也纳（中档）
+                        basePrice = 250;
+                        randomRange = 150;
+                        break;
+                    case 1: // 汉庭
+                    case 2: // 如家
+                    case 5: // 格林豪泰
+                    case 6: // 七天
+                        basePrice = 120;
+                        randomRange = 80;
+                        break;
+                    default: // 其他
+                        // 带有"国际"、"大酒店"、"豪生"等字眼的通常比较贵
+                        if (hotelName.contains("国际") || hotelName.contains("大酒店") || hotelName.contains("皇冠")) {
+                            basePrice = 400;
+                            randomRange = 400;
+                        } else {
+                            basePrice = 150;
+                            randomRange = 200;
+                        }
+                }
+                int finalPrice = basePrice + (int) (Math.random() * randomRange);
+                hotel.setMinPrice(new BigDecimal(finalPrice));
+            }
+
+            // 3. 设置酒店特色 (Characteristic)
+            List<String> chars = new ArrayList<>();
+            if (hotelName.contains("快捷") || hotel.getBrand() != null && hotel.getBrand() > 0) {
+                chars.add("经济实惠");
+                chars.add("交通便利");
+            }
+            if (hotelName.contains("商务")) chars.add("商务出行");
+            if (hotelName.contains("度假") || hotelName.contains("温泉")) {
+                chars.add("休闲度假");
+                chars.add("环境优美");
+            }
+            if (hotelName.contains("民宿") || hotelName.contains("客栈")) chars.add("特色体验");
+            
+            // 如果没有任何特色匹配到，给一些通用标签
+            if (chars.isEmpty()) {
+                if (Math.random() > 0.5) chars.add("干净卫生");
+                if (Math.random() > 0.5) chars.add("免费WIFI");
+                if (chars.isEmpty()) chars.add("服务周到");
+            }
+            hotel.setCharacteristic(String.join(",", chars));
+
+            // 4. 设置酒店描述 (Description)
+            String city = hotel.getCityName() != null ? hotel.getCityName() : "";
+            String ad = hotel.getAdName() != null ? hotel.getAdName() : "";
+            String locationPrefix = (!city.isEmpty() || !ad.isEmpty()) ? ("位于" + city + ad + "，") : "";
+            
+            String brandDesc = "";
+            if (hotel.getBrand() != null && hotel.getBrand() > 0) {
+                brandDesc = "作为知名连锁品牌酒店，提供标准化的优质服务。";
+            } else if (hotelName.contains("国际") || hotelName.contains("大酒店")) {
+                brandDesc = "设施高档完善，致力于为您提供尊贵的入住体验。";
+            } else {
+                brandDesc = "致力于为旅客提供温馨舒适的居住环境。";
+            }
+            
+            String charDesc = "酒店主打" + String.join("、", chars) + "等特色，";
+            String finalDesc = hotelName + locationPrefix + charDesc + brandDesc + "无论是商务出差还是休闲旅游，都是您理想的下榻之选。";
+            hotel.setDescription(finalDesc);
+
             return hotel;
         } catch (Exception e) {
             log.error("数据转换异常: {}", poi.getId(), e);
             return null;
         }
     }
+
+    /*@Override
+    public void run(ApplicationArguments args) {
+        // 在项目启动后，异步执行一次任务，不会阻塞主线程启动
+        CompletableFuture.runAsync(this::hotelListUpdate);
+    }*/
 }

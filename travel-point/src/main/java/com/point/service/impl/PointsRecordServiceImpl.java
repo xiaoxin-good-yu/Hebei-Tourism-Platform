@@ -2,8 +2,8 @@ package com.point.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.point.domain.PointsRecord;
-import com.point.service.PointsRecordService;
 import com.point.mapper.PointsRecordMapper;
+import com.point.service.PointsRecordService;
 import org.springframework.stereotype.Service;
 
 /**

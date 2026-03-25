@@ -112,6 +112,12 @@ public class View {
     private String type;
 
     /**
+     * 景点类别，1公园乐园，2动植物园，3风景名胜，4海滩，5滑雪场，6展览馆
+     */
+    @TableField(value = "category")
+    private Integer category;
+
+    /**
      * 景点介绍
      */
     @TableField(value = "description")
@@ -128,6 +134,12 @@ public class View {
      */
     @TableField(value = "update_time")
     private LocalDateTime updateTime;
+
+    /**
+     * 
+     */
+    @TableField(value = "location_point", select = false)
+    private String locationPoint;
 
     @Override
     public boolean equals(Object that) {
@@ -157,9 +169,11 @@ public class View {
             && (this.getImageUrl() == null ? other.getImageUrl() == null : this.getImageUrl().equals(other.getImageUrl()))
             && (this.getTypeCode() == null ? other.getTypeCode() == null : this.getTypeCode().equals(other.getTypeCode()))
             && (this.getType() == null ? other.getType() == null : this.getType().equals(other.getType()))
+            && (this.getCategory() == null ? other.getCategory() == null : this.getCategory().equals(other.getCategory()))
             && (this.getDescription() == null ? other.getDescription() == null : this.getDescription().equals(other.getDescription()))
             && (this.getCreateTime() == null ? other.getCreateTime() == null : this.getCreateTime().equals(other.getCreateTime()))
-            && (this.getUpdateTime() == null ? other.getUpdateTime() == null : this.getUpdateTime().equals(other.getUpdateTime()));
+            && (this.getUpdateTime() == null ? other.getUpdateTime() == null : this.getUpdateTime().equals(other.getUpdateTime()))
+            && (this.getLocationPoint() == null ? other.getLocationPoint() == null : this.getLocationPoint().equals(other.getLocationPoint()));
     }
 
     @Override
@@ -182,9 +196,11 @@ public class View {
         result = prime * result + ((getImageUrl() == null) ? 0 : getImageUrl().hashCode());
         result = prime * result + ((getTypeCode() == null) ? 0 : getTypeCode().hashCode());
         result = prime * result + ((getType() == null) ? 0 : getType().hashCode());
+        result = prime * result + ((getCategory() == null) ? 0 : getCategory().hashCode());
         result = prime * result + ((getDescription() == null) ? 0 : getDescription().hashCode());
         result = prime * result + ((getCreateTime() == null) ? 0 : getCreateTime().hashCode());
         result = prime * result + ((getUpdateTime() == null) ? 0 : getUpdateTime().hashCode());
+        result = prime * result + ((getLocationPoint() == null) ? 0 : getLocationPoint().hashCode());
         return result;
     }
 
@@ -210,9 +226,11 @@ public class View {
         sb.append(", imageUrl=").append(imageUrl);
         sb.append(", typeCode=").append(typeCode);
         sb.append(", type=").append(type);
+        sb.append(", category=").append(category);
         sb.append(", description=").append(description);
         sb.append(", createTime=").append(createTime);
         sb.append(", updateTime=").append(updateTime);
+        sb.append(", locationPoint=").append(locationPoint);
         sb.append("]");
         return sb.toString();
     }

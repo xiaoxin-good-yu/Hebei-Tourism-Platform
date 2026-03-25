@@ -1,6 +1,8 @@
 package com.admin.service;
 
+import com.admin.domain.dto.RemarkDTO;
 import com.admin.domain.po.Comment;
+import com.admin.domain.vo.RemarkPageVO;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 /**
@@ -10,4 +12,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 */
 public interface CommentService extends IService<Comment> {
 
+    Long queryTotalReviewRemark();
+
+    RemarkPageVO queryUserRemark(RemarkDTO dto);
 }

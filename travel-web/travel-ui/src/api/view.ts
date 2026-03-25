@@ -134,7 +134,7 @@ export const getViewList = async (
   name: string, 
   pageNum: number, 
   currentLocation?: string,
-  type?: number,
+  category?: number,
   distanceType?: number,
   sortType?: number
 ): Promise<ApiResponse<PageDTO<ViewListVO>>> => {
@@ -144,7 +144,7 @@ export const getViewList = async (
         name,
         pageNum,
         currentLocation,
-        type,
+        category,
         distanceType,
         sortType
       }

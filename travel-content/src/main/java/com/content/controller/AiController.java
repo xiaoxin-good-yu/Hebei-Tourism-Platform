@@ -1,14 +1,13 @@
 package com.content.controller;
 
 import com.common.domain.R;
+import com.content.ai.rag.RagService;
 import com.content.service.AiService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-
-import com.content.ai.rag.RagService;
 
 @Tag(name = "AI助手接口")
 @RestController

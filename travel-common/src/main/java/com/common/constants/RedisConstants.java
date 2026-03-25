@@ -26,4 +26,9 @@ public interface RedisConstants {
     String ENJOY_HOTEL_KEY = "travel:hotel:enjoy:";
 
     String ENJOY_COUNT_HOTEL_KEY = "travel:hotel:enjoy:count:";
+
+
+    // 景点酒店访问量
+    String VIEW_COUNT_ATTRACTION_KEY = "travel:attraction:views:";
+    String HOTEL_COUNT_ATTRACTION_KEY = "travel:attraction:hotel:";
 }

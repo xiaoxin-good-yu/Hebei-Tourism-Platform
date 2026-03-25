@@ -109,7 +109,7 @@ router.beforeEach(async (to, from, next) => {
       next()
     } else {
       // 不在白名单内，重定向到登录页
-      next('/login')
+      next({ path: '/login', query: { redirect: to.fullPath } })
     }
   }
 })

@@ -12,8 +12,14 @@ import com.common.utils.StringUtils;
 import com.common.utils.UserContext;
 import com.content.domain.dto.HotelCollectDTO;
 import com.content.domain.dto.HotelLikeDTO;
-import com.content.domain.po.*;
-import com.content.domain.vo.*;
+import com.content.domain.po.CityCode;
+import com.content.domain.po.Hotel;
+import com.content.domain.po.HotelRoomInventory;
+import com.content.domain.po.HotelRoomType;
+import com.content.domain.vo.HotelDetailVO;
+import com.content.domain.vo.HotelHotVO;
+import com.content.domain.vo.HotelListVO;
+import com.content.domain.vo.HotelVO;
 import com.content.mapper.HotelMapper;
 import com.content.service.CityCodeService;
 import com.content.service.HotelRoomInventoryService;
@@ -27,7 +33,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.temporal.WeekFields;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -150,6 +156,8 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
     @Override
     public HotelDetailVO hotelDetailQuery(String hotelId, LocalDate startDate, LocalDate endDate) {
 
+        this.countVisitorTraffic(hotelId);
+
         Hotel hotel = this.lambdaQuery().eq(Hotel::getHotelId, hotelId).one();
         if (hotel == null) {
             throw new BadRequestException("当前酒店暂无房型信息");
@@ -228,6 +236,16 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
             hotelDetailVO.setRoomList(roomList);
         }
         return hotelDetailVO;
+    }
+
+    private void countVisitorTraffic(String hotelId) {
+        LocalDate now = LocalDate.now();
+        WeekFields weekFields = WeekFields.ISO; // 使用 ISO 标准，周一为一周的开始
+        int year = now.getYear();
+        int weekNumber = now.get(weekFields.weekOfWeekBasedYear());
+        String currentWeekKey = RedisConstants.HOTEL_COUNT_ATTRACTION_KEY + year + "-" + weekNumber;
+
+        redisTemplate.opsForHash().increment(currentWeekKey, hotelId, 1);
     }
 
     @Override

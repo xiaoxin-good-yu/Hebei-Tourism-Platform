@@ -26,4 +26,65 @@
         pid,root_id,reply_to_user_id,like_count,reply_count,
         status,create_time,update_time
     </sql>
+
+    <select id="queryUserRemark" resultType="com.admin.domain.vo.RemarkVO">
+        select
+            c.id id,
+            u.nick_name nickName,
+            u.mobile mobile,
+            case
+                when v.view_id is not null then v.name
+                when h.hotel_id is not null then h.name
+                when r.restaurant_id is not null then r.name
+            end as targetName,
+            c.content content,
+            c.create_time createTime,
+            c.status status,
+            c.rating rating
+        from comment c
+        left join user u on c.user_id = u.id
+        left join view v on c.target_id = v.view_id
+        left join hotel h on c.target_id = h.hotel_id
+        left join restaurant r on c.target_id = r.restaurant_id
+        <where>
+            <if test="dto.mobile != null and dto.mobile != ''">
+                and u.mobile = #{dto.mobile}
+            </if>
+            <if test="dto.startTime != null">
+                and c.create_time &gt;= #{dto.startTime}
+            </if>
+            <if test="dto.endTime != null">
+                and c.create_time &lt;= #{dto.endTime}
+            </if>
+            <if test="dto.status != null">
+                and c.status = #{dto.status}
+            </if>
+        </where>
+        order by c.create_time desc
+        <if test="pageNo != null and dto.pageSize != null">
+            limit #{pageNo},#{dto.pageSize}
+        </if>
+    </select>
+    <select id="countUserRemark" resultType="java.lang.Long">
+        select count(1)
+        from comment c
+        left join user u on c.user_id = u.id
+        left join view v on c.target_id = v.view_id
+        left join hotel h on c.target_id = h.hotel_id
+        left join restaurant r on c.target_id = r.restaurant_id
+        <where>
+            <if test="dto.mobile != null and dto.mobile != ''">
+                and u.mobile = #{dto.mobile}
+            </if>
+            <if test="dto.startTime != null">
+                and c.create_time &gt;= #{dto.startTime}
+            </if>
+            <if test="dto.endTime != null">
+                and c.create_time &lt;= #{dto.endTime}
+            </if>
+            <if test="dto.status != null">
+                and c.status = #{dto.status}
+            </if>
+        </where>
+    </select>
 </mapper>

@@ -54,7 +54,6 @@ public class InventoryTask {
     @Transactional(rollbackFor = Exception.class)
     public void maintainInventory() {
         log.info("开始执行酒店库存维护任务...");
-        // todo 优化定时任务房型
         LocalDate today = LocalDate.now();
         
         // 1. 归档过期数据
@@ -79,14 +78,8 @@ public class InventoryTask {
         }
 
         log.info("发现 {} 条过期数据，开始迁移...", expiredList.size());
-        
-        // 批量插入到历史表 (这里使用 Mapper 自定义 SQL 或 JDBC 可能会更好，但为了简化直接用 Service)
-        // 注意：MyBatis-Plus Service 默认是操作主表的，操作历史表需要专门的 Mapper/Service
-        // 这里演示逻辑，实际开发建议创建 HotelRoomInventoryHistoryService
-        // 由于没有创建历史表的实体和 Service，这里我们使用原生 SQL 或 Mapper 方法来实现归档
-        // 为了演示方便，这里我们假设已经在 Mapper 中添加了归档方法，或者直接删除过期数据
-        // 实际上，生产环境应该 insert into history select * from current where date < today
 
+        // 实际上，生产环境应该 insert into history select * from current where date < today
         //归档历史数据
         inventoryHistoryService.archive(expiredList);
         //删除过期数据
@@ -140,9 +133,9 @@ public class InventoryTask {
             // 获取该酒店的基础底价，如果找不到则默认 200
             BigDecimal minPrice = hotelMinPriceMap.getOrDefault(hotelId, new BigDecimal("200"));
             
-            // 房型价格在 minPrice 基础上浮动 (1.0倍 ~ 2.5倍)
-            // 例如大床房可能是 1.1 倍，豪华套房可能是 2.5 倍。这里用随机数模拟不同房型的差异
-            double multiplier = ThreadLocalRandom.current().nextDouble(1.0, 2.5);
+            // 房型价格在 minPrice 基础上浮动 (1.0倍 ~ 1.5倍)
+            // 例如大床房可能是 1.1 倍，豪华套房可能是 1.5 倍。这里用随机数模拟不同房型的差异
+            double multiplier = ThreadLocalRandom.current().nextDouble(1.0, 1.5);
             BigDecimal basePrice = minPrice.multiply(new BigDecimal(multiplier)).setScale(0, RoundingMode.HALF_UP);
             
             for (LocalDate date : dateList) {
@@ -164,7 +157,7 @@ public class InventoryTask {
                     
                     // 库存策略：随机 5-10
                     inventory.setStock(ThreadLocalRandom.current().nextInt(5, 11));
-                    // inventory.setStatus(1); // 默认 1
+                    inventory.setStatus(1); // 默认 1
                     
                     toInsert.add(inventory);
                     

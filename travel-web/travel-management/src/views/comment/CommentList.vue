@@ -4,8 +4,8 @@
     <div class="flex justify-between items-center mb-6">
       <div class="flex gap-4">
         <el-input
-          v-model="searchQuery.keyword"
-          placeholder="请输入评论内容或用户名"
+          v-model="searchQuery.mobile"
+          placeholder="请输入用户手机号"
           class="w-64"
           clearable
           @clear="handleSearch"
@@ -14,6 +14,18 @@
             <el-icon><Search /></el-icon>
           </template>
         </el-input>
+        <el-date-picker
+          v-model="searchQuery.dateRange"
+          type="daterange"
+          range-separator="至"
+          start-placeholder="开始日期"
+          end-placeholder="结束日期"
+          format="YYYY-MM-DD"
+          value-format="YYYY-MM-DD"
+          class="w-80"
+          clearable
+          @change="handleSearch"
+        />
         <el-select v-model="searchQuery.status" placeholder="审核状态" clearable class="w-32" @change="handleSearch">
           <el-option label="待审核" :value="0" />
           <el-option label="已通过" :value="1" />
@@ -26,15 +38,20 @@
     <!-- 数据表格 -->
     <el-table :data="tableData" v-loading="loading" border stripe class="w-full">
       <el-table-column type="index" label="序号" width="60" align="center" />
-      <el-table-column prop="username" label="用户名" width="120" />
+      <el-table-column prop="nickName" label="用户昵称" width="120" />
+      <el-table-column prop="mobile" label="用户手机号" width="130" />
       <el-table-column prop="targetName" label="评价对象" width="150" show-overflow-tooltip />
       <el-table-column prop="content" label="评论内容" min-width="250" show-overflow-tooltip />
-      <el-table-column prop="score" label="评分" width="120" align="center">
+      <el-table-column prop="rating" label="评分" width="120" align="center">
         <template #default="{ row }">
-          <el-rate v-model="row.score" disabled text-color="#ff9900" />
+          <el-rate v-model="row.rating" disabled text-color="#ff9900" />
         </template>
       </el-table-column>
-      <el-table-column prop="createTime" label="评论时间" width="180" align="center" />
+      <el-table-column prop="createTime" label="评论时间" width="180" align="center">
+        <template #default="{ row }">
+          {{ row.createTime ? row.createTime.replace('T', ' ') : '' }}
+        </template>
+      </el-table-column>
       <el-table-column prop="status" label="状态" width="100" align="center">
         <template #default="{ row }">
           <el-tag :type="row.status === 0 ? 'warning' : row.status === 1 ? 'success' : 'danger'">
@@ -73,9 +90,11 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { queryUserRemark, approveUserRemark, refuseUserRemark } from '../../api/admin'
 
 const searchQuery = reactive({
-  keyword: '',
+  mobile: '',
+  dateRange: [] as string[],
   status: '' as number | ''
 })
 
@@ -88,30 +107,30 @@ const page = reactive({
 const loading = ref(false)
 const tableData = ref<any[]>([])
 
-const mockData = [
-  { id: 1, username: '张三', targetName: '避暑山庄', content: '风景很美，值得一去！', score: 5, createTime: '2023-10-01 10:00:00', status: 0 },
-  { id: 2, username: '李四', targetName: '山海关', content: '人太多了，体验一般。', score: 3, createTime: '2023-10-02 14:30:00', status: 0 },
-  { id: 3, username: '王五', targetName: '希尔顿酒店', content: '服务态度极差！', score: 1, createTime: '2023-10-03 09:15:00', status: 1 },
-  { id: 4, username: '赵六', targetName: '全聚德', content: '味道不错，推荐。', score: 4, createTime: '2023-10-04 18:20:00', status: 2 }
-]
-
-const fetchData = () => {
+const fetchData = async () => {
   loading.value = true
-  setTimeout(() => {
-    let filtered = mockData
-    if (searchQuery.keyword) {
-      filtered = filtered.filter(item => 
-        item.content.includes(searchQuery.keyword) || 
-        item.username.includes(searchQuery.keyword)
-      )
+  try {
+    const res: any = await queryUserRemark({
+      pageNo: page.current,
+      pageSize: page.size,
+      mobile: searchQuery.mobile || undefined,
+      startTime: searchQuery.dateRange && searchQuery.dateRange.length === 2 ? `${searchQuery.dateRange[0]}T00:00:00` : undefined,
+      endTime: searchQuery.dateRange && searchQuery.dateRange.length === 2 ? `${searchQuery.dateRange[1]}T23:59:59` : undefined,
+      status: searchQuery.status === '' ? undefined : searchQuery.status
+    })
+    
+    if (res.code === 200) {
+      tableData.value = res.data.remarkVOList || res.data.records || res.data.list || []
+      page.total = res.data.total || 0
+    } else {
+      ElMessage.error(res.msg || '获取评论列表失败')
     }
-    if (searchQuery.status !== '') {
-      filtered = filtered.filter(item => item.status === searchQuery.status)
-    }
-    tableData.value = filtered
-    page.total = filtered.length
+  } catch (error) {
+    console.error('获取评论列表失败', error)
+    ElMessage.error('获取评论列表失败，请稍后重试')
+  } finally {
     loading.value = false
-  }, 500)
+  }
 }
 
 const handleSearch = () => {
@@ -125,9 +144,22 @@ const handleReview = (row: any, status: number) => {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
     type: status === 1 ? 'success' : 'warning'
-  }).then(() => {
-    row.status = status
-    ElMessage.success(`已${actionText}`)
+  }).then(async () => {
+    try {
+      const res: any = status === 1 
+        ? await approveUserRemark(row.id) 
+        : await refuseUserRemark(row.id)
+        
+      if (res.code === 200) {
+        ElMessage.success(`已${actionText}`)
+        fetchData() // 刷新列表
+      } else {
+        ElMessage.error(res.msg || `${actionText}失败`)
+      }
+    } catch (error) {
+      console.error(`${actionText}评论失败`, error)
+      ElMessage.error(`${actionText}失败，请稍后重试`)
+    }
   }).catch(() => {})
 }
 

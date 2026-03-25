@@ -1,7 +1,7 @@
 package com.content.mapper;
 
-import com.content.domain.po.HotelRoomType;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.content.domain.po.HotelRoomType;
 
 /**
 * @author 86151

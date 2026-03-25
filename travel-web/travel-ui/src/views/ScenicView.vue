@@ -186,7 +186,7 @@ const currentCoords = ref('') // 存储经纬度坐标 "经度,纬度"
 const distanceOptions = ['不限', '5km', '10km', '20km', '50km', '100km', '200km', '500km']
 const selectedDistance = ref('不限')
 const typeOptions = [
-  '公园广场', '动植物园', '风景名胜', '海滨浴场', '滑雪场', '展览馆'
+  '公园乐园', '动植物园', '风景名胜', '海滩', '滑雪场', '展览馆'
 ]
 // 使用 string | null 表示单选，null 表示未选中
 const selectedType = ref<string | null>(null)
@@ -213,10 +213,10 @@ const sortMap: Record<string, number> = {
 }
 
 const typeMap: Record<string, number> = {
-  '公园广场': 1,
+  '公园乐园': 1,
   '动植物园': 2,
   '风景名胜': 3,
-  '海滨浴场': 4,
+  '海滩': 4,
   '滑雪场': 5,
   '展览馆': 6
 }
@@ -253,11 +253,11 @@ const loadData = async (isLoadMore = false) => {
     const locationParam = currentCoords.value || (currentLocation.value === '定位中' ? '' : currentLocation.value)
     
     // 参数映射
-    const typeParam = selectedType.value ? typeMap[selectedType.value] : undefined
+    const categoryParam = selectedType.value ? typeMap[selectedType.value] : undefined
     const distanceTypeParam = distanceMap[selectedDistance.value] || 1 // 默认为1(不限)
     const sortTypeParam = sortMap[selectedRanking.value] || 1 // 默认为1(综合排序)
 
-    const res = await getViewList(keyword, currentPage.value, locationParam, typeParam, distanceTypeParam, sortTypeParam)
+    const res = await getViewList(keyword, currentPage.value, locationParam, categoryParam, distanceTypeParam, sortTypeParam)
     
     if (searchId !== currentSearchId) return;
 

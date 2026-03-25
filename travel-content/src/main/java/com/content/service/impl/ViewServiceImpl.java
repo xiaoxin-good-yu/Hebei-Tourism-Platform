@@ -9,8 +9,6 @@ import com.common.constants.ErrorInfo;
 import com.common.constants.RedisConstants;
 import com.common.domain.dto.PageDTO;
 import com.common.enums.ViewDistanceTypeEnum;
-import com.common.enums.ViewSortTypeEnum;
-import com.common.enums.ViewThemeWithTypeEnum;
 import com.common.exceptions.BadRequestException;
 import com.common.exceptions.CommonException;
 import com.common.utils.*;
@@ -22,13 +20,12 @@ import com.content.domain.po.View;
 import com.content.domain.vo.ViewDetailVO;
 import com.content.domain.vo.ViewHotVO;
 import com.content.domain.vo.ViewListVO;
-import com.content.domain.vo.poi.DriveRouteResponse;
 import com.content.domain.vo.poi.WeatherResponse;
 import com.content.mapper.ViewMapper;
 import com.content.service.CityCodeService;
 import com.content.service.ViewService;
-import com.esotericsoftware.minlog.Log;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -41,14 +38,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.temporal.WeekFields;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements ViewService {
 
     private static final DefaultRedisScript<Long> TOGGLE_INTERACTION_SCRIPT;
@@ -69,164 +67,39 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
     private final PointClient pointClient;
 
     @Override
-    public PageDTO<ViewListVO> viewListQuery(String name, Integer pageNum, String currentLocation, Integer type, Integer distanceType, Integer sortType) {
+    public PageDTO<ViewListVO> viewListQuery(String name, Integer pageNum, String currentLocation, Integer category, Integer distanceType, Integer sortType) {
 
-        LambdaQueryWrapper<View> queryWrapper = new LambdaQueryWrapper<>();
-        if (StringUtils.isNotBlank(name)) {
-            queryWrapper
-                    .like(View::getName, name)
-                    .or()
-                    .like(View::getCityName, name)
-                    .or()
-                    .like(View::getAdName, name);
-        }
-
-        if (type != null) {
-            ViewThemeWithTypeEnum viewThemeWithTypeEnum = ViewThemeWithTypeEnum.of(type);
-            String desc = viewThemeWithTypeEnum.getDesc();
-            List<String> typeCodeList = Arrays.stream(desc.split(",")).toList();
-            if (CollectionUtil.isNotEmpty(typeCodeList)) {
-                queryWrapper.and(wrapper -> {
-                    for (String typeCode : typeCodeList) {
-                        wrapper.or().like(View::getTypeCode, typeCode);
-                    }
-                });
+        Double lon = null;
+        Double lat = null;
+        if (StringUtils.isNotBlank(currentLocation)) {
+            String[] split = currentLocation.split(",");
+            if (split.length == 2) {
+                try {
+                    lon = Double.parseDouble(split[0]);
+                    lat = Double.parseDouble(split[1]);
+                } catch (NumberFormatException e) {
+                    log.error("Invalid currentLocation format: {}", currentLocation);
+                }
             }
         }
 
-        if (sortType != null && sortType.equals(ViewSortTypeEnum.HIGHEST_RATING.getValue())) {
-            queryWrapper.orderByDesc(View::getRating);
-        } else if (sortType != null && sortType.equals(ViewSortTypeEnum.LOWEST_PRICE.getValue())) {
-            queryWrapper.orderByAsc(View::getCost);
+        Long maxDistance = null;
+        if (distanceType != null && !distanceType.equals(ViewDistanceTypeEnum.RADIUS_UNLIMITED.getValue())) {
+            maxDistance = Long.parseLong(ViewDistanceTypeEnum.of(distanceType).getDesc());
         }
 
-        // 1. 如果需要按距离排序或筛选，或者需要全量计算距离，目前只能内存处理
-        // 但如果只是按评分或价格排序，且没有距离筛选，可以使用数据库分页优化
-        boolean needDistanceFilter = distanceType != null && !distanceType.equals(ViewDistanceTypeEnum.RADIUS_UNLIMITED.getValue());
-        boolean needDistanceSort = sortType != null && sortType.equals(ViewSortTypeEnum.NEAREST_DISTANCE.getValue());
+        Page<ViewListVO> page = new Page<>(pageNum, 9);
+        Page<ViewListVO> resultPage = this.baseMapper.queryViewList(page,name, category, lon, lat, maxDistance, sortType);
 
-        if (!needDistanceFilter && !needDistanceSort) {
-            // 优化：数据库分页查询
-            Page<View> page = new Page<>(pageNum, 9);
-            this.page(page, queryWrapper);
-            
-            List<ViewListVO> viewListVOList = page.getRecords().stream().map(view -> {
-                Long distance = DistanceUtils.getDistance(currentLocation, view.getLocation());
-                if (distance == null) distance = -1L;
-                return ViewListVO.builder()
-                        .id(view.getViewId())
-                        .name(view.getName())
-                        .location(view.getLocation())
-                        .cityName(view.getCityName())
-                        .adName(view.getAdName())
-                        .openTimeToday(view.getOpenTimeToday())
-                        .openTimeWeek(view.getOpenTimeWeek())
-                        .rating(view.getRating())
-                        .cost(view.getCost() != null ? String.valueOf(view.getCost()) : null)
-                        .distance(distance)
-                        .url(view.getImageUrl() != null ? Arrays.stream(view.getImageUrl().split( ",")).toList().get(0) :  null)
-                        .build();
-            }).collect(Collectors.toList());
-            
-            return PageDTO.of(page, viewListVOList);
+        if (CollectionUtil.isNotEmpty(resultPage.getRecords())) {
+            resultPage.getRecords().forEach(vo -> {
+                if (StringUtils.isNotBlank(vo.getUrl())) {
+                    vo.setUrl(vo.getUrl().split(",")[0]);
+                }
+            });
         }
 
-        // 2. 如果涉及距离逻辑，只能全量查出后内存处理 (现有逻辑)
-        List<View> list = this.list(queryWrapper);
-        if (CollectionUtil.isEmpty(list)) {
-            return PageDTO.empty(new Page<>(pageNum, 9));
-        }
-
-        // 优化：先计算距离并保留View对象，而不是先转成VO，减少对象创建开销
-        // 使用包装类暂存距离信息
-        class ViewWithDistance {
-            final View view;
-            final Long distance;
-            ViewWithDistance(View v, Long d) { this.view = v; this.distance = d; }
-        }
-
-        List<ViewWithDistance> viewWithDistances = new ArrayList<>(list.size());
-        for (View view : list) {
-             Long distance = DistanceUtils.getDistance(currentLocation, view.getLocation());
-             if (distance == null) {
-                 distance = -1L;
-             }
-
-             // 提前过滤：如果在循环中发现距离不满足，直接丢弃，不进行后续处理
-             if (needDistanceFilter) {
-                 long maxDistance = Long.parseLong(ViewDistanceTypeEnum.of(distanceType).getDesc());
-                 if (distance == -1L || distance > maxDistance) {
-                     continue;
-                 }
-             }
-             viewWithDistances.add(new ViewWithDistance(view, distance));
-        }
-
-        // 内存排序
-        if (sortType != null) {
-            if (sortType.equals(ViewSortTypeEnum.NEAREST_DISTANCE.getValue())) {
-                viewWithDistances.sort(Comparator.comparing(o -> o.distance));
-            } else if (sortType.equals(ViewSortTypeEnum.HIGHEST_RATING.getValue())) {
-                viewWithDistances.sort((o1, o2) -> {
-                    String r1 = o1.view.getRating();
-                    String r2 = o2.view.getRating();
-                    if (r1 == null && r2 == null) return 0;
-                    if (r1 == null) return 1;
-                    if (r2 == null) return -1;
-                    return r2.compareTo(r1); // 降序
-                });
-            } else if (sortType.equals(ViewSortTypeEnum.LOWEST_PRICE.getValue())) {
-                viewWithDistances.sort((o1, o2) -> {
-                    java.math.BigDecimal p1 = parsePrice(String.valueOf(o1.view.getCost()));
-                    java.math.BigDecimal p2 = parsePrice(String.valueOf(o2.view.getCost()));
-                    return p1.compareTo(p2);
-                });
-            }
-        }
-
-        // 内存分页
-        int pageSize = 9;
-        int total = viewWithDistances.size();
-        int fromIndex = (pageNum - 1) * pageSize;
-        
-        List<ViewListVO> pageList = new ArrayList<>();
-        if (fromIndex < total) {
-            int toIndex = Math.min(fromIndex + pageSize, total);
-            List<ViewWithDistance> subList = viewWithDistances.subList(fromIndex, toIndex);
-            
-            // 只转换当前页的数据
-            pageList = subList.stream().map(vd -> ViewListVO.builder()
-                    .id(vd.view.getViewId())
-                    .name(vd.view.getName())
-                    .location(vd.view.getLocation())
-                    .cityName(vd.view.getCityName())
-                    .adName(vd.view.getAdName())
-                    .openTimeToday(vd.view.getOpenTimeToday())
-                    .openTimeWeek(vd.view.getOpenTimeWeek())
-                    .rating(vd.view.getRating())
-                    .cost(vd.view.getCost() != null ? String.valueOf(vd.view.getCost()) : null)
-                    .distance(vd.distance)
-                    .url(vd.view.getImageUrl() != null ? Arrays.stream(vd.view.getImageUrl().split( ",")).toList().get(0) : null)
-                    .build()).collect(Collectors.toList());
-        }
-
-        PageDTO<ViewListVO> pageDTO = new PageDTO<>();
-        pageDTO.setTotal((long) total);
-        pageDTO.setPages((long) ((total + pageSize - 1) / pageSize));
-        pageDTO.setList(pageList);
-        
-        return pageDTO;
-    }
-    
-    private BigDecimal parsePrice(String priceStr) {
-        if (priceStr == null || priceStr.isEmpty()) {
-            return new BigDecimal("999999"); // 价格未知排最后
-        }
-        try {
-            return new BigDecimal(priceStr);
-        } catch (Exception e) {
-            return new BigDecimal("999999");
-        }
+        return PageDTO.of(resultPage);
     }
 
     @Override
@@ -242,162 +115,17 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
         
         List<View> distinctViewList = new ArrayList<>(uniqueViewMap.values());
 
-        // 2. 查询数据库中已存在的所有数据
-        List<String> viewIds = distinctViewList.stream().map(View::getViewId).collect(Collectors.toList());
-        List<View> queryViewList = this.lambdaQuery().in(View::getViewId, viewIds).list();
-        if (CollectionUtil.isEmpty(queryViewList)) {
-            this.saveBatch(distinctViewList);
-            return;
-        }
-        Map<String, View> dbViewMap = queryViewList.stream()
-                .collect(Collectors.toMap(View::getViewId, view -> view));
-
-        List<View> insertViewList = new ArrayList<>();
-        List<View> updateViewList = new ArrayList<>();
-
-        // 3. 分类：新增或更新
-        for (View view : distinctViewList) {
-            View queryView = dbViewMap.get(view.getViewId());
-            if (queryView == null) {
-                // 只有当传入的关键数据不为空时才新增
-                if (view.getName() != null && !view.getName().trim().isEmpty()) {
-                    view.setCreateTime(LocalDateTime.now());
-                    view.setUpdateTime(LocalDateTime.now());
-                    insertViewList.add(view);
-                }
-            } else {
-                boolean needUpdate = false;
-                View updateView = new View();
-                updateView.setId(queryView.getId());
-                
-                // 逐个字段比对，只更新有变化且不为空的字段
-                if (view.getName() != null && !Objects.equals(queryView.getName(), view.getName())) {
-                    updateView.setName(view.getName());
-                    needUpdate = true;
-                }
-                if (view.getLocation() != null && !Objects.equals(queryView.getLocation(), view.getLocation())) {
-                    updateView.setLocation(view.getLocation());
-                    needUpdate = true;
-                }
-                if (view.getNaviPoiid() != null && !Objects.equals(queryView.getNaviPoiid(), view.getNaviPoiid())) {
-                    updateView.setNaviPoiid(view.getNaviPoiid());
-                    needUpdate = true;
-                }
-                if (view.getCityName() != null && !Objects.equals(queryView.getCityName(), view.getCityName())) {
-                    updateView.setCityName(view.getCityName());
-                    needUpdate = true;
-                }
-                if (view.getAdName() != null && !Objects.equals(queryView.getAdName(), view.getAdName())) {
-                    updateView.setAdName(view.getAdName());
-                    needUpdate = true;
-                }
-                if (view.getAddress() != null && !Objects.equals(queryView.getAddress(), view.getAddress())) {
-                    updateView.setAddress(view.getAddress());
-                    needUpdate = true;
-                }
-                if (view.getTel() != null && !Objects.equals(queryView.getTel(), view.getTel())) {
-                    updateView.setTel(view.getTel());
-                    needUpdate = true;
-                }
-                if (view.getOpenTimeToday() != null && !Objects.equals(queryView.getOpenTimeToday(), view.getOpenTimeToday())) {
-                    updateView.setOpenTimeToday(view.getOpenTimeToday());
-                    needUpdate = true;
-                }
-                if (view.getOpenTimeWeek() != null && !Objects.equals(queryView.getOpenTimeWeek(), view.getOpenTimeWeek())) {
-                    updateView.setOpenTimeWeek(view.getOpenTimeWeek());
-                    needUpdate = true;
-                }
-                if (view.getRating() != null && !Objects.equals(queryView.getRating(), view.getRating())) {
-                    updateView.setRating(view.getRating());
-                    needUpdate = true;
-                }
-                if (view.getCost() != null && !Objects.equals(queryView.getCost(), view.getCost())) {
-                    updateView.setCost(view.getCost());
-                    needUpdate = true;
-                }
-                if (view.getImageUrl() != null && !Objects.equals(queryView.getImageUrl(), view.getImageUrl())) {
-                    updateView.setImageUrl(view.getImageUrl());
-                    needUpdate = true;
-                }
-                if (view.getTypeCode() != null && !Objects.equals(queryView.getTypeCode(), view.getTypeCode())) {
-                    updateView.setTypeCode(view.getTypeCode());
-                    needUpdate = true;
-                }
-                if (view.getType() != null && !Objects.equals(queryView.getType(), view.getType())) {
-                    updateView.setType(view.getType());
-                    needUpdate = true;
-                }
-                
-                if (needUpdate) {
-                    updateView.setUpdateTime(LocalDateTime.now());
-                    updateViewList.add(updateView);
-                }
-            }
+        if (CollectionUtil.isNotEmpty(distinctViewList)) {
+            this.baseMapper.saveOrUpdateByViewId(distinctViewList);
         }
 
-        // 4. 执行批量操作
-        if (CollectionUtil.isNotEmpty(insertViewList)) {
-            this.saveBatch(insertViewList);
-        }
-        if (CollectionUtil.isNotEmpty(updateViewList)) {
-            this.updateBatchById(updateViewList);
-        }
-    }
-
-    private Long getDistance(OkHttpClient client, String remoteLocation, String type, String id, String currentLocation) {
-        HttpUrl httpUrl = HttpUrl.parse(ApiConstants.API_DRIVE_URL);
-        if (httpUrl == null) {
-            throw new IllegalArgumentException(ErrorInfo.Msg.URL_PARSE_ERROR);
-        }
-
-        HttpUrl url = httpUrl.newBuilder()
-                .addQueryParameter("key", webApiKey)
-                .addQueryParameter("origin", currentLocation)
-                .addQueryParameter("destination", remoteLocation)
-                .addQueryParameter("destination_type", type)
-                .addQueryParameter("destination_id", id)
-                .addQueryParameter("strategy", "2")
-                .build();
-
-        Request newRequest = new Request.Builder()
-                .url(url)
-                .get()
-                .build();
-
-        try {
-            try (Response response = client.newCall(newRequest).execute()) {
-                if (!response.isSuccessful() || response.body() == null) {
-                    // 接口调用失败，降级为直线距离
-                    return DistanceUtils.getDistance(currentLocation, remoteLocation);
-                }
-                String result = response.body().string();
-                DriveRouteResponse driveRouteResponse = JsonUtils.fromJson(result, DriveRouteResponse.class);
-                if (driveRouteResponse == null) {
-                    // 解析失败，降级
-                    return DistanceUtils.getDistance(currentLocation, remoteLocation);
-                }
-                DriveRouteResponse.Route route = driveRouteResponse.getRoute();
-                if (route == null) {
-                    // 无路由信息，降级
-                    return DistanceUtils.getDistance(currentLocation, remoteLocation);
-                }
-                List<DriveRouteResponse.Path> paths = route.getPaths();
-                if (CollectionUtil.isEmpty(paths)) {
-                    // 无路径信息，降级
-                    return DistanceUtils.getDistance(currentLocation, remoteLocation);
-                }
-                DriveRouteResponse.Path path = paths.get(0);
-                return Long.valueOf(path.getDistance());
-            }
-        } catch (IOException e) {
-            // 发生异常，降级
-            Log.error("获取驾车距离异常，降级为直线距离", e);
-            return DistanceUtils.getDistance(currentLocation, remoteLocation);
-        }
     }
 
     @Override
     public ViewDetailVO viewDetailQuery(String viewId) {
+
+        // 浏览量加1
+        this.countVisitorTraffic(viewId);
 
         if (StringUtils.isBlank(viewId)) {
             throw new BadRequestException("详情内容为空");
@@ -452,8 +180,17 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
                 viewDetailVO.setHumidity(liveWeather.getHumidity());
             }
         }
-
         return viewDetailVO;
+    }
+
+    private void countVisitorTraffic(String viewId) {
+        LocalDate now = LocalDate.now();
+        WeekFields weekFields = WeekFields.ISO; // 使用 ISO 标准，周一为一周的开始
+        int year = now.getYear();
+        int weekNumber = now.get(weekFields.weekOfWeekBasedYear());
+        String currentWeekKey = RedisConstants.VIEW_COUNT_ATTRACTION_KEY + year + "-" + weekNumber;
+
+        redisTemplate.opsForHash().increment(currentWeekKey, viewId, 1);
     }
 
     private WeatherResponse getWeather(String adCode) {
@@ -488,7 +225,7 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
                 }
             }
         } catch (IOException e) {
-            Log.error("获取天气接口异常", e);
+            log.error("获取天气接口异常", e);
             return null;
         }
         return null;

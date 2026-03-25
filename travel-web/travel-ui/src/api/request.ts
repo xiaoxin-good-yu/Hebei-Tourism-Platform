@@ -30,7 +30,8 @@ instance.interceptors.response.use(
     if (error.response && (error.response.status === 401 || (error.response.status === 400 && error.response.data?.msg === '无效的token'))) {
       localStorage.removeItem('token');
       // 可以选择跳转到登录页，或者只是清除token让HeaderBar变为未登录状态
-      window.location.href = '/login'; 
+      const redirect = encodeURIComponent(window.location.pathname + window.location.search);
+      window.location.href = `/login?redirect=${redirect}`; 
     }
     return Promise.reject(error);
   }

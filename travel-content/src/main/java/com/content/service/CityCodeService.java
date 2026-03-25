@@ -1,7 +1,7 @@
 package com.content.service;
 
-import com.content.domain.po.CityCode;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.content.domain.po.CityCode;
 
 /**
 * @author 86151

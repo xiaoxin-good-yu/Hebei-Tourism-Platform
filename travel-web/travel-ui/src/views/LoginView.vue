@@ -1,12 +1,13 @@
 <script setup>
 import { reactive, ref, computed } from 'vue';
 import { ElMessage } from 'element-plus';
-import { useRouter } from 'vue-router';
+import { useRouter, useRoute } from 'vue-router';
 import { useUserStore } from '@/stores/user';
 import { User, Lock, Iphone } from '@element-plus/icons-vue';
 import LoginMascots from '@/components/LoginMascots.vue';
 
 const router = useRouter();
+const route = useRoute();
 const userStore = useUserStore();
 const loginFormRef = ref();
 
@@ -69,7 +70,12 @@ const login = async () => {
           ElMessage.success(result.msg);
           // Delay redirect slightly to show happy animation
           setTimeout(() => {
-            router.replace('/');
+            const redirect = route.query.redirect;
+            if (redirect) {
+              router.replace(redirect);
+            } else {
+              router.replace('/');
+            }
           }, 1000);
         } else {
           loginStatus.value = 'error';

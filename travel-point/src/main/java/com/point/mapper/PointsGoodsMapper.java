@@ -1,7 +1,7 @@
 package com.point.mapper;
 
-import com.point.domain.PointsGoods;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.point.domain.PointsGoods;
 import org.apache.ibatis.annotations.Update;
 
 /**

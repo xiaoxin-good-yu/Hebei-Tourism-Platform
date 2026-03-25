@@ -2,7 +2,6 @@ package com.content.controller;
 
 import com.common.domain.R;
 import com.common.domain.dto.PageDTO;
-import com.content.domain.vo.HotelHotVO;
 import com.content.domain.vo.RestaurantDetailVO;
 import com.content.domain.vo.RestaurantHotVO;
 import com.content.domain.vo.RestaurantListVO;

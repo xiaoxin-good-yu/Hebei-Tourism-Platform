@@ -1,7 +1,7 @@
 package com.order.mapper;
 
-import com.order.domain.po.TbOrderItem;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.order.domain.po.TbOrderItem;
 
 /**
 * @author 86151

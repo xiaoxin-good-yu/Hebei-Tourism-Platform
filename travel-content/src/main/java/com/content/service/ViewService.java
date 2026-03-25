@@ -1,5 +1,6 @@
 package com.content.service;
 
+import com.baomidou.mybatisplus.extension.service.IService;
 import com.common.domain.dto.PageDTO;
 import com.content.domain.dto.ViewCollectDTO;
 import com.content.domain.dto.ViewLikeDTO;
@@ -7,7 +8,6 @@ import com.content.domain.po.View;
 import com.content.domain.vo.ViewDetailVO;
 import com.content.domain.vo.ViewHotVO;
 import com.content.domain.vo.ViewListVO;
-import com.baomidou.mybatisplus.extension.service.IService;
 
 import java.util.List;
 import java.util.Map;
@@ -22,7 +22,7 @@ public interface ViewService extends IService<View> {
 
     void saveOrUpdateByViewId(List<View> viewList);
 
-    PageDTO<ViewListVO> viewListQuery(String name, Integer pageNum, String currentLocation, Integer type, Integer distanceType, Integer sortType);
+    PageDTO<ViewListVO> viewListQuery(String name, Integer pageNum, String currentLocation, Integer category, Integer distanceType, Integer sortType);
 
     ViewDetailVO viewDetailQuery(String viewId);
 

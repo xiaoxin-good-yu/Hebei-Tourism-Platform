@@ -1,5 +1,10 @@
 package com.remark.service.impl;
 
+import com.alibaba.dashscope.aigc.generation.Generation;
+import com.alibaba.dashscope.aigc.generation.GenerationParam;
+import com.alibaba.dashscope.aigc.generation.GenerationResult;
+import com.alibaba.dashscope.common.Message;
+import com.alibaba.dashscope.common.Role;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.common.constants.MqConstants;
@@ -22,16 +27,15 @@ import com.remark.service.CommentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
-
-import org.springframework.data.redis.core.script.DefaultRedisScript;
-import java.util.Collections;
 
 /**
 * @author 86151
@@ -42,6 +46,9 @@ import java.util.Collections;
 @RequiredArgsConstructor
 @Slf4j
 public class CommentServiceImpl extends ServiceImpl<CommentMapper, Comment> implements CommentService{
+
+    @Value("${ai.dashscope.api-key:}")
+    private String dashScopeApiKey;
 
     private static final DefaultRedisScript<Long> LIKE_SCRIPT;
     static {
@@ -296,13 +303,83 @@ public class CommentServiceImpl extends ServiceImpl<CommentMapper, Comment> impl
             return;
         }
 
-        //调用ai进行审核 todo
+        // 调用大模型进行审核
+        Integer targetStatus = checkCommentByAI(comment.getContent());
 
-        //审核状态更新
+        // 审核状态更新
         this.lambdaUpdate()
                 .eq(Comment::getId, comment.getId())
-                .set(Comment::getStatus, RemarkConstants.RemarkAuditStatus.REMARK_STATUS_PASS)
+                .set(Comment::getStatus, targetStatus)
                 .update();
+        
+        String statusStr = "未知";
+        if (RemarkConstants.RemarkAuditStatus.REMARK_STATUS_PASS.equals(targetStatus)) {
+            statusStr = "通过";
+        } else if (RemarkConstants.RemarkAuditStatus.REMARK_STATUS_REJECT.equals(targetStatus)) {
+            statusStr = "驳回";
+        } else if (RemarkConstants.RemarkAuditStatus.REMARK_STATUS_WAIT.equals(targetStatus)) {
+            statusStr = "待审核";
+        }
+        log.info("评论ID: {} 审核完成，审核结果: {}", comment.getId(), statusStr);
+    }
+
+    /**
+     * 调用阿里云通义千问大模型进行评论审核
+     * @param content 评论内容
+     * @return 审核状态码 (1:通过, 2:待审核, 3:驳回)
+     */
+    private Integer checkCommentByAI(String content) {
+        if (StringUtils.isBlank(content)) {
+            return RemarkConstants.RemarkAuditStatus.REMARK_STATUS_PASS;
+        }
+        if (StringUtils.isBlank(dashScopeApiKey)) {
+            log.warn("未配置DashScope API Key，跳过AI审核，默认通过");
+            return RemarkConstants.RemarkAuditStatus.REMARK_STATUS_PASS;
+        }
+
+        try {
+            Generation gen = new Generation();
+            
+            // 系统提示词，设定AI的角色和任务
+            Message systemMsg = Message.builder()
+                    .role(Role.SYSTEM.getValue())
+                    .content("你是一个专业的旅游平台评论审核助手。你需要判断用户的评论是否合规。" +
+                            "如果评论包含：脏话、辱骂、涉黄、涉政、暴力、广告营销、无意义的乱码等明显不良信息，请返回'驳回'。" +
+                            "如果评论是正常的旅游心得、提问、交流或普通的情绪表达，请返回'通过'。" +
+                            "如果评论语义比较模糊、隐晦，或者包含可能是违规但无法确定的词汇（如谐音梗、暗语等），导致你无法准确判断是否合规时，请返回'待审核'。" +
+                            "你只能返回'通过'、'驳回'或者'待审核'这三个词中的一个，不要返回任何其他内容。")
+                    .build();
+                    
+            // 用户输入的内容
+            Message userMsg = Message.builder()
+                    .role(Role.USER.getValue())
+                    .content("评论内容是：\"" + content + "\"")
+                    .build();
+
+            GenerationParam param = GenerationParam.builder()
+                    .apiKey(dashScopeApiKey)
+                    .model("qwen-turbo")
+                    .messages(Arrays.asList(systemMsg, userMsg))
+                    .resultFormat(GenerationParam.ResultFormat.MESSAGE)
+                    .build();
+
+            GenerationResult result = gen.call(param);
+            String aiResponse = result.getOutput().getChoices().get(0).getMessage().getContent();
+            log.info("AI审核响应: [{}]，待审核内容: [{}]", aiResponse, content);
+            
+            if (aiResponse != null) {
+                if (aiResponse.contains("驳回")) {
+                    return RemarkConstants.RemarkAuditStatus.REMARK_STATUS_REJECT;
+                } else if (aiResponse.contains("待审核")) {
+                    return RemarkConstants.RemarkAuditStatus.REMARK_STATUS_WAIT;
+                }
+            }
+            return RemarkConstants.RemarkAuditStatus.REMARK_STATUS_PASS;
+            
+        } catch (Exception e) {
+            log.error("调用AI大模型审核评论时发生异常，为不阻塞业务，默认进入人工待审核状态", e);
+            return RemarkConstants.RemarkAuditStatus.REMARK_STATUS_WAIT; // 发生异常时降级处理，转为人工复审
+        }
     }
 
     @Transactional
