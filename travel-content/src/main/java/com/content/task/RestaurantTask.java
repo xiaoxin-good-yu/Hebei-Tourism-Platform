@@ -25,6 +25,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 @Component
 @Slf4j
@@ -57,6 +58,11 @@ public class RestaurantTask {
     // 引入全局限流器，高德免费版 QPS 限制为 3，这里设为 2.8 留出一定安全余量
     @SuppressWarnings("UnstableApiUsage")
     private final RateLimiter rateLimiter = RateLimiter.create(2.8);
+
+    private final Set<String> diFangSet = Arrays.stream(ApiConstants.API_FOOD_TYPE_DiFang.split(",")).collect(Collectors.toSet());
+    private final Set<String> huoGuoSet = Arrays.stream(ApiConstants.API_FOOD_TYPE_HuoGuo.split(",")).collect(Collectors.toSet());
+    private final Set<String> xiCanSet = Arrays.stream(ApiConstants.API_FOOD_TYPE_XiCai.split(",")).collect(Collectors.toSet());
+    private final Set<String> kuaiCanSet = Arrays.stream(ApiConstants.API_FOOD_TYPE_KuaCai.split(",")).collect(Collectors.toSet());
 
     // 每天凌晨2点执行
     @Scheduled(cron = "0 0 2 1/1 * ?")
@@ -242,7 +248,24 @@ public class RestaurantTask {
                 String imageUrl = String.join(",", imageUrls);
                 restaurant.setImageUrl(imageUrl);
             }
+
+            String typeCode = Arrays.stream(poi.getTypecode()
+                    .split("\\|")).toList().get(0);
+            if (diFangSet.contains(typeCode)) {
+                restaurant.setCategory(1);
+            } else if (poi.getName().contains("烧烤")) {
+                restaurant.setCategory(2);
+            } else if (huoGuoSet.contains(typeCode)) {
+                restaurant.setCategory(3);
+            } else if (xiCanSet.contains(typeCode)) {
+                restaurant.setCategory(4);
+            } else if (kuaiCanSet.contains(typeCode)) {
+                restaurant.setCategory(5);
+            } else if (poi.getName().contains("自助")) {
+                restaurant.setCategory(6);
+            }
             return restaurant;
+
         } catch (Exception e) {
             log.error("数据转换异常: {}", poi.getId(), e);
             return null;

@@ -138,3 +138,130 @@ export const deleteGoods = (id: number) => {
     method: 'post'
   })
 }
+
+export const queryViewList = (data: any) => {
+  return request({
+    url: '/travel/admin/view/list',
+    method: 'post',
+    data
+  })
+}
+
+export const getViewDetail = (id: number) => {
+  return request({
+    url: `/travel/admin/view/detail/${id}`,
+    method: 'post'
+  })
+}
+
+export const updateView = (data: any) => {
+  return request({
+    url: '/travel/admin/view/update',
+    method: 'post',
+    data
+  })
+}
+
+export const addView = (data: any) => {
+  return request({
+    url: '/travel/admin/view/add',
+    method: 'post',
+    data
+  })
+}
+
+export const deleteView = (id: number) => {
+  return request({
+    url: `/travel/admin/view/delete/${id}`,
+    method: 'post'
+  })
+}
+
+export const queryHotelList = (data: any) => {
+  return request({
+    url: '/travel/admin/hotel/list',
+    method: 'post',
+    data
+  })
+}
+
+export const getHotelDetail = (id: number) => {
+  return request({
+    url: `/travel/admin/hotel/detail/${id}`,
+    method: 'post'
+  })
+}
+
+export const updateHotel = (data: any) => {
+  return request({
+    url: '/travel/admin/hotel/update',
+    method: 'post',
+    data
+  })
+}
+
+export const addHotel = (data: any) => {
+  return request({
+    url: '/travel/admin/hotel/add',
+    method: 'post',
+    data
+  })
+}
+
+export const deleteHotel = (id: number) => {
+  return request({
+    url: `/travel/admin/hotel/delete/${id}`,
+    method: 'post'
+  })
+}
+
+export const queryRestaurantList = (data: any) => {
+  return request({
+    url: '/travel/admin/restaurant/list',
+    method: 'post',
+    data
+  })
+}
+
+export const getRestaurantDetail = (id: number) => {
+  return request({
+    url: `/travel/admin/restaurant/detail/${id}`,
+    method: 'post'
+  })
+}
+
+export const updateRestaurant = (data: any) => {
+  return request({
+    url: '/travel/admin/restaurant/update',
+    method: 'post',
+    data
+  })
+}
+
+export const addRestaurant = (data: any) => {
+  return request({
+    url: '/travel/admin/restaurant/add',
+    method: 'post',
+    data
+  })
+}
+
+export const deleteRestaurant = (id: number) => {
+  return request({
+    url: `/travel/admin/restaurant/delete/${id}`,
+    method: 'post'
+  })
+}
+
+export const uploadFile = (file: File) => {
+  const formData = new FormData()
+  formData.append('file', file)
+  return request({
+    url: '/travel/admin/upload',
+    method: 'post',
+    data: formData,
+    headers: {
+      'Content-Type': 'multipart/form-data'
+    }
+  })
+}

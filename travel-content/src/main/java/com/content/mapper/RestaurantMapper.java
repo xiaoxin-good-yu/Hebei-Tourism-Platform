@@ -17,15 +17,15 @@ public interface RestaurantMapper extends BaseMapper<Restaurant> {
 
     void insertOrUpdateBatch(@Param("list") List<Restaurant> list);
 
-    int getRestaurantCountWithCityName(@Param("name") String name, @Param("cityName") String cityName, @Param("type") Integer type, @Param("typeList") List<String> typeList);
+    int getRestaurantCountWithCityName(@Param("name") String name, @Param("cityName") String cityName, @Param("type") Integer type);
 
     List<RestaurantVO> getRestaurantListWithCityName(@Param("name") String name, @Param("cityName") String cityName, @Param("fromIndex") int fromIndex,
-                                                     @Param("pageSize") int pageSize, @Param("userLat") Double userLat, @Param("userLng") Double userLng, @Param("type") Integer type, @Param("typeList") List<String> typeList);
+                                                     @Param("pageSize") int pageSize, @Param("userLat") Double userLat, @Param("userLng") Double userLng, @Param("type") Integer type);
 
-    int getRestaurantCountWithAdName(@Param("name") String name, @Param("adName") String adName, @Param("type") Integer type, @Param("typeList") List<String> typeList);
+    int getRestaurantCountWithAdName(@Param("name") String name, @Param("adName") String adName, @Param("type") Integer type);
 
     List<RestaurantVO> getRestaurantListWithAdName(@Param("name") String name, @Param("adName") String adName, @Param("fromIndex") int fromIndex,
-                                                   @Param("pageSize") int pageSize, @Param("userLat") Double userLat, @Param("userLng") Double userLng, @Param("type") Integer type, @Param("typeList") List<String> typeList);
+                                                   @Param("pageSize") int pageSize, @Param("userLat") Double userLat, @Param("userLng") Double userLng, @Param("type") Integer type);
 
 }
 

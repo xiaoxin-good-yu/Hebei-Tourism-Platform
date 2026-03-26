@@ -21,6 +21,7 @@
             <result property="imageUrl" column="image_url" />
             <result property="typeCode" column="type_code" />
             <result property="type" column="type" />
+            <result property="category" column="category" />
             <result property="tag" column="tag" />
             <result property="locationPoint" column="location_point" />
             <result property="createTime" column="create_time" />
@@ -30,7 +31,7 @@
     <sql id="Base_Column_List">
         id,restaurant_id,name,location,navi_poiid,city_name,
         ad_name,address,open_time_today,open_time_week,tel,
-        rating,cost,image_url,type_code,type,
+        rating,cost,image_url,type_code,type,category,
         tag,location_point,create_time,update_time
     </sql>
 
@@ -38,14 +39,14 @@
         INSERT INTO restaurant (
         restaurant_id, name, location, navi_poiid, city_name,
         ad_name, address, open_time_today, open_time_week, tel,
-        rating, cost, image_url, type_code, type, tag, location_point, create_time, update_time
+        rating, cost, image_url, type_code, type, category, tag, location_point, create_time, update_time
         ) VALUES
         <foreach collection="list" item="item" separator=",">
             (
             #{item.restaurantId}, #{item.name}, #{item.location}, #{item.naviPoiid}, #{item.cityName},
             #{item.adName}, #{item.address}, #{item.openTimeToday}, #{item.openTimeWeek}, #{item.tel},
-            #{item.rating}, #{item.cost}, #{item.imageUrl}, #{item.typeCode}, #{item.type}, #{item.tag},
-            ST_PointFromText(#{item.locationPoint}), now(), now()
+            #{item.rating}, #{item.cost}, #{item.imageUrl}, #{item.typeCode}, #{item.type}, #{item.category},
+            #{item.tag}, ST_PointFromText(#{item.locationPoint}), now(), now()
             )
         </foreach>
         ON DUPLICATE KEY UPDATE
@@ -63,6 +64,7 @@
         image_url = VALUES(image_url),
         type_code = VALUES(type_code),
         type = VALUES(type),
+        category = VALUES(category),
         tag = VALUES(tag),
         location_point = VALUES(location_point),
         update_time = now()
@@ -78,33 +80,7 @@
                 and city_name = #{cityName}
             </if>
             <if test="type != null">
-            <choose>
-                <!-- type = 1, 4, 5：通过 typeList 匹配 type_code 字段（逗号分隔） -->
-                <when test="type == 1 or type == 4 or type == 5">
-                    <if test="typeList != null and typeList.size() > 0">
-                        AND (
-                        <foreach collection="typeList" item="typeCode" separator=" OR ">
-                            FIND_IN_SET(#{typeCode}, type_code) &gt; 0
-                        </foreach>
-                        )
-                    </if>
-                </when>
-
-                <!-- type = 2：店名包含“烧烤” -->
-                <when test="type == 2">
-                    AND name LIKE CONCAT('%', '烧烤', '%')
-                </when>
-
-                <!-- type = 3：火锅 -->
-                <when test="type == 3">
-                    AND FIND_IN_SET('050117', type_code) &gt; 0
-                </when>
-
-                <!-- type = 6：店名包含“自助” -->
-                <when test="type == 6">
-                    AND name LIKE CONCAT('%', '自助', '%')
-                </when>
-            </choose>
+                and category = #{type}
             </if>
         </where>
     </select>
@@ -140,33 +116,7 @@
                 and city_name = #{cityName}
             </if>
             <if test="type != null">
-                <choose>
-                    <!-- type = 1, 4, 5：通过 typeList 匹配 type_code 字段（逗号分隔） -->
-                    <when test="type == 1 or type == 4 or type == 5">
-                        <if test="typeList != null and typeList.size() > 0">
-                            AND (
-                            <foreach collection="typeList" item="typeCode" separator=" OR ">
-                                FIND_IN_SET(#{typeCode}, type_code) &gt; 0
-                            </foreach>
-                            )
-                        </if>
-                    </when>
-
-                    <!-- type = 2：店名包含“烧烤” -->
-                    <when test="type == 2">
-                        AND name LIKE CONCAT('%', '烧烤', '%')
-                    </when>
-
-                    <!-- type = 3：火锅 -->
-                    <when test="type == 3">
-                        AND FIND_IN_SET('050117', type_code) &gt; 0
-                    </when>
-
-                    <!-- type = 6：店名包含“自助” -->
-                    <when test="type == 6">
-                        AND name LIKE CONCAT('%', '自助', '%')
-                    </when>
-                </choose>
+                and category = #{type}
             </if>
         </where>
         order by distance
@@ -182,33 +132,7 @@
                 and ad_name = #{adName}
             </if>
             <if test="type != null">
-                <choose>
-                    <!-- type = 1, 4, 5：通过 typeList 匹配 type_code 字段（逗号分隔） -->
-                    <when test="type == 1 or type == 4 or type == 5">
-                        <if test="typeList != null and typeList.size() > 0">
-                            AND (
-                            <foreach collection="typeList" item="typeCode" separator=" OR ">
-                                FIND_IN_SET(#{typeCode}, type_code) &gt; 0
-                            </foreach>
-                            )
-                        </if>
-                    </when>
-
-                    <!-- type = 2：店名包含“烧烤” -->
-                    <when test="type == 2">
-                        AND name LIKE CONCAT('%', '烧烤', '%')
-                    </when>
-
-                    <!-- type = 3：火锅 -->
-                    <when test="type == 3">
-                        AND FIND_IN_SET('050117', type_code) &gt; 0
-                    </when>
-
-                    <!-- type = 6：店名包含“自助” -->
-                    <when test="type == 6">
-                        AND name LIKE CONCAT('%', '自助', '%')
-                    </when>
-                </choose>
+                and category = #{type}
             </if>
         </where>
     </select>
@@ -244,33 +168,7 @@
                 and ad_name = #{adName}
             </if>
             <if test="type != null">
-                <choose>
-                    <!-- type = 1, 4, 5：通过 typeList 匹配 type_code 字段（逗号分隔） -->
-                    <when test="type == 1 or type == 4 or type == 5">
-                        <if test="typeList != null and typeList.size() > 0">
-                            AND (
-                            <foreach collection="typeList" item="typeCode" separator=" OR ">
-                                FIND_IN_SET(#{typeCode}, type_code) &gt; 0
-                            </foreach>
-                            )
-                        </if>
-                    </when>
-
-                    <!-- type = 2：店名包含“烧烤” -->
-                    <when test="type == 2">
-                        AND name LIKE CONCAT('%', '烧烤', '%')
-                    </when>
-
-                    <!-- type = 3：火锅 -->
-                    <when test="type == 3">
-                        AND FIND_IN_SET('050117', type_code) &gt; 0
-                    </when>
-
-                    <!-- type = 6：店名包含“自助” -->
-                    <when test="type == 6">
-                        AND name LIKE CONCAT('%', '自助', '%')
-                    </when>
-                </choose>
+                and category = #{type}
             </if>
         </where>
         order by distance

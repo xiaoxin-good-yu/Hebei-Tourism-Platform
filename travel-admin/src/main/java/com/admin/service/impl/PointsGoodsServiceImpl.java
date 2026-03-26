@@ -68,6 +68,7 @@ public class PointsGoodsServiceImpl extends ServiceImpl<PointsGoodsMapper, Point
         pointsGoods.setTag(dto.getTag());
         pointsGoods.setStock(dto.getStock());
         pointsGoods.setDescription(dto.getDescription());
+        pointsGoods.setUpdateTime(LocalDateTime.now());
         this.updateById(pointsGoods);
     }
 

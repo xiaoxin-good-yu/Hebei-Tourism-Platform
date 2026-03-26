@@ -112,6 +112,12 @@ public class Restaurant {
     private String type;
 
     /**
+     * 分类
+     */
+    @TableField(value = "category")
+    private Integer category;
+
+    /**
      * 特色内容
      */
     @TableField(value = "tag")
@@ -162,7 +168,7 @@ public class Restaurant {
             && (this.getCost() == null ? other.getCost() == null : this.getCost().equals(other.getCost()))
             && (this.getImageUrl() == null ? other.getImageUrl() == null : this.getImageUrl().equals(other.getImageUrl()))
             && (this.getTypeCode() == null ? other.getTypeCode() == null : this.getTypeCode().equals(other.getTypeCode()))
-            && (this.getType() == null ? other.getType() == null : this.getType().equals(other.getType()))
+            && (this.getType() == null ? other.getType() == null : this.getType().equals(other.getType())) && (this.getCategory() == null ? other.getCategory() == null : this.getCategory().equals(other.getCategory()))
             && (this.getTag() == null ? other.getTag() == null : this.getTag().equals(other.getTag()))
             && (this.getLocationPoint() == null ? other.getLocationPoint() == null : this.getLocationPoint().equals(other.getLocationPoint()))
             && (this.getCreateTime() == null ? other.getCreateTime() == null : this.getCreateTime().equals(other.getCreateTime()))
@@ -189,6 +195,7 @@ public class Restaurant {
         result = prime * result + ((getImageUrl() == null) ? 0 : getImageUrl().hashCode());
         result = prime * result + ((getTypeCode() == null) ? 0 : getTypeCode().hashCode());
         result = prime * result + ((getType() == null) ? 0 : getType().hashCode());
+        result = prime * result + ((getCategory() == null) ? 0 : getCategory().hashCode());
         result = prime * result + ((getTag() == null) ? 0 : getTag().hashCode());
         result = prime * result + ((getLocationPoint() == null) ? 0 : getLocationPoint().hashCode());
         result = prime * result + ((getCreateTime() == null) ? 0 : getCreateTime().hashCode());
@@ -218,6 +225,7 @@ public class Restaurant {
         sb.append(", imageUrl=").append(imageUrl);
         sb.append(", typeCode=").append(typeCode);
         sb.append(", type=").append(type);
+        sb.append(", category=").append(category);
         sb.append(", tag=").append(tag);
         sb.append(", locationPoint=").append(locationPoint);
         sb.append(", createTime=").append(createTime);

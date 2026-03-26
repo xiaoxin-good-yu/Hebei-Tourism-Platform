@@ -1,27 +1,32 @@
 package com.admin.controller;
 
-import com.admin.domain.dto.GoodsChangeDTO;
-import com.admin.domain.dto.GoodsDTO;
-import com.admin.domain.dto.RemarkDTO;
+import com.admin.domain.dto.*;
 import com.admin.domain.po.Comment;
 import com.admin.domain.po.PointsGoods;
 import com.admin.domain.vo.*;
 import com.admin.service.*;
 import com.common.constants.RemarkConstants;
 import com.common.domain.R;
+import com.common.properties.AliOssProperties;
+import com.common.utils.AliOssUtil;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Api(tags = "管理端接口")
 @RestController
 @RequestMapping("/travel/admin")
 @RequiredArgsConstructor
+@Slf4j
 public class AdministrationController {
 
     private final UserService userService;
@@ -33,6 +38,10 @@ public class AdministrationController {
     private final HotelService hotelService;
 
     private final PointsGoodsService pointsGoodsService;
+
+    private final AliOssProperties aliOssProperties;
+
+    private final RestaurantService restaurantService;
 
     @GetMapping("/total/user")
     @ApiOperation("查询平台用户总量")
@@ -148,6 +157,131 @@ public class AdministrationController {
     @ApiOperation("删除商品")
     public R<Void> deleteGoods(@PathVariable Long id) {
         pointsGoodsService.removeGoods(id);
+        return R.ok();
+    }
+
+    @PostMapping("/view/list")
+    @ApiOperation("查询景点列表")
+    public R<ViewPageVO> queryViewList(@RequestBody ViewDTO dto) {
+        return R.ok(viewService.queryViewList(dto));
+    }
+
+    @PostMapping("/view/detail/{id}")
+    @ApiOperation("查询景点详情信息")
+    public R<ViewDetailVO> queryViewDetail(@PathVariable Integer id) {
+        return R.ok(viewService.queryViewDetail(id));
+    }
+
+    @ApiOperation("文件上传")
+    @PostMapping("/upload")
+    public R<String> upload(MultipartFile file) {
+        log.info("文件上传: {}", file);
+
+        AliOssUtil aliOssUtil = new AliOssUtil(
+                aliOssProperties.getEndpoint(),
+                aliOssProperties.getAccessKeyId(),
+                aliOssProperties.getAccessKeySecret(),
+                aliOssProperties.getBucketName());
+
+        try {
+            String originalFilename = file.getOriginalFilename();
+            String substring = null;
+            if (originalFilename != null) {
+                substring = originalFilename.substring(originalFilename.lastIndexOf("."));
+            }
+            String objectName = UUID.randomUUID() + substring;
+            String pathFile = aliOssUtil.upload(file.getBytes(), objectName);
+            return R.ok(pathFile);
+        } catch (IOException e) {
+            log.error("文件上传失败，{}", e.getMessage());
+        }
+        return R.error("文件上传失败");
+    }
+
+    @PostMapping("/view/update")
+    @ApiOperation("编辑景点信息")
+    public R<Void> updateView(@RequestBody ViewChangeDTO dto) {
+        viewService.updateView(dto);
+        return R.ok();
+    }
+
+    @PostMapping("/view/add")
+    @ApiOperation("新增景点信息")
+    public R<Void> addView(@RequestBody ViewChangeDTO dto) {
+        viewService.addView(dto);
+        return R.ok();
+    }
+
+    @PostMapping("/view/delete/{id}")
+    @ApiOperation("删除景点信息")
+    public R<Void> deleteView(@PathVariable Integer id) {
+        viewService.deleteView(id);
+        return R.ok();
+    }
+
+    @PostMapping("/hotel/list")
+    @ApiOperation("查询酒店列表")
+    public R<HotelPageVO> queryHotelList(@RequestBody HotelDTO dto) {
+        return R.ok(hotelService.queryHotelList(dto));
+    }
+
+    @PostMapping("/hotel/detail/{id}")
+    @ApiOperation("查询酒店详情信息")
+    public R<HotelDetailVO> queryHotelDetail(@PathVariable Integer id) {
+        return R.ok(hotelService.queryHotelDetail(id));
+    }
+
+    @PostMapping("/hotel/update")
+    @ApiOperation("编辑酒店信息")
+    public R<Void> updateHotel(@RequestBody HotelChangeDTO dto) {
+        hotelService.updateHotel(dto);
+        return R.ok();
+    }
+
+    @PostMapping("/hotel/add")
+    @ApiOperation("新增酒店信息")
+    public R<Void> addHotel(@RequestBody HotelChangeDTO dto) {
+        hotelService.addHotel(dto);
+        return R.ok();
+    }
+
+    @PostMapping("/hotel/delete/{id}")
+    @ApiOperation("删除酒店信息")
+    public R<Void> deleteHotel(@PathVariable Integer id) {
+        hotelService.deleteHotel(id);
+        return R.ok();
+    }
+
+    @PostMapping("/restaurant/list")
+    @ApiOperation("查询餐厅列表")
+    public R<RestaurantPageVO> queryRestaurantList(@RequestBody RestaurantDTO dto) {
+        return R.ok(restaurantService.queryRestaurantList(dto));
+    }
+
+    @PostMapping("/restaurant/detail/{id}")
+    @ApiOperation("查询餐厅详情")
+    public R<RestaurantDetailVO> queryRestaurantDetail(@PathVariable Integer id) {
+        return R.ok(restaurantService.queryRestaurantDetail(id));
+    }
+
+    @PostMapping("/restaurant/update")
+    @ApiOperation("编辑餐厅信息")
+    public R<Void> updateRestaurant(@RequestBody RestaurantChangeDTO dto) {
+        restaurantService.updateRestaurant(dto);
+        return R.ok();
+    }
+
+    @PostMapping("/restaurant/add")
+    @ApiOperation("新增餐厅信息")
+    public R<Void> addRestaurant(@RequestBody RestaurantChangeDTO dto) {
+        restaurantService.addRestaurant(dto);
+        return R.ok();
+    }
+
+    @PostMapping("/restaurant/delete/{id}")
+    @ApiOperation("删除餐厅信息")
+    public R<Void> deleteRestaurant(@PathVariable Integer id) {
+        restaurantService.deleteRestaurant(id);
         return R.ok();
     }
 

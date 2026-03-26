@@ -95,28 +95,14 @@ public class RestaurantServiceImpl extends ServiceImpl<RestaurantMapper, Restaur
                 ApiConstants.HENGSHUI
         );
 
-        List<String> typeList = new ArrayList<>();
-        List<String> diFangList = Arrays.stream(ApiConstants.API_FOOD_TYPE_DiFang.split("\\|")).toList();
-        List<String> xiCanList = Arrays.stream(ApiConstants.API_FOOD_TYPE_XiCai.split("\\|")).toList();
-        List<String> kuaiCanList = Arrays.stream(ApiConstants.API_FOOD_TYPE_KuaCai.split("\\|")).toList();
-        if (type != null) {
-            if (type == 1) {
-                typeList = new ArrayList<>(diFangList);
-            } else if (type == 4) {
-                typeList = new ArrayList<>(xiCanList);
-            } else if (type == 5) {
-                typeList = new ArrayList<>(kuaiCanList);
-            }
-        }
-
         List<RestaurantVO> restaurantVOList;
         int total = 0;
         if (cityNameList.contains(cityAdName)) {
-            total = baseMapper.getRestaurantCountWithCityName(name, cityAdName, type, typeList);
-            restaurantVOList = baseMapper.getRestaurantListWithCityName(name, cityAdName, fromIndex, pageSize, userLat, userLng, type, typeList);
+            total = baseMapper.getRestaurantCountWithCityName(name, cityAdName, type);
+            restaurantVOList = baseMapper.getRestaurantListWithCityName(name, cityAdName, fromIndex, pageSize, userLat, userLng, type);
         } else {
-            total = baseMapper.getRestaurantCountWithAdName(name, cityAdName, type, typeList);
-            restaurantVOList = baseMapper.getRestaurantListWithAdName(name, cityAdName, fromIndex, pageSize, userLat, userLng, type, typeList);
+            total = baseMapper.getRestaurantCountWithAdName(name, cityAdName, type);
+            restaurantVOList = baseMapper.getRestaurantListWithAdName(name, cityAdName, fromIndex, pageSize, userLat, userLng, type);
         }
 
         if (CollectionUtil.isEmpty(restaurantVOList)) {

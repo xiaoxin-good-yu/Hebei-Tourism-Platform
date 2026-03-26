@@ -1,12 +1,10 @@
 package com.admin.domain.po;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.*;
+import lombok.Data;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import lombok.Data;
 
 /**
  * 游玩景点表
@@ -138,7 +136,7 @@ public class View {
     /**
      * 
      */
-    @TableField(value = "location_point", select = false)
+    @TableField(value = "location_point", insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
     private String locationPoint;
 
     @Override

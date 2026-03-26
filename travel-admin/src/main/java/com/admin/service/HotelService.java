@@ -1,6 +1,10 @@
 package com.admin.service;
 
+import com.admin.domain.dto.HotelChangeDTO;
+import com.admin.domain.dto.HotelDTO;
 import com.admin.domain.po.Hotel;
+import com.admin.domain.vo.HotelDetailVO;
+import com.admin.domain.vo.HotelPageVO;
 import com.admin.domain.vo.TopVO;
 import com.baomidou.mybatisplus.extension.service.IService;
 
@@ -14,4 +18,14 @@ import java.util.List;
 public interface HotelService extends IService<Hotel> {
 
     List<TopVO> queryHotHotelTop();
+
+    HotelPageVO queryHotelList(HotelDTO dto);
+
+    HotelDetailVO queryHotelDetail(Integer id);
+
+    void updateHotel(HotelChangeDTO dto);
+
+    void addHotel(HotelChangeDTO dto);
+
+    void deleteHotel(Integer id);
 }
