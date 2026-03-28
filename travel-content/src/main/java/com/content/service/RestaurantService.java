@@ -23,4 +23,6 @@ public interface RestaurantService extends IService<Restaurant> {
     RestaurantDetailVO restaurantDetailQuery(String restaurantId);
 
     List<RestaurantHotVO> restaurantHotListQuery();
+
+    List<Restaurant> getRestaurantList(String keyword, String cityName);
 }

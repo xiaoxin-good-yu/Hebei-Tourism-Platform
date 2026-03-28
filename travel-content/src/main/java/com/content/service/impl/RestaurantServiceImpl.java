@@ -223,6 +223,17 @@ public class RestaurantServiceImpl extends ServiceImpl<RestaurantMapper, Restaur
         }
         return restaurantVOList;
     }
+
+    @Override
+    public List<Restaurant> getRestaurantList(String keyword, String cityName) {
+        return this.lambdaQuery()
+                .like(StringUtils.isNotBlank(keyword), Restaurant::getName, keyword)
+                .and(StringUtils.isNotBlank(cityName), Wrapper -> Wrapper
+                        .like(Restaurant::getCityName, cityName)
+                        .or()
+                        .like(Restaurant::getAdName, cityName))
+                .list();
+    }
 }
 
 

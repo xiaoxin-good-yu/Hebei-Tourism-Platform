@@ -49,6 +49,12 @@ const router = createRouter({
           name: 'Mall',
           component: () => import('../views/mall/MallList.vue'),
           meta: { title: '积分商城管理' }
+        },
+        {
+          path: 'knowledge',
+          name: 'Knowledge',
+          component: () => import('../views/knowledge/KnowledgeBase.vue'),
+          meta: { title: 'AI知识库管理' }
         }
       ]
     }

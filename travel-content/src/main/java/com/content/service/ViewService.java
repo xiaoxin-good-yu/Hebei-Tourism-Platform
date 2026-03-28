@@ -41,4 +41,6 @@ public interface ViewService extends IService<View> {
     PageDTO<ViewListVO> queryCollectedViews(Integer pageNum);
 
     Void reportView(String viewId);
+
+    List<View> getViewList(String keyword, String cityName);
 }

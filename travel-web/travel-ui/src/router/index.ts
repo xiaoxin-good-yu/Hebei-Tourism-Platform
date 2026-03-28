@@ -77,6 +77,21 @@ const router = createRouter({
       path: '/reset-password',
       name: 'reset-password',
       component: () => import('../views/ResetPasswordView.vue')
+    },
+    {
+      path: '/guide',
+      name: 'guide',
+      component: () => import('../views/GuideView.vue')
+    },
+    {
+      path: '/attraction-map',
+      name: 'attraction-map',
+      component: () => import('../views/AttractionMapView.vue')
+    },
+    {
+      path: '/about-us',
+      name: 'about-us',
+      component: () => import('../views/AboutUsView.vue')
     }
   ]
 })
@@ -84,7 +99,7 @@ const router = createRouter({
 import { useUserStore } from '@/stores/user';
 
 // 路由白名单（无需登录即可访问的页面）
-const whiteList = ['home', 'login', 'register', 'scenic', 'scenic-detail', 'hotel', 'hotel-detail', 'hotel-map', 'food', 'food-detail', 'points', 'reset-password']
+const whiteList = ['home', 'login', 'register', 'scenic', 'scenic-detail', 'hotel', 'hotel-detail', 'hotel-map', 'food', 'food-detail', 'points', 'reset-password', 'guide', 'attraction-map', 'about-us']
 
 router.beforeEach(async (to, from, next) => {
   const userStore = useUserStore();

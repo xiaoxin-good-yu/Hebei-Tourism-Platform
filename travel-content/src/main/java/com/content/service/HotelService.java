@@ -42,4 +42,6 @@ public interface HotelService extends IService<Hotel> {
     Map<String, String> getImageByHotelIdSet(Set<String> targetIdSet);
 
     PageDTO<HotelListVO> queryCollectedHotels(Integer pageNum);
+
+    List<Hotel> getHotelList(String keyword, String cityName, Integer minPrice, Integer maxPrice);
 }

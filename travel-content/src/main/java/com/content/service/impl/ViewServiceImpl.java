@@ -479,4 +479,16 @@ public class ViewServiceImpl extends ServiceImpl<ViewMapper, View> implements Vi
         }
         return null;
     }
+
+    @Override
+    public List<View> getViewList(String keyword, String cityName) {
+        return this.lambdaQuery()
+                .like(StringUtils.isNotBlank(keyword), View::getName, keyword)
+                .and(StringUtils.isNotBlank(cityName), wrapper -> wrapper
+                        .like(View::getCityName, cityName)
+                        .or()
+                        .like(View::getAdName, cityName)
+                )
+                .list();
+    }
 }

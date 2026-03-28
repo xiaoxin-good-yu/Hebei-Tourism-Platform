@@ -9,7 +9,9 @@
             <span class="header-title">河北旅游AI助手</span>
           </div>
           <div class="header-controls">
-            <el-icon class="control-btn" @click="toggleChat"><Minus /></el-icon>
+            <div class="control-btn-wrapper" @click="toggleChat" title="收起助手">
+              <el-icon class="control-btn"><Minus /></el-icon>
+            </div>
           </div>
         </div>
         
@@ -40,13 +42,20 @@
         </div>
 
         <div class="chat-footer">
+          <!-- 图片预览区域 -->
+          <div v-if="pendingImage" class="pending-image-preview">
+            <img :src="pendingImageUrl" class="preview-img" />
+            <el-icon class="remove-img-btn" @click="removePendingImage"><Close /></el-icon>
+          </div>
+
           <div class="tools-bar">
             <el-upload
               class="tool-item"
               action="#"
               :show-file-list="false"
               :auto-upload="false"
-              :on-change="handleImageUpload"
+              :on-change="handleImageSelect"
+              accept="image/*"
             >
               <el-icon title="上传图片"><Picture /></el-icon>
             </el-upload>
@@ -61,7 +70,7 @@
               @keydown.enter.prevent="sendMessage"
               class="custom-textarea"
             ></textarea>
-            <button class="send-btn" @click="sendMessage" :disabled="loading || !inputMessage.trim()">
+            <button class="send-btn" @click="sendMessage" :disabled="loading || (!inputMessage.trim() && !pendingImage)">
               <el-icon><Position /></el-icon>
             </button>
           </div>
@@ -106,6 +115,10 @@ const chatBody = ref<HTMLElement | null>(null)
 const userAvatar = defaultAvatar
 const aiAvatar = 'https://cdn-icons-png.flaticon.com/512/4712/4712035.png'
 const isListening = ref(false)
+
+// 新增：用于存储待发送的图片
+const pendingImage = ref<File | null>(null)
+const pendingImageUrl = ref('')
 
 const generateId = () => {
   return 'xxxx-xxxx-xxxx'.replace(/[x]/g, (c) => {
@@ -160,16 +173,39 @@ const scrollToBottom = () => {
 }
 
 const sendMessage = async () => {
-  if (!inputMessage.value.trim() || loading.value) return
+  if ((!inputMessage.value.trim() && !pendingImage.value) || loading.value) return
   
   const msg = inputMessage.value
-  messages.value.push({ role: 'user', type: 'text', content: msg, time: getCurrentTime() })
+  const imageToSend = pendingImage.value
+  const imageUrlToSend = pendingImageUrl.value
+
+  // 渲染用户消息
+  if (imageToSend) {
+    messages.value.push({ role: 'user', type: 'image', content: imageUrlToSend, time: getCurrentTime() })
+    if (msg.trim()) {
+      messages.value.push({ role: 'user', type: 'text', content: msg, time: getCurrentTime() })
+    }
+  } else {
+    messages.value.push({ role: 'user', type: 'text', content: msg, time: getCurrentTime() })
+  }
+
+  // 清空输入状态
   inputMessage.value = ''
+  removePendingImage()
+  
   loading.value = true
   scrollToBottom()
 
   try {
-    const res = await chat(msg, conversationId.value)
+    let res;
+    if (imageToSend) {
+      // 发送多模态请求 (图片 + 文本)
+      res = await imageRecognition(imageToSend, msg)
+    } else {
+      // 发送普通文本请求 (保留原来的 AI对话接口)
+      res = await chat(msg, conversationId.value)
+    }
+
     if (res.code === 200) {
       messages.value.push({ role: 'ai', type: 'text', content: res.data, time: getCurrentTime() })
     } else {
@@ -183,31 +219,22 @@ const sendMessage = async () => {
   }
 }
 
-const handleImageUpload = (file: any) => {
+const handleImageSelect = (file: any) => {
   const rawFile = file.raw
   if (!rawFile) return
 
   const reader = new FileReader()
   reader.onload = (e) => {
-    messages.value.push({ role: 'user', type: 'image', content: e.target?.result, time: getCurrentTime() })
-    scrollToBottom()
-    
-    // Send to backend
-    loading.value = true
-    imageRecognition(rawFile).then(res => {
-      if (res.code === 200) {
-        messages.value.push({ role: 'ai', type: 'text', content: res.data, time: getCurrentTime() })
-      } else {
-        messages.value.push({ role: 'ai', type: 'text', content: '抱歉，我无法识别这张图片。', time: getCurrentTime() })
-      }
-    }).catch(() => {
-       messages.value.push({ role: 'ai', type: 'text', content: '图片上传失败。', time: getCurrentTime() })
-    }).finally(() => {
-      loading.value = false
-      scrollToBottom()
-    })
+    pendingImage.value = rawFile
+    pendingImageUrl.value = e.target?.result as string
+    // 不再直接发送，等待用户点击发送按钮
   }
   reader.readAsDataURL(rawFile)
+}
+
+const removePendingImage = () => {
+  pendingImage.value = null
+  pendingImageUrl.value = ''
 }
 
 const toggleSpeech = () => {
@@ -384,15 +411,33 @@ const formatText = (text: string) => {
   align-items: center;
 }
 
-.control-btn {
+.control-btn-wrapper {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
   cursor: pointer;
-  padding: 5px;
-  border-radius: 4px;
-  transition: background 0.2s;
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
-.control-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
+.control-btn-wrapper:hover {
+  background: rgba(255, 255, 255, 0.3);
+  transform: rotate(90deg) scale(1.1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.control-btn-wrapper:active {
+  transform: rotate(90deg) scale(0.95);
+}
+
+.control-btn {
+  font-size: 16px;
+  color: white;
+  font-weight: bold;
 }
 
 .chat-body {
@@ -488,6 +533,42 @@ const formatText = (text: string) => {
   padding: 16px;
   background: #fff;
   border-top: 1px solid #f0f0f0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pending-image-preview {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  border: 1px solid #ebeef5;
+}
+
+.preview-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.remove-img-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: rgba(0, 0, 0, 0.5);
+  color: white;
+  border-radius: 50%;
+  padding: 2px;
+  cursor: pointer;
+  font-size: 14px;
+  transition: background 0.2s;
+}
+
+.remove-img-btn:hover {
+  background: rgba(245, 108, 108, 0.8);
 }
 
 .tools-bar {

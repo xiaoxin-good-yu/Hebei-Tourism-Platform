@@ -490,6 +490,20 @@ public class HotelServiceImpl extends ServiceImpl<HotelMapper, Hotel> implements
 
         return pageDTO;
     }
+
+    @Override
+    public List<Hotel> getHotelList(String keyword, String cityName, Integer minPrice, Integer maxPrice) {
+        return this.lambdaQuery()
+                .like(StringUtils.isNotBlank(keyword), Hotel::getName, keyword)
+                .and(StringUtils.isNotBlank(cityName), wrapper -> wrapper
+                        .like(Hotel::getCityName, cityName)
+                        .or()
+                        .like(Hotel::getAdName, cityName)
+                        )
+                .ge(minPrice != null, Hotel::getMinPrice, minPrice)
+                .le(maxPrice != null, Hotel::getMinPrice, maxPrice)
+                .list();
+    }
 }
 
 

@@ -1,5 +1,6 @@
 package com.admin.controller;
 
+import com.admin.client.AiClient;
 import com.admin.domain.dto.*;
 import com.admin.domain.po.Comment;
 import com.admin.domain.po.PointsGoods;
@@ -42,6 +43,8 @@ public class AdministrationController {
     private final AliOssProperties aliOssProperties;
 
     private final RestaurantService restaurantService;
+
+    private final AiClient aiClient;
 
     @GetMapping("/total/user")
     @ApiOperation("查询平台用户总量")
@@ -282,6 +285,20 @@ public class AdministrationController {
     @ApiOperation("删除餐厅信息")
     public R<Void> deleteRestaurant(@PathVariable Integer id) {
         restaurantService.deleteRestaurant(id);
+        return R.ok();
+    }
+
+    @PostMapping("/ai/refresh")
+    @ApiOperation("更新ai知识库")
+    public R<Void> refreshAi() {
+        aiClient.refreshKnowledgeBase();
+        return R.ok();
+    }
+
+    @PostMapping(value = "/rag/upload", consumes = "multipart/form-data")
+    @ApiOperation("上传外部知识库文档")
+    public R<Void> uploadKnowledgeFile(@RequestPart("file") MultipartFile file) {
+        aiClient.uploadKnowledgeFile(file);
         return R.ok();
     }
 

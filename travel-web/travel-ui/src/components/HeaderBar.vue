@@ -111,12 +111,11 @@ onMounted(() => {
           <a href="javascript:void(0)" @click="router.push('/hotel')" :class="{ active: router.currentRoute.value.path.includes('/hotel') }">酒店</a>
           <a href="javascript:void(0)" @click="router.push('/food')" :class="{ active: router.currentRoute.value.path.includes('/food') }">美食</a>
           <el-dropdown trigger="hover" popper-class="more-dropdown">
-            <a href="javascript:void(0)" class="more-link">更多 <el-icon class="el-icon--right"><ArrowDown /></el-icon></a>
+            <a href="javascript:void(0)" class="more-link" :class="{ active: ['/guide', '/about-us'].includes(router.currentRoute.value.path) }">更多 <el-icon class="el-icon--right"><ArrowDown /></el-icon></a>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item>旅游攻略</el-dropdown-item>
-                <el-dropdown-item>景点地图</el-dropdown-item>
-                <el-dropdown-item>关于我们</el-dropdown-item>
+                <el-dropdown-item @click="router.push('/guide')">旅游攻略</el-dropdown-item>
+                <el-dropdown-item @click="router.push('/about-us')">关于我们</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
@@ -270,9 +269,10 @@ onMounted(() => {
   transition: all 0.3s;
 }
 
-.more-link:hover {
+.more-link:hover, .more-link.active {
   color: #1890ff;
-  background: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.8);
+  font-weight: 600;
 }
 
 /* User Info */

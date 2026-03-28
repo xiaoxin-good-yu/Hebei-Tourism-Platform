@@ -43,6 +43,25 @@ export const getTotalReviewRemark = () => {
   })
 }
 
+// ================= AI Knowledge Base API =================
+export const refreshKnowledgeBase = () => {
+  return request({
+    url: '/travel/admin/ai/refresh',
+    method: 'post'
+  })
+}
+
+export const uploadKnowledgeFile = (data: FormData) => {
+  return request({
+    url: '/travel/admin/rag/upload',
+    method: 'post',
+    data,
+    headers: {
+      'Content-Type': 'multipart/form-data'
+    }
+  })
+}
+
 export const getUserGrowthTrend = () => {
   return request({
     url: '/travel/admin/user/growthTrend',

@@ -9,6 +9,11 @@ travel:
 
 spring:
   ai:
+    vectorstore:
+      redis:
+        index: travel-content-index
+        prefix: "travel-content:"
+        initialize-schema: true
     ollama:
       base-url: http://localhost:11434
       chat:

@@ -49,6 +49,11 @@
           <el-icon><Goods /></el-icon>
           <template #title>积分商城管理</template>
         </el-menu-item>
+
+        <el-menu-item index="/knowledge">
+          <el-icon><Reading /></el-icon>
+          <template #title>AI知识库管理</template>
+        </el-menu-item>
       </el-menu>
     </el-aside>
 
