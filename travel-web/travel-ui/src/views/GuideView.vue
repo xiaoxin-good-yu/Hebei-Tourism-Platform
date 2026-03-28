@@ -11,27 +11,82 @@
         </div>
 
         <div class="content-wrapper">
+          <div class="filter-section">
+            <el-input
+              v-model="queryParams.title"
+              placeholder="搜索攻略标题..."
+              class="search-input"
+              clearable
+              @keyup.enter="handleSearch"
+              @clear="handleSearch"
+            >
+              <template #prefix>
+                <el-icon><Search /></el-icon>
+              </template>
+            </el-input>
+
+            <div class="category-tabs">
+              <span 
+                class="tab-item" 
+                :class="{ active: queryParams.category === '' }"
+                @click="handleCategoryChange('')"
+              >全部</span>
+              <span 
+                v-for="cat in categories" 
+                :key="cat"
+                class="tab-item"
+                :class="{ active: queryParams.category === cat }"
+                @click="handleCategoryChange(cat)"
+              >{{ cat }}</span>
+            </div>
+          </div>
+
           <div class="section-title">
             <h2>热门攻略</h2>
             <div class="title-line"></div>
           </div>
 
-          <el-row :gutter="24" class="guide-grid">
+          <!-- 骨架屏加载 -->
+          <el-row :gutter="24" class="guide-grid" v-if="loading">
+            <el-col :xs="24" :sm="12" :md="8" :lg="8" v-for="i in 6" :key="i">
+              <el-skeleton style="width: 100%" animated>
+                <template #template>
+                  <el-skeleton-item variant="image" style="width: 100%; height: 220px; border-radius: 12px 12px 0 0;" />
+                  <div style="padding: 24px;">
+                    <el-skeleton-item variant="h3" style="width: 80%;" />
+                    <div style="margin-top: 16px;">
+                      <el-skeleton-item variant="text" style="width: 100%;" />
+                      <el-skeleton-item variant="text" style="width: 90%;" />
+                      <el-skeleton-item variant="text" style="width: 60%;" />
+                    </div>
+                  </div>
+                </template>
+              </el-skeleton>
+            </el-col>
+          </el-row>
+
+          <el-row :gutter="24" class="guide-grid" v-else-if="guides.length > 0">
             <el-col :xs="24" :sm="12" :md="8" :lg="8" v-for="(guide, index) in guides" :key="index">
-              <el-card class="guide-card" shadow="hover" :body-style="{ padding: '0px' }">
+              <el-card class="guide-card" shadow="hover" :body-style="{ padding: '0px' }" @click="goToDetail(guide.id)">
                 <div class="card-image-wrapper">
-                  <el-image :src="guide.image" class="card-image" fit="cover" />
-                  <div class="card-tag">{{ guide.tag }}</div>
+                  <el-image :src="guide.coverImage" class="card-image" fit="cover">
+                    <template #error>
+                      <div class="image-slot">
+                        <el-icon><Picture /></el-icon>
+                      </div>
+                    </template>
+                  </el-image>
+                  <div class="card-tag">{{ guide.category || '游记' }}</div>
                 </div>
                 <div class="card-content">
                   <h3 class="card-title">{{ guide.title }}</h3>
-                  <p class="card-desc">{{ guide.desc }}</p>
+                  <p class="card-desc">{{ guide.summary }}</p>
                   <div class="card-meta">
                     <div class="meta-item">
-                      <el-icon><Calendar /></el-icon> {{ guide.days }}天
+                      <el-icon><User /></el-icon> {{ guide.author || '匿名' }}
                     </div>
                     <div class="meta-item">
-                      <el-icon><View /></el-icon> {{ guide.views }} 浏览
+                      <el-icon><View /></el-icon> {{ formatViews(guide.viewCount) }} 浏览
                     </div>
                   </div>
                   <el-button type="primary" class="read-btn" round plain>阅读全文</el-button>
@@ -39,6 +94,22 @@
               </el-card>
             </el-col>
           </el-row>
+
+          <el-empty v-else description="暂无攻略内容" />
+
+          <!-- 分页 -->
+          <div class="pagination-wrapper" v-if="total > 0">
+            <el-pagination
+              v-model:current-page="queryParams.pageNo"
+              v-model:page-size="queryParams.pageSize"
+              :page-sizes="[12, 24, 36]"
+              layout="total, prev, pager, next, jumper"
+              :total="total"
+              @size-change="handleSizeChange"
+              @current-change="handleCurrentChange"
+              background
+            />
+          </div>
         </div>
       </el-main>
     </el-container>
@@ -46,60 +117,76 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Calendar, View } from '@element-plus/icons-vue'
+import { ref, reactive, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { Calendar, View, Search, Picture, User } from '@element-plus/icons-vue'
 import HeaderBar from '@/components/HeaderBar.vue'
+import { getGuideList } from '@/api/guide'
+import { ElMessage } from 'element-plus'
 
-const guides = ref([
-  {
-    title: '承德避暑山庄：皇家园林的夏日清凉之旅',
-    desc: '避暑山庄是中国三大古建筑群之一，它的最大特色是山中有园，园中有山。这份攻略带你三天两夜玩转避暑山庄及周围寺庙。',
-    image: 'https://images.unsplash.com/photo-1543097692-fa13c6cd8595?auto=format&fit=crop&q=80&w=800',
-    tag: '皇家园林',
-    days: 3,
-    views: '1.2w'
-  },
-  {
-    title: '秦皇岛北戴河：邂逅最美海岸线',
-    desc: '阳光、沙滩、海浪，北戴河是北方著名的滨海度假胜地。推荐鸽子窝公园看日出，碧螺塔酒吧公园体验夜生活。',
-    image: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=800',
-    tag: '滨海度假',
-    days: 2,
-    views: '9850'
-  },
-  {
-    title: '张家口草原天路：自驾者的天堂',
-    desc: '被誉为中国版的"66号公路"，沿途风景如画，风车、草原、梯田交相辉映，是周末自驾游的绝佳选择。',
-    image: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&q=80&w=800',
-    tag: '自驾摄影',
-    days: 2,
-    views: '2.5w'
-  },
-  {
-    title: '保定野三坡：太行山脉的绿色明珠',
-    desc: '野三坡以"雄、险、奇、幽"的自然景观和古老的历史文物交相辉映，百里峡更是被誉为"天下第一峡"。',
-    image: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&q=80&w=800',
-    tag: '自然山水',
-    days: 2,
-    views: '8600'
-  },
-  {
-    title: '石家庄正定古城：寻访千年古韵',
-    desc: '正定古城历史悠久，文物古迹众多，"九楼四塔八大寺、二十四座金牌坊"，带你感受浓厚的历史文化底蕴。',
-    image: 'https://images.unsplash.com/photo-1513622470522-26c31154f8a9?auto=format&fit=crop&q=80&w=800',
-    tag: '历史人文',
-    days: 1,
-    views: '6400'
-  },
-  {
-    title: '邯郸白石山：北方最美的地质公园',
-    desc: '白石山拥有全国独一无二的大理岩峰林地貌，惊险刺激的玻璃栈道，让你体验云端漫步的快感。',
-    image: 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&q=80&w=800',
-    tag: '登山探险',
-    days: 2,
-    views: '1.1w'
+const router = useRouter()
+const loading = ref(true)
+const guides = ref<any[]>([])
+const total = ref(0)
+
+const categories = ['皇家园林', '滨海度假', '自驾摄影', '自然山水', '历史人文', '登山探险']
+
+const queryParams = reactive({
+  pageNo: 1,
+  pageSize: 12,
+  title: '',
+  category: ''
+})
+
+const loadGuides = async () => {
+  try {
+    loading.value = true
+    const res = await getGuideList(queryParams)
+    if (res.code === 200) {
+      guides.value = res.data.records || []
+      total.value = res.data.total || 0
+    } else {
+      ElMessage.error(res.msg || '获取攻略列表失败')
+    }
+  } catch (error) {
+    console.error('Failed to load guides:', error)
+  } finally {
+    loading.value = false
   }
-])
+}
+
+const handleSearch = () => {
+  queryParams.pageNo = 1
+  loadGuides()
+}
+
+const handleCategoryChange = (category: string) => {
+  queryParams.category = category
+  handleSearch()
+}
+
+const handleSizeChange = (val: number) => {
+  queryParams.pageSize = val
+  loadGuides()
+}
+
+const handleCurrentChange = (val: number) => {
+  queryParams.pageNo = val
+  loadGuides()
+}
+
+const goToDetail = (id: number) => {
+  router.push(`/guide/${id}`)
+}
+
+const formatViews = (views: number | undefined) => {
+  if (!views) return '0'
+  return views >= 10000 ? (views / 10000).toFixed(1) + 'w' : views.toString()
+}
+
+onMounted(() => {
+  loadGuides()
+})
 </script>
 
 <style scoped>
@@ -153,9 +240,51 @@ const guides = ref([
   box-sizing: border-box;
 }
 
+.filter-section {
+  background: white;
+  padding: 24px;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+  margin-bottom: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.search-input {
+  width: 100%;
+  max-width: 400px;
+}
+
+.category-tabs {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.tab-item {
+  padding: 8px 20px;
+  border-radius: 20px;
+  background-color: #f0f2f5;
+  color: #606266;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.3s ease;
+}
+
+.tab-item:hover {
+  color: var(--el-color-primary);
+  background-color: var(--el-color-primary-light-9);
+}
+
+.tab-item.active {
+  background-color: var(--el-color-primary);
+  color: white;
+}
+
 .section-title {
   text-align: center;
-  margin-bottom: 50px;
+  margin-bottom: 40px;
 }
 
 .section-title h2 {
@@ -184,6 +313,7 @@ const guides = ref([
   height: 100%;
   display: flex;
   flex-direction: column;
+  cursor: pointer;
 }
 
 .guide-card:hover {
@@ -270,6 +400,23 @@ const guides = ref([
 
 .read-btn {
   width: 100%;
+}
+
+.pagination-wrapper {
+  margin-top: 50px;
+  display: flex;
+  justify-content: center;
+}
+
+.image-slot {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  background: #f5f7fa;
+  color: #909399;
+  font-size: 30px;
 }
 
 @media (max-width: 768px) {

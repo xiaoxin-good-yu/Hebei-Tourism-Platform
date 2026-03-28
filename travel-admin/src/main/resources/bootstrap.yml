@@ -15,6 +15,9 @@ spring:
         shared-configs:
           - data-id: base.yaml
             refresh: true
+  servlet:
+    multipart:
+      max-file-size: 5MB
 
 travel:
   auth:

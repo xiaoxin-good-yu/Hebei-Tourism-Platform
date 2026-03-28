@@ -25,3 +25,5 @@ travel:
         - /travel/view/**
         - /travel/hotel/**
         - /travel/food/**
+        - /travel/guide/public/list
+        - /travel/guide/detail/**

@@ -70,8 +70,8 @@
             <option name="tableUIInfoList">
               <list>
                 <TableUIInfo>
-                  <option name="className" value="Restaurant" />
-                  <option name="tableName" value="restaurant" />
+                  <option name="className" value="Guide" />
+                  <option name="tableName" value="guide" />
                 </TableUIInfo>
               </list>
             </option>

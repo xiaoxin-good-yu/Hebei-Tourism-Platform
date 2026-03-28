@@ -43,7 +43,7 @@ spring:
         - id: travel-content
           uri: lb://travel-content-service
           predicates:
-              - Path=/travel/ai/**, /travel/upload, /travel/ip/city, /travel/food/**, /travel/hotel/**, /travel/view/**
+              - Path=/travel/ai/**, /travel/upload, /travel/ip/city, /travel/food/**, /travel/hotel/**, /travel/view/**, /travel/guide/**
 #      default-filters:
 #        - StripPrefix=1 #移除请求URL路径中的第一个路径段（即第一个 / 前的部分）
       globalcors: # 全局的跨域处理
@@ -82,6 +82,8 @@ auth:
       - /travel/hotel/like/check
       - /travel/food/list
       - /travel/food/hot
+      - /travel/guide/public/list
+      - /travel/guide/detail/**
       # 其他公共资源
       - /travel/mock/**
       - /travel/ip/city

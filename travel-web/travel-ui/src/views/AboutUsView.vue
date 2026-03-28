@@ -29,7 +29,7 @@
               </el-col>
               <el-col :xs="24" :md="12">
                 <el-image 
-                  src="https://images.unsplash.com/photo-1529921847247-8b0f3eb5243c?auto=format&fit=crop&q=80&w=800" 
+                  src="https://images.unsplash.com/photo-1548013146-72479768bada?auto=format&fit=crop&q=80&w=800" 
                   class="intro-image"
                   fit="cover"
                 />

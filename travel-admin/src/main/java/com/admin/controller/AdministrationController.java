@@ -3,22 +3,28 @@ package com.admin.controller;
 import com.admin.client.AiClient;
 import com.admin.domain.dto.*;
 import com.admin.domain.po.Comment;
+import com.admin.domain.po.Guide;
 import com.admin.domain.po.PointsGoods;
 import com.admin.domain.vo.*;
 import com.admin.service.*;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.common.constants.RemarkConstants;
 import com.common.domain.R;
 import com.common.properties.AliOssProperties;
 import com.common.utils.AliOssUtil;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -45,6 +51,8 @@ public class AdministrationController {
     private final RestaurantService restaurantService;
 
     private final AiClient aiClient;
+
+    private final GuideService guideService;
 
     @GetMapping("/total/user")
     @ApiOperation("查询平台用户总量")
@@ -299,6 +307,41 @@ public class AdministrationController {
     @ApiOperation("上传外部知识库文档")
     public R<Void> uploadKnowledgeFile(@RequestPart("file") MultipartFile file) {
         aiClient.uploadKnowledgeFile(file);
+        return R.ok();
+    }
+
+    @Operation(summary = "后台分页查询旅游攻略列表")
+    @PostMapping("/guide/list")
+    public R<Page<Guide>> getGuideList(@RequestBody GuideQueryDTO dto) {
+        Page<Guide> page = new Page<>(dto.getPageNo(), dto.getPageSize());
+        LambdaQueryWrapper<Guide> wrapper = new LambdaQueryWrapper<>();
+        wrapper.like(StringUtils.hasText(dto.getTitle()), Guide::getTitle, dto.getTitle())
+                .eq(StringUtils.hasText(dto.getCategory()), Guide::getCategory, dto.getCategory())
+                .orderByDesc(Guide::getCreateTime);
+        return R.ok(guideService.page(page, wrapper));
+    }
+
+    @Operation(summary = "新增旅游攻略")
+    @PostMapping("/guide/add")
+    public R<Void> addGuide(@RequestBody Guide guide) {
+        guide.setCreateTime(LocalDateTime.now());
+        guide.setUpdateTime(LocalDateTime.now());
+        guideService.save(guide);
+        return R.ok();
+    }
+
+    @Operation(summary = "更新旅游攻略")
+    @PostMapping("/guide/update")
+    public R<Void> updateGuide(@RequestBody Guide guide) {
+        guide.setUpdateTime(LocalDateTime.now());
+        guideService.updateById(guide);
+        return R.ok();
+    }
+
+    @Operation(summary = "删除旅游攻略")
+    @PostMapping("/guide/delete/{id}")
+    public R<Void> deleteGuide(@PathVariable("id") Long id) {
+        guideService.removeById(id);
         return R.ok();
     }
 

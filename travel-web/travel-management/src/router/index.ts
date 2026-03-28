@@ -45,6 +45,12 @@ const router = createRouter({
           meta: { title: '评论审核' }
         },
         {
+          path: 'guide',
+          name: 'GuideList',
+          component: () => import('../views/guide/GuideList.vue'),
+          meta: { title: '攻略管理' }
+        },
+        {
           path: 'mall',
           name: 'Mall',
           component: () => import('../views/mall/MallList.vue'),

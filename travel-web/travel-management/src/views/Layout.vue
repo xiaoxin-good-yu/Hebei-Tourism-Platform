@@ -45,6 +45,11 @@
           <template #title>评论审核</template>
         </el-menu-item>
         
+        <el-menu-item index="/guide">
+          <el-icon><Notebook /></el-icon>
+          <template #title>攻略管理</template>
+        </el-menu-item>
+
         <el-menu-item index="/mall">
           <el-icon><Goods /></el-icon>
           <template #title>积分商城管理</template>
@@ -110,6 +115,21 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  DataLine,
+  Menu,
+  Location,
+  House,
+  Food,
+  ChatDotRound,
+  Notebook,
+  Goods,
+  Reading,
+  Fold,
+  Expand,
+  UserFilled,
+  ArrowDown
+} from '@element-plus/icons-vue'
 
 const route = useRoute()
 const router = useRouter()
