@@ -1,7 +1,6 @@
 <template>
   <div class="ai-assistant-container" :class="{ open: isOpen }">
-    <!-- Chat Window -->
-    <transition name="slide-up">
+      <!-- 删除 transition 和 v-if 控制外层 DOM，因为这里可能引起渲染层级冲突 -->
       <div class="chat-window" v-if="isOpen">
         <div class="chat-header">
           <div class="header-info">
@@ -76,10 +75,9 @@
           </div>
         </div>
       </div>
-    </transition>
 
     <!-- Floating Button (Mascot) -->
-    <div class="ai-float-btn" @click="toggleChat" v-if="!isOpen">
+    <div class="ai-float-btn" @click="toggleChat" :class="{ 'is-hidden': isOpen || isHidden }">
       <div class="mascot-wrapper">
         <div class="mascot-avatar">
           <img src="https://cdn-icons-png.flaticon.com/512/4712/4712109.png" alt="AI Mascot" class="mascot-img" />
@@ -94,13 +92,35 @@
 </template>
 
 <script setup lang="ts">
-import { ref, nextTick, onMounted } from 'vue'
+import { ref, nextTick, onMounted, computed, watch, onUnmounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { Close, Picture, Microphone, Position, Minus } from '@element-plus/icons-vue'
 import { chat, imageRecognition } from '@/api/ai'
 import { ElMessage } from 'element-plus'
 import defaultAvatar from '@/assets/images/login.jpg'
 
+const route = useRoute()
 const isOpen = ref(false)
+
+// 使用 computed 属性来控制是否隐藏悬浮按钮，在 theme-detail 页面自动隐藏它
+const isHidden = computed(() => {
+  return route.path.startsWith('/theme/')
+})
+
+// 监听路由变化，如果在隐藏页面，则自动关闭窗口，并彻底重置 body 样式
+watch(() => route.path, (newPath) => {
+  if (newPath.startsWith('/theme/')) {
+    isOpen.value = false
+    document.body.style.overflow = ''
+    document.body.classList.remove('el-popup-parent--hidden')
+  }
+})
+
+// 组件销毁时清理可能残留的样式
+onUnmounted(() => {
+  document.body.style.overflow = ''
+  document.body.classList.remove('el-popup-parent--hidden')
+})
 const messages = ref<any[]>([
   { 
     role: 'ai', 
@@ -160,6 +180,17 @@ function getCurrentTime() {
 const toggleChat = () => {
   isOpen.value = !isOpen.value
   if (isOpen.value) {
+    messages.value = [
+      { 
+        role: 'ai', 
+        type: 'text', 
+        content: '您好！我是您的河北旅游AI助手，有什么可以帮您？我可以为您推荐景点、酒店，或者帮您识别图片中的风景。',
+        time: getCurrentTime()
+      }
+    ]
+    inputMessage.value = ''
+    removePendingImage()
+    
     scrollToBottom()
   }
 }
@@ -274,6 +305,10 @@ const formatText = (text: string) => {
   cursor: pointer;
   z-index: 10000;
   transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.ai-float-btn.is-hidden {
+  display: none !important;
 }
 
 .ai-float-btn:hover {

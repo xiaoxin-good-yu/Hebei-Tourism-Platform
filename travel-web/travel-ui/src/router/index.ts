@@ -97,6 +97,12 @@ const router = createRouter({
       path: '/about-us',
       name: 'about-us',
       component: () => import('../views/AboutUsView.vue')
+    },
+    {
+      path: '/theme/:id',
+      name: 'theme-detail',
+      component: () => import('../views/ThemeDetailView.vue'),
+      // 取消之前的 standalone，恢复正常的页面挂载结构
     }
   ]
 })
@@ -104,7 +110,7 @@ const router = createRouter({
 import { useUserStore } from '@/stores/user';
 
 // 路由白名单（无需登录即可访问的页面）
-const whiteList = ['home', 'login', 'register', 'scenic', 'scenic-detail', 'hotel', 'hotel-detail', 'hotel-map', 'food', 'food-detail', 'points', 'reset-password', 'guide', 'guide-detail', 'attraction-map', 'about-us']
+const whiteList = ['home', 'login', 'register', 'scenic', 'scenic-detail', 'hotel', 'hotel-detail', 'hotel-map', 'food', 'food-detail', 'points', 'reset-password', 'guide', 'guide-detail', 'attraction-map', 'about-us', 'theme-detail']
 
 router.beforeEach(async (to, from, next) => {
   const userStore = useUserStore();

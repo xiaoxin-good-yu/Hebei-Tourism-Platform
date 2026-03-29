@@ -9,6 +9,8 @@ import { getHotViewList, type ViewHotVO } from '@/api/view';
 import { getHotHotelList, type HotelHotVO } from '@/api/hotel';
 import { getRestaurantHotList, type RestaurantHotVO } from '@/api/food';
 import { Search, Location, Picture, Food, OfficeBuilding, ArrowRight } from '@element-plus/icons-vue';
+import imgZhengding from '@/assets/images/zhengding.jpg';
+import imgDashuhua from '@/assets/images/打树花.jpg';
 
 const router = useRouter();
 
@@ -51,6 +53,14 @@ const handleSearch = () => {
     default:
       router.push({ path: '/scenic', query: { keyword } });
   }
+};
+
+const handleThemeClick = (id: number) => {
+  // 由于使用了 window.open，某些浏览器可能会拦截，我们改为先 router.resolve，再强制在新标签页打开
+  const routeUrl = router.resolve({
+    path: `/theme/${id}`
+  })
+  window.open(routeUrl.href, '_blank')
 };
 
 const fetchCity = async () => {
@@ -145,10 +155,10 @@ onMounted(() => {
 });
 
 const themeTravels = [
-  { id: 1, name: '文化古迹', image: 'https://images.unsplash.com/photo-1599650743603-99b356973347?q=80&w=600&auto=format&fit=crop', desc: '探寻历史的足迹，感受千年的沧桑' },
+  { id: 1, name: '文化古迹', image: imgZhengding, desc: '探寻历史的足迹，感受千年的沧桑' },
   { id: 2, name: '自然生态', image: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?q=80&w=600&auto=format&fit=crop', desc: '回归大自然，呼吸纯净空气' },
   { id: 3, name: '红色旅游', image: 'https://images.unsplash.com/photo-1555992336-fb0d29498b13?q=80&w=600&auto=format&fit=crop', desc: '追忆峥嵘岁月，传承红色基因' },
-  { id: 4, name: '民俗风情', image: 'https://images.unsplash.com/photo-1540304453527-6cdf1d24d257?q=80&w=600&auto=format&fit=crop', desc: '体验地道民俗，感受独特魅力' },
+  { id: 4, name: '民俗风情', image: imgDashuhua, desc: '体验地道民俗，感受独特魅力' }
 ];
 </script>
 
@@ -287,7 +297,12 @@ const themeTravels = [
           </div>
           
           <div class="theme-grid">
-            <div v-for="theme in themeTravels" :key="theme.id" class="theme-card">
+            <div 
+              v-for="theme in themeTravels" 
+              :key="theme.id" 
+              class="theme-card" 
+              @click="router.push(`/theme/${theme.id}`)"
+            >
               <img :src="theme.image" :alt="theme.name" class="theme-bg" />
               <div class="theme-overlay">
                 <h3>{{ theme.name }}</h3>
@@ -650,13 +665,14 @@ const themeTravels = [
 .theme-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 20px;
+  gap: 30px;
+  padding: 10px;
 }
 
 .theme-card {
   position: relative;
-  height: 240px;
-  border-radius: 12px;
+  height: 300px;
+  border-radius: 16px;
   overflow: hidden;
   cursor: pointer;
 }
